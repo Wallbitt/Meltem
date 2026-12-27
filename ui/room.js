@@ -8,7 +8,7 @@ import { driveName } from "./drives.js";
 import { estimates, findOut, isMissing } from "./estimates.js";
 import { pair, size, t, when } from "./i18n.js";
 import { picture } from "./icons.js";
-import { rowAction, row } from "./lists.js";
+import { firstFew, rowAction, row } from "./lists.js";
 import { candidates, GROUPS, pick, tiles } from "./plan.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
@@ -143,6 +143,8 @@ function sampling(report) {
 /** Rows that were made before, by what they show, so a change elsewhere leaves them alone. */
 const rows = new WeakMap();
 
+const openId = (group) => `room-${group}`;
+
 function groupOf(group, items, chosen, update) {
   const isYours = group === "yours";
   const listed = items.filter((i) => i.group === group && (isYours || chosen.includes(i) || asked.kept.has(i.key)));
@@ -151,7 +153,7 @@ function groupOf(group, items, chosen, update) {
   return h("section", { className: "group" },
     h("div", { className: "group-head" }, h("h2", {}, t(`room.${group}.name`)), h("strong", {}, amount || !isYours ? size(amount) : t("room.notIn"))),
     h("p", { className: "about" }, t(`room.${group}.why`)),
-    h("ul", { className: "rows" }, listed.map((i) => itemRow(i, update))));
+    firstFew(openId(group), listed, (i) => itemRow(i, update), 10));
 }
 
 function itemRow(item, update) {
@@ -168,6 +170,11 @@ function itemRow(item, update) {
   const change = button("", () => {
     if (!set.delete(item.key)) set.add(item.key);
     update();
+    if (!change.isConnected) {
+      // Others took its place among the first few.
+      state.open.add(openId(item.group));
+      update();
+    }
     change.focus();
   }, { id: `change-${item.key}` });
   const el = row({

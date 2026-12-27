@@ -51,16 +51,54 @@ jobs:
       - name: Engine and safety tests
         if: ${{ !cancelled() }}
         run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast
-      - name: PCs with an exFAT drive, as many external drives are
+      - name: Drives in exFAT and FAT32, as many external drives are, and a full one
         if: ${{ !cancelled() }}
         run: |
-          $file = "$env:RUNNER_TEMP\exfat.vhdx"
-          "create vdisk file=`"$file`" maximum=4096 type=expandable", "select vdisk file=`"$file`"", "attach vdisk",
-            "create partition primary", "format fs=exfat quick", "assign letter=X" | Set-Content "$env:RUNNER_TEMP\exfat.txt"
-          diskpart /s "$env:RUNNER_TEMP\exfat.txt"
-          if ((Get-Volume X).FileSystem -ne "exFAT") { throw "no exFAT drive" }
-          $env:TMP = $env:TEMP = "X:\"
-          cargo test --locked -p cleanup-core --features pretend --test setups -- --test-threads=2
+          foreach ($drive in @("X", "exfat", 4096), @("Y", "fat32", 4096), @("Z", "ntfs", 300)) {
+            $letter, $system, $size = $drive
+            $file = "$env:RUNNER_TEMP\$system"
+            "create vdisk file=`"$file.vhdx`" maximum=$size type=expandable", "select vdisk file=`"$file.vhdx`"", "attach vdisk",
+              "create partition primary", "format fs=$system quick", "assign letter=$letter" | Set-Content "$file.txt"
+            diskpart /s "$file.txt"
+            if ((Get-Volume $letter).FileSystem -ne $system) { throw "no drive in $system" }
+          }
+          $failed = @()
+          foreach ($letter in "X", "Y") {
+            $env:TMP = $env:TEMP = "${letter}:\"
+            cargo test --locked -p cleanup-core --features pretend --test setups --no-fail-fast -- --test-threads=2
+            if (-not $?) { $failed += $letter }
+          }
+          $env:TMP = $env:TEMP = "Z:\"
+          $env:FILL_THIS_DRIVE = 1
+          cargo test --locked -p cleanup-core --features pretend --test setups full_drive -- --nocapture
+          if (-not $?) { $failed += "Z" }
+          if ($failed) { throw "failed on $failed" }
+      - name: An account without administrator rights
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          $folder = "C:\plain"
+          New-Item -ItemType Directory $folder, "$folder\temp" | Out-Null
+          $tests = cargo test --locked -p cleanup-core --features pretend --no-run --message-format=json |
+            ConvertFrom-Json | Where-Object { $_.executable -and $_.profile.test } | ForEach-Object executable
+          if ($tests.Count -lt 5) { throw "only found $tests" }
+          $lines = "@echo off", "set TEMP=$folder\temp", "set TMP=$folder\temp", "set USERNAME=plain", "cd /d $folder", "whoami /groups > groups.txt"
+          foreach ($test in $tests) {
+            Copy-Item $test $folder
+            $name = Split-Path $test -Leaf
+            $lines += "$name --test-threads=4 >> log.txt 2>&1 || echo $name >> failed.txt"
+          }
+          $lines + "echo done > done.txt" | Set-Content "$folder\run.cmd"
+          $password = ConvertTo-SecureString "Aa1!$(New-Guid)" -AsPlainText -Force
+          New-LocalUser plain -Password $password | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member plain
+          icacls $folder /grant "plain:(OI)(CI)M" /T /Q
+          $who = [pscredential]::new("$env:COMPUTERNAME\plain", $password)
+          Start-Process cmd.exe "/c $folder\run.cmd" -Credential $who -LoadUserProfile -WorkingDirectory $folder -Wait
+          Get-Content "$folder\log.txt"
+          if (-not (Test-Path "$folder\done.txt")) { throw "the tests didn't run to their end" }
+          if (Select-String -Quiet "S-1-5-32-544" "$folder\groups.txt") { throw "this account has administrator rights" }
+          if (Test-Path "$folder\failed.txt") { throw "failed: $(Get-Content "$folder\failed.txt")" }
 
   window:
     name: The app and its window

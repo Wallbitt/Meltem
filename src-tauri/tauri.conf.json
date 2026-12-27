@@ -14,7 +14,7 @@
         "width": 1200,
         "height": 820,
         "minWidth": 420,
-        "minHeight": 520,
+        "minHeight": 400,
         "decorations": false,
         "shadow": true,
         "visible": false

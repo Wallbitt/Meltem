@@ -623,6 +623,13 @@ try {
   const { x, y, ...rest } = savedPlace();
   assert(x >= 0 && y >= 0, "back in view");
   assert.deepEqual({ x: 40, y: 30, ...rest }, own);
+  // All that a small laptop has left above its taskbar when Windows shows everything at 150 %.
+  const low = { ...own, width: Math.round(910 * scale), height: Math.round(464 * scale) };
+  await startAt(low);
+  assert(await js("return innerHeight <= 464"), "fits on a small laptop");
+  await shot("small-laptop");
+  await closeApp();
+  assert.deepEqual(savedPlace(), low);
   step("opens where it was, and in view if that's gone");
 } finally {
   app.kill();

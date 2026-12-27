@@ -44,15 +44,15 @@ fn roman(word: &str) -> Option<&'static str> {
     })
 }
 
-/// Whether a folder's name says it came out of this archive.
-pub fn folder_from_archive(folder: &str, archive_stem: &str) -> bool {
-    let folder = words(folder);
-    let archive = words(archive_stem);
-    let letters: usize = folder.iter().map(|w| w.chars().count()).sum();
-    if folder.is_empty() || letters < 4 {
-        return false;
-    }
+/// Whether a folder's name says it came out of this archive. Both are the `words` of a name,
+/// and the folder's have to say enough.
+pub fn is_from_archive(folder: &[String], archive: &[String]) -> bool {
     folder == archive || (folder.len() >= 2 && folder.iter().all(|w| archive.contains(w)))
+}
+
+/// Very short names fit too many things.
+pub fn says_enough(words: &[String]) -> bool {
+    words.iter().map(|w| w.chars().count()).sum::<usize>() >= 4
 }
 
 /// "New folder" and "New folder (3)", in the languages the app speaks.
@@ -80,6 +80,11 @@ pub fn is_pile(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn folder_from_archive(folder: &str, archive: &str) -> bool {
+        let folder = words(folder);
+        says_enough(&folder) && is_from_archive(&folder, &words(archive))
+    }
 
     #[test]
     fn matches_archives_to_the_folder_they_became() {

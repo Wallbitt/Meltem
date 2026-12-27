@@ -6,10 +6,11 @@
 use crate::rules::{Kind, Verdict};
 use crate::games::is_inside;
 use crate::scan::{self, Dir};
+use crate::within::{and_above, is_in, plain};
 use crate::{Report, Tree};
 use serde::Serialize;
-use std::collections::HashSet;
-use std::path::{Path, PathBuf, MAIN_SEPARATOR};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 /// How many things are shown of a folder, and how small a part of it they can be.
 const MOST: usize = 30;
@@ -124,9 +125,9 @@ impl Map {
             return Search { found: Vec::new(), all: 0 };
         }
         let known = Known::new(report);
-        let is_asked = |f: Option<usize>, asked: &[usize]| f.is_some_and(|id| asked.contains(&id));
-        let asked: HashSet<&str> =
-            known.places.iter().filter(|(_, f, g)| is_asked(*f, findings) || is_asked(*g, games)).map(|(path, ..)| path.as_str()).collect();
+        let asked_findings = report.findings.iter().filter(|f| findings.contains(&f.id)).flat_map(|f| &f.paths);
+        let asked_games = report.games.iter().filter(|g| games.contains(&g.id)).map(|g| &g.path);
+        let asked: HashSet<String> = asked_findings.chain(asked_games).map(|p| plain(p)).collect();
 
         let mut found = Vec::new();
         for (drive, root) in report.drives.iter().map(|d| &d.path).enumerate() {
@@ -134,15 +135,15 @@ impl Map {
             let mut open = vec![(root.clone(), vec![drive], Vec::new(), &tree.dir)];
             while let Some((path, steps, trail, dir)) = open.pop() {
                 for entry in known.entries(&path, dir, 0) {
-                    let item = known.item(&entry);
-                    let name = bare(&item.name);
+                    let name = entry.name();
                     let steps = [steps.as_slice(), &[entry.step]].concat();
                     if let Some(inside) = entry.dir {
-                        let trail = [trail.as_slice(), std::slice::from_ref(&item.name)].concat();
+                        let trail = [trail.as_slice(), std::slice::from_ref(&name)].concat();
                         open.push((entry.path.clone(), steps.clone(), trail, inside));
                     }
-                    if words.iter().all(|w| name.contains(w)) || (!asked.is_empty() && asked.contains(plain(&entry.path).as_str())) {
-                        let item = Item { step: Some(entry.step), opens: entry.dir.is_some_and(can_be_opened), ..item };
+                    let name = bare(&name);
+                    if words.iter().all(|w| name.contains(w)) || (!asked.is_empty() && asked.contains(&plain(&entry.path))) {
+                        let item = Item { step: Some(entry.step), opens: entry.dir.is_some_and(can_be_opened), ..known.item(&entry) };
                         found.push(Found { steps, trail: trail.clone(), item });
                     }
                 }
@@ -173,7 +174,7 @@ impl Map {
         // Then what's in it is listed, not the folder.
         let holds_listed = |path: &Path| {
             let path = plain(path);
-            known.places.iter().any(|(listed, ..)| is_in(listed, &path)) || report.apps.iter().any(|a| is_in(&plain(&a.path), &path))
+            known.places.keys().any(|listed| is_in(listed, &path)) || report.apps.iter().any(|a| is_in(&plain(&a.path), &path))
         };
 
         let mut found = Vec::new();
@@ -268,20 +269,28 @@ struct Entry<'a> {
     dir: Option<&'a Dir>,
 }
 
+impl Entry<'_> {
+    fn name(&self) -> String {
+        self.path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    }
+}
+
 /// What the report says about places. Kept ready to compare, because there are many.
 struct Known {
-    /// The longest first, so the closest thing around something is found first.
-    places: Vec<(String, Option<usize>, Option<usize>)>,
+    /// The number of the finding that's there, or of the game if there's none.
+    places: HashMap<String, (Option<usize>, Option<usize>)>,
     /// Games that were made smaller, and by how much.
     saved: Vec<(String, u64)>,
 }
 
 impl Known {
     fn new(report: &Report) -> Self {
-        let findings = report.findings.iter().flat_map(|f| f.paths.iter().map(|p| (plain(p), Some(f.id), None)));
-        let games = report.games.iter().map(|g| (plain(&g.path), None, Some(g.id)));
-        let mut places: Vec<_> = findings.chain(games).collect();
-        places.sort_by_key(|(path, ..)| std::cmp::Reverse(path.len()));
+        let findings = report.findings.iter().flat_map(|f| f.paths.iter().map(|p| (plain(p), (Some(f.id), None))));
+        let games = report.games.iter().map(|g| (plain(&g.path), (None, Some(g.id))));
+        let mut places = HashMap::new();
+        for (path, what) in findings.chain(games) {
+            places.entry(path).or_insert(what);
+        }
         let saved = report.games.iter().filter(|g| g.saved > 0).map(|g| (plain(&g.path), g.saved)).collect();
         Known { places, saved }
     }
@@ -289,10 +298,11 @@ impl Known {
     /// What the closest thing around it is, or an item without any of that.
     fn about(&self, path: &Path, what: What) -> Item {
         let path = plain(path);
-        let Some((around, finding, game)) = self.places.iter().find(|(around, ..)| is_in(&path, around)) else {
+        let around = and_above(&path).find_map(|around| self.places.get(around).map(|there| (around, there)));
+        let Some((around, (finding, game))) = around else {
             return Item::unnamed(what);
         };
-        Item { finding: *finding, game: *game, is_all: path == *around, ..Item::unnamed(what) }
+        Item { finding: *finding, game: *game, is_all: path == around, ..Item::unnamed(what) }
     }
 
     /// The size of a folder with smaller games in it. Windows says how big their files are for programs.
@@ -366,7 +376,7 @@ impl Known {
 
     fn item(&self, entry: &Entry) -> Item {
         Item {
-            name: entry.path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            name: entry.name(),
             size: entry.size,
             files: entry.dir.map_or(1, |d| d.files),
             ..self.about(&entry.path, if entry.dir.is_some() { What::Folder } else { What::File })
@@ -392,15 +402,6 @@ fn bare(name: &str) -> String {
     let without = "aaaaaaceeeeiiiinooooouuuuyyαεηιουωιυιυσ";
     let bare = |c| with.chars().zip(without.chars()).find(|(w, _)| *w == c).map_or(c, |(_, plain)| plain);
     name.to_lowercase().chars().map(|c| if c.is_ascii() { c } else { bare(c) }).collect()
-}
-
-/// A path the way it can be compared: Windows doesn't care about upper and lower case.
-fn plain(path: &Path) -> String {
-    path.to_string_lossy().trim_end_matches(MAIN_SEPARATOR).to_lowercase()
-}
-
-fn is_in(path: &str, folder: &str) -> bool {
-    path.strip_prefix(folder).is_some_and(|below| below.is_empty() || below.starts_with(MAIN_SEPARATOR))
 }
 
 fn is_windows(report: &Report, item: &Item) -> bool {

@@ -125,8 +125,8 @@ function finder(around) {
     }
     const shown = answer.found.filter(({ steps }) => drivesToShow().includes(state.report.drives[steps[0]]));
     status.textContent = shown.length === 0 ? t("map.none")
-      : answer.all > answer.found.length ? t("map.foundMost", { n: count(shown.length), all: count(answer.all) }) : t("map.found", { n: shown.length });
-    found.replaceChildren(...(shown.length ? [h("article", { className: "group" }, firstFew(`find-${words}`, shown.map(foundRow), 10))] : []));
+      : answer.all > answer.found.length ? t("map.foundMost", { n: shown.length, all: count(answer.all) }) : t("map.found", { n: shown.length });
+    found.replaceChildren(...(shown.length ? [h("article", { className: "group" }, firstFew(`find-${words}`, shown, foundRow, 10))] : []));
   }
 
   if (wantsToType) {
@@ -199,7 +199,7 @@ export function map() {
     steps.length > 1 && path,
     picture(place.items),
     legend,
-    h("article", { className: "group" }, firstFew(`map-${steps.join("-")}`, place.items.map((item) => blockRow(item)), 10)));
+    h("article", { className: "group" }, firstFew(`map-${steps.join("-")}`, place.items, blockRow, 10)));
   return h("div", { className: "sheet" }, finder(around));
 }
 

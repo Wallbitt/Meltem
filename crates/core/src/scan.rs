@@ -127,7 +127,8 @@ impl Dir {
 }
 
 pub fn same_name(a: &str, b: &str) -> bool {
-    a.eq_ignore_ascii_case(b) || a.to_lowercase() == b.to_lowercase()
+    // Most names are plain letters, and there are millions to compare.
+    a.eq_ignore_ascii_case(b) || !(a.is_ascii() && b.is_ascii()) && a.to_lowercase() == b.to_lowercase()
 }
 
 /// Scans everything below `root`. Folders that can't be opened are counted in

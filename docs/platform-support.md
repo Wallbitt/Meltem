@@ -34,7 +34,7 @@ A desktop app, not a website. It finds what fills up a PC's drives, explains it 
 
 | System | Status |
 |---|---|
-| Windows 11, 64-bit | Works. The only system it has been run on |
+| Windows 11, 64-bit | Works. The only system it has been used on. The tests also run on Windows Server 2022 |
 | Windows 10, 64-bit | Should work, untested |
 | Windows 7, 8, 8.1 | No. Normal Rust builds and current WebView2 don't support them |
 | 32-bit Windows, Windows on Arm | No separate builds made, untested |
@@ -53,22 +53,22 @@ All of it on made-up PCs, on GitHub's newest Windows and on Windows Server 2022.
 - A locked browser folder, as some antivirus programs do it, and files or folders without the right to change them
 - Programs from Windows' list of apps, also without a folder written down, several in one folder, and one inside another
 - OneDrive files that are only online, files with a second name in another folder, and a drive that goes away after a check
-- A drive in exFAT, the format of many external drives. Clearing has to work there
+- Drives in exFAT and FAT32, the formats of many external drives. Clearing has to work there
+- A drive without a single free byte while clearing
+- An account without administrator rights
 
 **Not covered yet, most important first**
 
 1. **Windows 10.** GitHub doesn't have it. Windows Server 2022 is close, but not the same
 2. **Real launchers.** The records of the six newest ones and of Epic's new launcher are made up after what other
    programs read. None of them has been seen on a real PC
-3. **An account without administrator rights.** GitHub's has them, so something that needs them could go unnoticed
-4. **Real antivirus programs.** The locked folder only imitates one
-5. **Playing a game that was made smaller**, and how much slower it loads, above all from a hard disk
-6. **Slow PCs:** hard disks, 4 GB of memory, millions of files
-7. **A drive that's completely full** while clearing
-8. **Windows on Arm**, and drives in FAT32 or ReFS (a "Dev Drive")
-9. **A drive locked by BitLocker**, or unplugged in the middle of a check
-10. **Display scaling** of 125 to 200 percent and two screens with different scaling, in the real window
-11. **Windows in another language.** Folders are asked from Windows itself, so it should work
+3. **Real antivirus programs.** The locked folder only imitates one
+4. **Playing a game that was made smaller**, and how much slower it loads, above all from a hard disk
+5. **Slow PCs:** hard disks and 4 GB of memory. Many files, programs and games were only tried on a made-up PC
+6. **Windows on Arm**, and drives in ReFS (a "Dev Drive")
+7. **A drive locked by BitLocker**, or unplugged in the middle of a check
+8. **Two screens with different scaling.** The window is tried at the size a small laptop has left at 150 percent
+9. **Windows in another language.** Folders are asked from Windows itself, so it should work
 
 Games from other launchers, such as Wargaming or Minecraft, and itch games outside of its usual folder, count as programs or
 folders. They're never cleared, but Meltem doesn't call them games.
@@ -150,7 +150,7 @@ Decision: stay with Tauri. The heavy work is already in Rust, so a native window
 
 1. Never run in the background: no startup entry, tray icon or service.
 2. Keep the screens plain, with no large frameworks.
-3. Free the scan data once the results are ready. Keep only the report.
+3. Free the scan data once the results are ready. Keep only the report and the big folders for the space map.
 4. Think twice before adding a dependency, and compare the .exe size before and after.
 
 ### What to measure
@@ -159,7 +159,7 @@ Use a release build, and write down the PC, the date and the number of files. Cl
 
 | What | How | Known so far | Target |
 |---|---|---|---|
-| .exe size | Size of `target/release/spare-room.exe` | 9.1 MB (version 1), 9.2 MB (version 2) | Under 10 MB |
+| .exe size | Size of `target/release/spare-room.exe` | 9.1 MB (version 1), 9.2 MB (version 2), 8.8 MB (0.3.0) | Under 10 MB |
 | Full check | 5 runs in a row; note the first separately and take the median of the rest | 4.5 to 5 s (version 1), 4.7 s (version 2; first run 7.3 s), 2.76 million files | No slower than version 1 without a good reason |
 | Quick check | Same as above | 1.6 s (first run 1.8 s), 224,000 files | About 1 s |
 | Memory when idle | `spare-room.exe` plus its own `msedgewebview2.exe` child processes, 1 minute after opening | 187 MB in 7 processes, measured after 30 s | 200 MB or less |
@@ -170,7 +170,9 @@ Use a release build, and write down the PC, the date and the number of files. Cl
 
 - Version 2 was measured on 27 December 2026 on the development PC (Windows 11 Pro, build 26300) with other programs open. Repeat with `node dev/measure.mjs` and the `speed` example. Both only read.
 - Count only the WebView2 processes that belong to Meltem. Other apps use the same program name.
-- The 8.4 s seen once didn't hold up, but version 2 is still about 1.5 s slower than version 1. To make it faster, time the scan and the rules separately. In the rules, look first at the repeated path comparisons (`is_inside`, `is_listed`, `listed_inside`), then at `old_things`, `measure` and the file samples in `twins.rs`.
+- The 8.4 s seen once didn't hold up, but version 2 is still about 1.5 s slower than version 1. Nobody has measured 0.3 on that PC yet.
+- To make it faster, time the scan and the rules separately. The rules used to compare every folder with everything found before it. On a made-up PC with 174,000 files, 350 programs, 300 games and 1,445 things found, a full check took 44 s because of that. `within.rs` looks folders up instead, and the same check takes about 0.6 s with the same results. Next would be `old_things`, `measure` and the file samples in `twins.rs`.
+- The space map keeps only folders from 32 MB and files from 20 MB. On that made-up PC the whole engine needed 29 MB of memory.
 - A full check only reads, so it's fine on a real PC. **Never test clearing on real files.** Use the tests, or a build with the `pretend` feature:
 
 ```powershell
@@ -189,7 +191,7 @@ It may stay open while someone plays, so memory matters much more than in Meltem
 
 ## Before giving it to other people
 
-- [ ] **Back up the project.** It had no git repository when this was written, so there's no history to go back to.
+- [x] **Back up the project.** It's on GitHub, with its history.
 - [ ] **Never ship a build with the `pretend` feature.** It's only for tests.
 - [ ] **Keep `target/report.json` private.** It lists real file and folder names from the PC it was made on.
 - [ ] **Sign the app, or expect a warning.** Windows SmartScreen usually warns about unsigned apps from unknown makers. Don't tell people to turn off their antivirus.

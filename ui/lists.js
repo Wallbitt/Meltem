@@ -5,7 +5,7 @@ import { fullCheck } from "./checking.js";
 import { nameOf } from "./clearing.js";
 import { act, appDetails, details, gameDetails, whatIs, whatItemIs } from "./details.js";
 import { button, h, icon } from "./dom.js";
-import { compare, count, pair, size, t, when } from "./i18n.js";
+import { compare, pair, size, t, when } from "./i18n.js";
 import { mayHaveOne, picture } from "./icons.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
@@ -38,27 +38,25 @@ function groups(findings) {
     .map(([kind, items]) => ({ kind, items, size: total(items) }))
     // Your own folders come last: they're listed to explain the space, not to be cleared.
     .sort((a, b) => (a.kind === "personal") - (b.kind === "personal") || b.size - a.size)
-    .map(({ kind, items, size: amount }) => {
-      const rows = items.map(findingRow);
-      return h("article", { className: "group" },
-        h("div", { className: "group-head" }, icon(kind), h("h2", {}, t(`kinds.${kind}.name`)), h("strong", {}, size(amount))),
-        h("p", { className: "about" }, whatIs(kind)),
-        firstFew(kind, rows));
-    });
+    .map(({ kind, items, size: amount }) => h("article", { className: "group" },
+      h("div", { className: "group-head" }, icon(kind), h("h2", {}, t(`kinds.${kind}.name`)), h("strong", {}, size(amount))),
+      h("p", { className: "about" }, whatIs(kind)),
+      firstFew(kind, items, findingRow)));
 }
 
-/** The first few rows, and a button for the rest. */
-export function firstFew(id, rows, first = FIRST_ITEMS) {
-  const open = state.open.has(id) || rows.length <= first + 1;
-  const items = h("ul", { className: "rows" }, open ? rows : rows.slice(0, first));
-  if (open) return items;
-  const more = button(t("list.showAll", { n: count(rows.length) }), () => {
+/** Rows for the first few items, and a button for the rest. `rowOf` only makes the ones that show, because there can be thousands. */
+export function firstFew(id, items, rowOf, first = FIRST_ITEMS) {
+  const open = state.open.has(id) || items.length <= first + 1;
+  const rows = h("ul", { className: "rows" }, (open ? items : items.slice(0, first)).map((i) => rowOf(i)));
+  if (open) return rows;
+  const more = button(t("list.showAll", { n: items.length }), () => {
     state.open.add(id);
-    items.replaceChildren(...rows);
+    const rest = items.slice(first).map((i) => rowOf(i));
+    rows.append(...rest);
     more.remove();
-    rows[first].querySelector("input, summary, button")?.focus();
+    rest[0].querySelector("input, summary, button")?.focus();
   }, { className: "more" });
-  return [items, more];
+  return [rows, more];
 }
 
 function findingRow(f) {
@@ -103,7 +101,7 @@ function games(items) {
     // Unknown dates go last: not knowing isn't the same as not playing.
     : (a, b) => (a.lastPlayed ?? Infinity) - (b.lastPlayed ?? Infinity) || compare(a.name, b.name));
   const now = state.report.finishedAt;
-  const rows = sorted.map((g) => {
+  const gameRow = (g) => {
     const steam = isSteam(g);
     return row({
       picture: picture({ game: g }),
@@ -114,20 +112,20 @@ function games(items) {
       action: [resizeButton(g), explain(uninstallButton(g), () => whereItOpens(g))],
       details: gameDetails(g, steam),
     });
-  });
-  return [items.length > 1 && order, h("article", { className: "group" }, firstFew("games", rows, 10))];
+  };
+  return [items.length > 1 && order, h("article", { className: "group" }, firstFew("games", sorted, gameRow, 10))];
 }
 
 function apps(items) {
-  const rows = items.map((program) => row({
+  const appRow = (program) => row({
     picture: picture({ program }),
     name: program.name,
     amount: program.size,
     notes: [program.publisher].filter(Boolean),
     action: explain(uninstallButton(program), () => whereItOpens(program)),
     details: appDetails(program),
-  }));
-  return h("article", { className: "group" }, firstFew("apps", rows, 10));
+  });
+  return h("article", { className: "group" }, firstFew("apps", items, appRow, 10));
 }
 
 export function row({ box, picture: image, name, amount, notes, tags = [], action, details: more }) {

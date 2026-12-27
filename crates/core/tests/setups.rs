@@ -1,7 +1,7 @@
 //! PCs that aren't set up like most: other drives, names, launchers and browsers. All of them are
 //! made up, in a temporary folder.
 //!
-//! These also run with that folder on an exFAT drive, so they don't need links or rights.
+//! These also run with that folder on drives in exFAT and FAT32, so they don't need links or rights.
 #![cfg(feature = "pretend")]
 
 use cleanup_core::clear::{clear, Cleared};
@@ -9,10 +9,11 @@ use cleanup_core::games::{App, Launcher};
 use cleanup_core::known::How;
 use cleanup_core::pc::Pc;
 use cleanup_core::places::{as_on_drive, Places};
-use cleanup_core::rules::{Caution, Finding, Kind, Verdict};
-use cleanup_core::scan::Progress;
-use cleanup_core::{check, now, quick_check, Chosen, Report};
+use cleanup_core::rules::{self, Caution, Finding, Kind, Verdict};
+use cleanup_core::scan::{self, Progress};
+use cleanup_core::{check, games, now, quick_check, Chosen, Report, Tree};
 use std::fs::{self, File};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 const MB: u64 = 1024 * 1024;
@@ -441,4 +442,49 @@ fn files_kept_by_another_name_do_not_count_as_freed() {
     assert!(!shared.exists() && !own.exists() && other.exists());
     assert_eq!((cleared.freed, cleared.shared, cleared.left), (70 * MB, 130 * MB, 0));
     assert_eq!(fs::metadata(other).unwrap().len(), 60 * MB);
+}
+
+/// Clearing is needed most when there's no room for anything any more. This fills the whole drive,
+/// so it asks for a small one of its own.
+#[test]
+fn a_completely_full_drive_can_be_cleared() {
+    if std::env::var_os("FILL_THIS_DRIVE").is_none() {
+        return println!("skipped: only on a drive made for it");
+    }
+    let made = MadeUp::new();
+    let old = made.put(&format!("{LOCAL}/Temp/setup/part.tmp"), 0);
+    let new = made.put(&format!("{LOCAL}/Temp/new.tmp"), 0);
+    let shader = made.put(&format!("{LOCAL}/NVIDIA/DXCache/a.bin"), 0);
+    let own = made.put("C/Users/Sam/Documents/letter.docx", 0);
+    for (path, size) in [(&old, 60), (&shader, 70), (&own, 1)] {
+        fs::write(path, vec![7; size * MB as usize]).unwrap();
+    }
+
+    let mut rest = File::create(made.at("C/Users/Sam/rest.bin")).unwrap();
+    let mut filled = 0;
+    for size in [MB as usize, 512] {
+        let part = vec![7; size];
+        while rest.write_all(&part).is_ok() {
+            filled += size as u64;
+            assert!(filled < 1024 * MB, "this drive is too big to be made for it");
+        }
+    }
+    let _ = rest.sync_all();
+    assert!(fs::write(made.at("C/more.bin"), vec![7; MB as usize]).is_err(), "the drive is full");
+
+    // Nothing here is really old, so the check happens in forty days.
+    let then = now() + 40 * 24 * 60 * 60;
+    File::options().write(true).open(&new).unwrap().set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(39 * 24 * 60 * 60)).unwrap();
+    let pc = made.pc();
+    let trees: Vec<Tree> =
+        pc.drives.iter().map(|d| Tree { root: d.path.clone(), dir: scan::scan(&d.path, &Progress::default()) }).collect();
+    let games = games::find_games(&trees, &pc);
+    let found = rules::find(&rules::Context { trees: &trees, pc: &pc, games: &games, now: then });
+    for (kind, size) in [(Kind::TempFiles, 60), (Kind::ShaderCache, 70)] {
+        let finding = found.iter().find(|f| f.kind == kind).unwrap_or_else(|| panic!("no {kind:?} in {found:#?}"));
+        let cleared = clear(&pc, finding, None, then, &Progress::default());
+        assert_eq!((cleared.freed, cleared.left), (size * MB, 0), "{kind:?}: {cleared:?}");
+    }
+    assert!(!old.exists() && !shader.exists() && new.exists() && own.exists());
+    fs::write(made.at("C/more.bin"), vec![7; 100 * MB as usize]).expect("there's room again");
 }

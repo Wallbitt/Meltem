@@ -5,11 +5,13 @@
 use crate::clear::{old_things, Thing};
 use crate::games::{is_inside, Game};
 use crate::known::{self, How, Known};
-use crate::names::{folder_from_archive, is_pile, is_unnamed_folder, words};
+use crate::names::{is_from_archive, is_pile, is_unnamed_folder, says_enough, words};
 use crate::pc::Pc;
 use crate::scan::{holds, marks, measure, same_name, BigFile, Dir};
+use crate::within::{plain, Folders};
 use crate::{look_up, twins, Tree};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 const MB: u64 = 1024 * 1024;
@@ -163,7 +165,7 @@ pub struct Context<'a> {
 }
 
 pub fn find(ctx: &Context) -> Vec<Finding> {
-    let mut finder = Finder { ctx, found: Vec::new(), files: Vec::new(), folders: Vec::new() };
+    let mut finder = Finder::new(ctx);
     for known in known::table(ctx.pc) {
         finder.add_known(&known);
     }
@@ -176,8 +178,9 @@ pub fn find(ctx: &Context) -> Vec<Finding> {
     finder.copies();
     finder.big_files();
     finder.personal();
+    let files = finder.listed_files();
     for tree in ctx.trees {
-        finder.unknown(&tree.root, &tree.dir, false);
+        finder.unknown(&tree.root, &tree.dir, false, &files);
     }
     finder.warn_about_onedrive();
     finder.finish()
@@ -185,7 +188,7 @@ pub fn find(ctx: &Context) -> Vec<Finding> {
 
 /// Only what Meltem can clear itself, without looking at anything else.
 pub fn find_clearable(ctx: &Context) -> Vec<Finding> {
-    let mut finder = Finder { ctx, found: Vec::new(), files: Vec::new(), folders: Vec::new() };
+    let mut finder = Finder::new(ctx);
     for known in known::table(ctx.pc) {
         finder.add_known(&known);
     }
@@ -216,9 +219,34 @@ struct Finder<'a> {
     files: Vec<LooseFile<'a>>,
     /// Folders an archive could have been unpacked to.
     folders: Vec<(PathBuf, &'a Dir)>,
+    /// Everything that's been found.
+    listed: Folders,
+    games: Folders,
+    /// Folders of installed programs, and of Windows and what programs keep.
+    others: Folders,
 }
 
 impl<'a> Finder<'a> {
+    fn new(ctx: &'a Context<'a>) -> Self {
+        let p = &ctx.pc.places;
+        // Some entries name a whole drive, which says nothing about one folder.
+        let apps = ctx.pc.apps.iter().filter_map(|a| a.folder.as_ref()).filter(|f| f.parent().is_some());
+        Finder {
+            ctx,
+            found: Vec::new(),
+            files: Vec::new(),
+            folders: Vec::new(),
+            listed: Folders::default(),
+            games: ctx.games.iter().map(|g| &g.path).collect(),
+            others: [&p.windows, &p.program_data, &p.local, &p.roaming, &p.local_low].into_iter().chain(apps).collect(),
+        }
+    }
+
+    fn push(&mut self, finding: Finding) {
+        finding.paths.iter().for_each(|p| self.listed.add(p));
+        self.found.push(finding);
+    }
+
     fn add_known(&mut self, known: &Known) {
         if known.how == Some(How::OldThings) {
             return self.add_old_things(known);
@@ -252,7 +280,7 @@ impl<'a> Finder<'a> {
         let files = things.iter().map(|t| t.files).sum();
         let touched = things.iter().map(|t| t.touched).max().unwrap_or(0);
         if size >= MIN_CACHE {
-            self.found.push(Finding {
+            self.push(Finding {
                 size,
                 files,
                 newest: touched,
@@ -418,18 +446,19 @@ impl<'a> Finder<'a> {
                 });
             }
         }
-        self.found.extend(found);
+        found.into_iter().for_each(|f| self.push(f));
     }
 
     /// Packed files, installers and big forgotten files.
     fn big_files(&mut self) {
+        let names = unpacked_names(&self.folders);
         for LooseFile { path, file, whose } in std::mem::take(&mut self.files) {
             if file.size < MIN_FILE || self.is_listed(&path) {
                 continue;
             }
             let old = self.is_old(file.created.max(file.modified));
             if is_archive(&file.name) {
-                self.add_archive(path, file, old);
+                self.add_archive(path, file, old, &names);
             } else if old && whose == Whose::Pile && is_installer(&file.name) {
                 self.add_file(Kind::Installer, path, file);
             } else if old && whose == Whose::Pile && file.size >= MIN_FORGOTTEN {
@@ -438,19 +467,18 @@ impl<'a> Finder<'a> {
         }
     }
 
-    fn add_archive(&mut self, path: PathBuf, file: &BigFile, old: bool) {
-        let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    fn add_archive(&mut self, path: PathBuf, file: &BigFile, old: bool, names: &[(usize, Vec<String>)]) {
+        let stem = words(&path.file_stem().unwrap_or_default().to_string_lossy());
         // Unpacked files are about the archive's size or bigger, but not wildly bigger.
         let fits = |d: &Dir| d.size >= file.size / 10 * 9 && d.size <= file.size.saturating_mul(4);
-        let mut matches: Vec<&(PathBuf, &Dir)> = self
-            .folders
-            .iter()
-            .filter(|(p, d)| fits(d) && !is_inside(&path, p) && folder_from_archive(&d.name, &stem))
-            .collect();
-        matches.sort_by_key(|(p, _)| p.parent() != path.parent());
+        let matches = names.iter().filter_map(|(place, name)| {
+            let (folder, dir) = &self.folders[*place];
+            (fits(dir) && is_from_archive(name, &stem) && !is_inside(&path, folder)).then_some(folder)
+        });
+        // One right next to the archive is the likeliest.
+        let unpacked = matches.min_by_key(|p| p.parent() != path.parent()).cloned();
 
-        if let Some((unpacked, _)) = matches.first() {
-            let unpacked = unpacked.clone();
+        if let Some(unpacked) = unpacked {
             self.add_file(Kind::ExtractedArchive, path, file);
             if let Some(finding) = self.found.last_mut() {
                 finding.unpacked_to = Some(unpacked);
@@ -485,17 +513,16 @@ impl<'a> Finder<'a> {
 
     /// Reports big folders nothing else explained, as deep down as possible but
     /// never deeper than the folder a program sits in.
-    /// Returns how much of `dir` is now accounted for.
-    fn unknown(&mut self, path: &Path, dir: &'a Dir, in_program: bool) -> u64 {
-        let files = self.found.iter().filter(|f| f.is_file).flat_map(Finding::shares);
-        let mut explained: u64 = files.filter(|(p, _)| p.parent() == Some(path)).map(|(_, size)| size).sum();
+    /// Returns how much of `dir` is now accounted for. `files` is what's listed directly in each folder.
+    fn unknown(&mut self, path: &Path, dir: &'a Dir, in_program: bool, files: &HashMap<PathBuf, u64>) -> u64 {
+        let mut explained = files.get(path).copied().unwrap_or(0);
         let is_program = dir.has(marks::PROGRAM);
         for child in &dir.dirs {
             let here = path.join(&child.name);
             explained += if self.off_limits(&here) || self.is_game(&here) {
                 child.size
             } else {
-                self.unknown(&here, child, in_program || is_program)
+                self.unknown(&here, child, in_program || is_program, files)
             };
         }
         // A whole drive or user account is never one "thing".
@@ -507,6 +534,17 @@ impl<'a> Finder<'a> {
             finding.cautions.insert(0, Caution::Program);
         }
         dir.size
+    }
+
+    /// How big the files are that are listed on their own, by the folder they're in.
+    fn listed_files(&self) -> HashMap<PathBuf, u64> {
+        let mut out: HashMap<PathBuf, u64> = HashMap::new();
+        for (path, size) in self.found.iter().filter(|f| f.is_file).flat_map(Finding::shares) {
+            if let Some(folder) = path.parent() {
+                *out.entry(folder.to_path_buf()).or_default() += size;
+            }
+        }
+        out
     }
 
     /// Adds a folder with the size of what isn't listed on its own, if that's a lot.
@@ -563,34 +601,22 @@ impl<'a> Finder<'a> {
     }
 
     fn is_game(&self, path: &Path) -> bool {
-        self.ctx.games.iter().any(|g| is_inside(path, &g.path))
-    }
-
-    fn is_installed_app(&self, path: &Path) -> bool {
-        self.ctx.pc.apps.iter().filter_map(|a| a.folder.as_ref()).any(|f| {
-            // Some entries name a whole drive, which says nothing about one folder.
-            f.parent().is_some() && is_inside(path, f)
-        })
+        self.games.hold(path)
     }
 
     /// Places that belong to Windows or to programs, or that are handled by path.
     fn off_limits(&self, path: &Path) -> bool {
-        let p = &self.ctx.pc.places;
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let system_name = ["$Recycle.Bin", "System Volume Information", "Program Files", "Program Files (x86)", "steamapps"]
             .iter()
             .any(|n| same_name(n, &name));
-        system_name
-            || [&p.windows, &p.program_data, &p.local, &p.roaming, &p.local_low]
-                .iter()
-                .any(|q| is_inside(path, q))
-            || self.is_installed_app(path)
-            || self.is_listed(path)
+        let path = plain(path);
+        system_name || self.others.hold_plain(&path) || self.listed.hold_plain(&path)
     }
 
     /// Whether this is part of something already found.
     fn is_listed(&self, path: &Path) -> bool {
-        self.found.iter().any(|f| f.paths.iter().any(|q| is_inside(path, q)))
+        self.listed.hold(path)
     }
 
     fn add(&mut self, kind: Kind, name: &str, parts: &[(PathBuf, &Dir)], how: Option<How>) {
@@ -598,7 +624,7 @@ impl<'a> Finder<'a> {
         let held = parts.iter().fold(0, |all, (_, d)| all | d.holds);
         let cautions = self.cautions(kind, held, newest);
         let verdict = verdict(kind, &cautions);
-        self.found.push(Finding {
+        self.push(Finding {
             verdict,
             size: parts.iter().map(|(_, d)| d.size).sum(),
             files: parts.iter().map(|(_, d)| d.files).sum(),
@@ -629,7 +655,7 @@ impl<'a> Finder<'a> {
     }
 
     fn add_file(&mut self, kind: Kind, path: PathBuf, file: &BigFile) {
-        self.found.push(Finding {
+        self.push(Finding {
             is_file: true,
             size: file.size,
             files: 1,
@@ -798,6 +824,11 @@ fn is_build_output(dir: &Dir, parent: &Dir) -> bool {
             && parent.has(marks::UNITY_ASSETS | marks::UNITY_SETTINGS)
             // Project templates ship their Library in a folder like "ProjectData~".
             && !parent.name.ends_with('~'))
+}
+
+/// The folders whose names say enough to tell what they were unpacked from, taken apart once for all archives.
+fn unpacked_names(folders: &[(PathBuf, &Dir)]) -> Vec<(usize, Vec<String>)> {
+    folders.iter().enumerate().map(|(place, (_, dir))| (place, words(&dir.name))).filter(|(_, name)| says_enough(name)).collect()
 }
 
 fn is_archive(name: &str) -> bool {

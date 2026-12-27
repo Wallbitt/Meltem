@@ -91,7 +91,7 @@ function turnedUp(since) {
   const fill = () => {
     const shown = fresh.found.filter(({ steps }) => drivesToShow(report).includes(report.drives[steps[0]]));
     if (!shown.length) return;
-    el.append(h("h2", {}, t("grew.fresh")), h("p", { className: "about" }, t("grew.freshWhy")), ...[firstFew(`fresh-${since}`, shown.map(foundRow))].flat());
+    el.append(h("h2", {}, t("grew.fresh")), h("p", { className: "about" }, t("grew.freshWhy")), ...[firstFew(`fresh-${since}`, shown, foundRow)].flat());
     el.hidden = false;
   };
   if (fresh.report === report && fresh.since === since) fill();
@@ -124,7 +124,7 @@ export function grew() {
     goneNote(),
     dates.length > 1 && h("p", { className: "compare" }, h("label", { htmlFor: "since" }, t("grew.with")), choose),
     h("article", { className: "group" },
-      changes.grew.length ? firstFew(`grew-${changes.since}`, changes.grew.map((c) => changeRow(c, biggest, changes.since)), 10) : h("p", {}, t("grew.nothing")),
+      changes.grew.length ? firstFew(`grew-${changes.since}`, changes.grew, (c) => changeRow(c, biggest, changes.since), 10) : h("p", {}, t("grew.nothing")),
       changes.unnamed > 0 && h("p", { className: "muted" }, t("grew.unnamed", { size: size(changes.unnamed) }))),
     turnedUp(changes.since),
     changes.shrank.length > 0 && h("p", { className: "muted" }, t("grew.shrank"), " ",

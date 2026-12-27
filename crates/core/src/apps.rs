@@ -6,6 +6,7 @@ use crate::games::{is_inside, same_path, App, Game, Launcher};
 use crate::pc::Pc;
 use crate::places::as_on_drive;
 use crate::rules::{tidy, Finding, Kind, Verdict};
+use crate::within::{is_in, plain};
 use crate::{look_up, Tree};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -26,30 +27,34 @@ pub struct Installed {
 }
 
 pub fn find_apps(trees: &[Tree], pc: &Pc, games: &[Game], findings: &[Finding]) -> Vec<Installed> {
-    let mut placed: Vec<(&App, PathBuf)> = Vec::new();
+    // Every folder goes with a form that's quick to compare, because each one is compared with all others.
+    let mut placed: Vec<(&App, PathBuf, String)> = Vec::new();
     for app in pc.apps.iter().filter(|a| !a.is_part && !is_needed(a, games)) {
         let Some(folder) = folder_of(app, pc) else { continue };
-        match placed.iter_mut().find(|(_, f)| same_path(f, &folder)) {
+        let key = plain(&folder);
+        match placed.iter_mut().find(|(.., k)| *k == key) {
             // Extras of a program are often listed too, with longer names and the same folder.
-            Some((other, _)) if app.name.len() < other.name.len() => *other = app,
+            Some((other, ..)) if app.name.len() < other.name.len() => *other = app,
             Some(_) => {}
-            None => placed.push((app, folder)),
+            None => placed.push((app, folder, key)),
         }
     }
 
-    let listed = || findings.iter().filter(|f| f.verdict != Verdict::Keep && f.kind != Kind::Personal).flat_map(|f| &f.paths);
+    let game_keys: Vec<String> = games.iter().map(|g| plain(&g.path)).collect();
+    let listed = findings.iter().filter(|f| f.verdict != Verdict::Keep && f.kind != Kind::Personal).flat_map(|f| &f.paths);
+    let listed: Vec<(&PathBuf, String)> = listed.map(|p| (p, plain(p))).collect();
     let mut out: Vec<Installed> = Vec::new();
-    for (app, path) in &placed {
-        let is_game = games.iter().any(|g| is_inside(&g.path, path) || is_inside(path, &g.path));
-        if is_game || listed().any(|f| is_inside(path, f)) {
+    for (app, path, key) in &placed {
+        let is_game = game_keys.iter().any(|g| is_in(g, key) || is_in(key, g));
+        if is_game || listed.iter().any(|(_, f)| is_in(key, f)) {
             continue;
         }
         let Some(dir) = look_up(trees, path) else { continue };
         // Only the outermost ones, or what's in them would count twice.
-        let within: Vec<&PathBuf> =
-            placed.iter().map(|(_, f)| f).chain(listed()).filter(|f| is_inside(f, path) && !same_path(f, path)).collect();
-        let apart = within.iter().filter(|f| !within.iter().any(|o| is_inside(f, o) && !same_path(f, o)));
-        let others: u64 = apart.filter_map(|f| look_up(trees, f)).map(|d| d.size).sum();
+        let all = placed.iter().map(|(_, f, k)| (f, k)).chain(listed.iter().map(|(f, k)| (*f, k)));
+        let within: Vec<(&PathBuf, &String)> = all.filter(|(_, k)| is_in(k, key) && *k != key).collect();
+        let apart = within.iter().filter(|(_, k)| !within.iter().any(|(_, o)| is_in(k, o) && k != o));
+        let others: u64 = apart.filter_map(|(f, _)| look_up(trees, f)).map(|d| d.size).sum();
         let size = dir.size.saturating_sub(others);
         if size >= WORTH_LISTING {
             out.push(Installed { id: 0, name: app.name.clone(), publisher: app.publisher.clone(), path: path.clone(), size });

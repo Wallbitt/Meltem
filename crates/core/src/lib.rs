@@ -19,6 +19,7 @@ pub mod running;
 pub mod scan;
 pub mod shrink;
 pub mod twins;
+mod within;
 
 use apps::Installed;
 use clear::{Cleared, Refused};

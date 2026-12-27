@@ -250,3 +250,18 @@ fn names_big_new_things_that_no_list_has() {
 
     assert_eq!(map.new_since(&report, now() + 60).all, 0, "nothing turned up since then");
 }
+
+/// Somebody's own project in a folder called "Games" can be both.
+#[test]
+fn finds_what_is_a_finding_and_a_game_by_either_number() {
+    let folder = tempfile::tempdir().unwrap();
+    put(folder.path(), "C/Games/Mine/CACHEDIR.TAG", 0);
+    put(folder.path(), "C/Games/Mine/data.bin", 300 * MB);
+    let (_, report, map) = look(folder.path(), 50 * GB);
+    let (finding, game) = (report.findings.iter().find(|f| f.kind == Kind::BuildOutput).unwrap(), &report.games[0]);
+    assert_eq!(finding.paths[0], game.path);
+    for (findings, games) in [(vec![finding.id], vec![]), (vec![], vec![game.id])] {
+        let found = map.find(&report, "goes by another name", &findings, &games).found;
+        assert_eq!(found.iter().map(|f| f.item.name.as_str()).collect::<Vec<_>>(), ["Mine"]);
+    }
+}

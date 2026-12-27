@@ -38,7 +38,7 @@ function pieces(f, name, changed) {
   });
   return {
     update: () => all.forEach(({ box, piece }) => (box.checked = settings.isChosen(f, piece))),
-    el: h("li", { className: "pieces" }, firstFew(`pieces-${f.id}`, all.map((p) => p.el))),
+    el: h("li", { className: "pieces" }, firstFew(`pieces-${f.id}`, all, (p) => p.el)),
   };
 }
 
