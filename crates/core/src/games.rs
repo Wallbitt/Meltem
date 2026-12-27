@@ -3,6 +3,7 @@
 use crate::pc::Pc;
 use crate::places::as_on_drive;
 use crate::scan::{same_name, Dir};
+use crate::shrink::saved_in;
 use crate::{look_up, Tree};
 use serde::Serialize;
 use std::fs;
@@ -28,7 +29,10 @@ pub struct Game {
     pub name: String,
     pub launcher: Launcher,
     pub path: PathBuf,
+    /// What it takes up on the drive.
     pub size: u64,
+    /// How much more it would take up if Windows didn't keep it smaller.
+    pub saved: u64,
     /// Unix seconds. Only Steam keeps this.
     pub last_played: Option<i64>,
     pub added: i64,
@@ -49,22 +53,27 @@ impl App {
     }
 }
 
-pub fn find_games(trees: &[Tree], pc: &Pc) -> Vec<Game> {
+/// The games launchers say are installed. A record can outlive its game.
+pub fn records(pc: &Pc) -> Vec<Game> {
     let mut games: Vec<Game> = pc.steam.iter().flat_map(|root| steam(root)).collect();
     games.extend(epic(&pc.places.program_data));
     games.extend(riot(&pc.places.program_data));
     games.extend(pc.gog.iter().map(|(name, path)| record(name.clone(), Launcher::Gog, path.clone())));
     games.extend(ea(&pc.apps));
+    games
+}
 
+pub fn find_games(trees: &[Tree], pc: &Pc) -> Vec<Game> {
     let mut out: Vec<Game> = Vec::new();
-    for mut game in games {
-        // A record can outlive the game, so only believe it if the folder is there.
+    for mut game in records(pc) {
+        // Only believe it if the folder is there.
         let Some(dir) = look_up(trees, &game.path) else { continue };
         if out.iter().any(|g| same_path(&g.path, &game.path)) {
             continue;
         }
         game.path = crate::rules::tidy(&game.path);
-        game.size = dir.size;
+        game.saved = saved_in(&game.path, dir);
+        game.size = dir.size.saturating_sub(game.saved);
         game.added = dir.created;
         out.push(game);
     }
@@ -112,7 +121,7 @@ fn loose_games(path: &Path, dir: &Dir, depth: u8, out: &mut Vec<Game>) {
 }
 
 fn record(name: String, launcher: Launcher, path: PathBuf) -> Game {
-    Game { name, launcher, path, size: 0, last_played: None, added: 0, steam_id: None }
+    Game { name, launcher, path, size: 0, saved: 0, last_played: None, added: 0, steam_id: None }
 }
 
 /// Every folder Steam installs games in, by its own list.

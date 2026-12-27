@@ -60,6 +60,8 @@ pub struct Progress {
     pub files: AtomicU64,
     pub bytes: AtomicU64,
     pub unreadable: AtomicU64,
+    /// How many bytes there will be in the end, if that's known.
+    pub total: AtomicU64,
     cancel: AtomicBool,
 }
 
@@ -316,7 +318,7 @@ fn note_file(dir: &mut Dir, name: String, meta: &Metadata) {
     }
 }
 
-fn is_save_folder(name: &str) -> bool {
+pub fn is_save_folder(name: &str) -> bool {
     ["saves", "savegames", "savedgames", "saved games", "savedata"]
         .iter()
         .any(|s| name.eq_ignore_ascii_case(s))

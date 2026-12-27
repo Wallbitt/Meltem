@@ -1,7 +1,8 @@
-//! Finds what is using disk space, works out what it is, and clears the parts that
-//! come back by themselves.
+//! Finds what is using disk space, works out what it is, clears the parts that come back
+//! by themselves, and makes games smaller.
 //!
-//! Only `clear` deletes anything. Everything else just reads.
+//! Only `clear` deletes anything, and only `shrink` changes how files are stored. Everything
+//! else just reads.
 
 pub mod clear;
 pub mod games;
@@ -12,6 +13,7 @@ pub mod places;
 pub mod rules;
 pub mod running;
 pub mod scan;
+pub mod shrink;
 pub mod twins;
 
 use clear::{Cleared, Refused};
@@ -20,6 +22,7 @@ use known::How;
 use pc::{Drive, Pc};
 use rules::{Finding, Verdict};
 use scan::{Dir, Progress};
+use shrink::Resized;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
@@ -89,6 +92,17 @@ impl Report {
         self.findings.retain(|f| f.size >= rules::MIN_CACHE || !results.iter().any(|c| c.id == f.id));
         self.drives = pc.drives_now();
         results
+    }
+
+    /// Makes a game smaller, or big again, and brings the report up to date.
+    /// `None` if there's no game with this number.
+    pub fn resize(&mut self, pc: &Pc, game: usize, smaller: bool, progress: &Progress) -> Option<Resized> {
+        let game = self.games.get_mut(game)?;
+        let resized = shrink::resize(pc, game, smaller, progress);
+        game.size = (game.size + game.saved).saturating_sub(resized.saved);
+        game.saved = resized.saved;
+        self.drives = pc.drives_now();
+        Some(resized)
     }
 
     /// Sizes up one finding again, after somebody cleared it in the program itself. Only looks.

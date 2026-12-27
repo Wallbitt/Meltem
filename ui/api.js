@@ -71,7 +71,7 @@ const preview = {
   async progress() {
     if (!this.job) return null;
     const part = Math.min(1, (Date.now() - this.job.started) / this.job.length);
-    return { files: Math.round(this.job.files * part), bytes: this.job.bytes * part };
+    return { files: Math.round(this.job.files * part), bytes: this.job.bytes * part, total: this.job.total ?? 0 };
   },
   async cancel() {
     if (this.job) this.job.stopped = true;
@@ -93,6 +93,27 @@ const preview = {
     if (freed) report.findings = report.findings.filter((f) => f.id !== id);
     report.drives[0].free += freed;
     return { freed, report: structuredClone(report) };
+  },
+  async look_at_game({ game }) {
+    const { size, saved, launcher } = (await this.load()).games[game];
+    if (!(await this.work(900, 0, 0))) return { size, saved, could: 0, refused: null };
+    const refused = launcher === "epic" ? "antiCheat" : null;
+    return { size, saved, could: refused || saved ? 0 : Math.round(size * (game === 1 ? 0.01 : 0.24)), refused };
+  },
+  async resize_game({ game: number, smaller }) {
+    const report = structuredClone(await this.load());
+    const game = report.games[number];
+    const before = game.saved;
+    const all = game.size + before;
+    const working = this.work(2500, 100, all);
+    this.job.total = all;
+    await working;
+    game.saved = smaller ? Math.round(all * 0.23) : 0;
+    game.size = all - game.saved;
+    report.drives.find((d) => game.path.startsWith(d.path)).free += game.saved - before;
+    this.report = report;
+    const result = { before, saved: game.saved, inUse: 0, denied: 0, noRoom: 0, failed: smaller ? 3e6 : 0, refused: null };
+    return { result, report: structuredClone(report) };
   },
   async uninstall(what) {
     console.info("uninstall", what);
@@ -154,6 +175,10 @@ export const open = (page) => call("open", { page });
 export const openBrowser = ({ id }, { finishedAt }) => call("open_browser", { id, finishedAt });
 /** Sizes up one finding again. Resolves to how much smaller it got and the new report. */
 export const lookAgain = ({ id }, { finishedAt }) => call("look_again", { id, finishedAt });
+/** Looks how much smaller a game could get. `number` is its place in the report. */
+export const lookAtGame = (number, { finishedAt }) => call("look_at_game", { game: number, finishedAt });
+/** Makes a game smaller or big again. Resolves to { result, report }. */
+export const resizeGame = (number, smaller, { finishedAt }) => call("resize_game", { game: number, smaller, finishedAt });
 export const uninstall = (path) => call("uninstall", { path });
 /** Everything in the error report, as text. Empty if nothing went wrong. */
 export const errorReport = () => call("error_report");

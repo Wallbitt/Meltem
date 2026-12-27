@@ -200,6 +200,11 @@ fieldset {
   font-size: 0.875rem;
 }
 
+.gain {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
 .lead {
   max-width: 44rem;
 }
@@ -1594,14 +1599,6 @@ details > .answers {
   gap: 1rem;
 }
 
-.room .row-action {
-  display: flex;
-  max-width: none;
-  flex-wrap: wrap;
-  justify-content: end;
-  gap: 0.5rem;
-}
-
 .stays .row-size {
   color: var(--soft);
   font-weight: 400;
@@ -1733,6 +1730,15 @@ details > .answers {
 
 .row-action {
   max-width: 14rem;
+}
+
+/* Two things to do with one row. */
+.row-action:has(> button + button) {
+  display: flex;
+  max-width: none;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 0.5rem;
 }
 
 summary {
@@ -2031,7 +2037,7 @@ details h3 {
     margin-top: -1rem;
   }
 
-  .room .row-action {
+  .row-action:has(> button + button) {
     justify-content: start;
   }
 }

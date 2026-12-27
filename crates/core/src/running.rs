@@ -1,10 +1,11 @@
 //! Tells whether the program that owns a cache is open right now.
 
+use crate::games::is_inside;
 use std::collections::HashSet;
 use std::fs::OpenOptions;
 use std::io;
 use std::path::{Path, PathBuf};
-use sysinfo::{ProcessRefreshKind, RefreshKind, System};
+use sysinfo::{ProcessRefreshKind, RefreshKind, System, UpdateKind};
 
 #[derive(Debug, Clone, Default)]
 pub struct Owner {
@@ -30,6 +31,18 @@ impl Running {
         let named = |name: &&str| self.0.as_ref().is_none_or(|names| names.contains(*name));
         owner.programs.iter().any(named) || owner.files.iter().any(|f| is_open(f))
     }
+}
+
+/// Whether a program from this folder is running. Says yes when it can't tell.
+/// `names` are the programs in there, in lowercase: Windows doesn't always say where one is from.
+pub(crate) fn is_program_in(folder: &Path, names: &HashSet<String>) -> bool {
+    let wanted = RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing().with_exe(UpdateKind::Always));
+    System::new_with_specifics(wanted).map_or(true, |system| {
+        system.processes().values().any(|p| match p.exe() {
+            Some(program) => is_inside(program, folder),
+            None => names.contains(&p.name().to_string_lossy().to_lowercase()),
+        })
+    })
 }
 
 /// Whether any program has this file open. Not being allowed to look counts as yes.

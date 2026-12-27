@@ -8,6 +8,7 @@ import { button, h, icon } from "./dom.js";
 import { compare, count, pair, size, t, when } from "./i18n.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
+import { resizeButton, savedNote } from "./shrinking.js";
 import { app, lists, state, total } from "./store.js";
 import { explain, explained } from "./tips.js";
 
@@ -103,10 +104,10 @@ function games(items) {
     return row({
       name: g.name,
       amount: g.size,
-      notes: [t(`launchers.${g.launcher}`), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown")],
+      notes: [t(`launchers.${g.launcher}`), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown"), savedNote(g)].filter(Boolean),
       tags: [],
-      action: explain(act(t(steam ? "games.uninstallSteam" : "games.uninstall"), () => api.uninstall(g.path), t("games.uninstallNamed", { name: g.name })),
-        () => t(steam ? "explain.uninstallSteam" : "explain.uninstallWindows")),
+      action: [resizeButton(g), explain(act(t(steam ? "games.uninstallSteam" : "games.uninstall"), () => api.uninstall(g.path), t("games.uninstallNamed", { name: g.name })),
+        () => t(steam ? "explain.uninstallSteam" : "explain.uninstallWindows"))],
       details: gameDetails(g, steam),
     });
   });

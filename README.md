@@ -12,6 +12,8 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   - **What must stay:** Windows and your installed programs.
 - **Make room:** say how much space you need, and it shows what could go for it, starting with what you'd miss least:
   leftovers first, then games you haven't played for a year. What only you can judge is never picked for you.
+- **Smaller games:** makes a game take up less space without deleting it, after trying a small sample to see what it would
+  give. You can go on playing it, and make it big again at any time.
 - It shows what grew since the last check.
 - Point at any underlined word for a short explanation. Tab and Esc work too.
 - It speaks English, Greek, Spanish, Italian, German and French.
@@ -50,6 +52,19 @@ how much space came back.
 - It never asks for administrator rights. What needs them is left to Windows' own cleanup page.
 - Cleared files skip the Recycle Bin, so this can't be undone. The app says that before you confirm.
 
+## How making games smaller stays safe
+
+It uses the file compression that's built into Windows 10 and 11. Every file keeps its name, date and contents, and Windows
+unpacks it whenever the game reads it.
+
+- Only games that Steam, Epic, EA or GOG know about, because those can check and repair their files.
+- Games with protection against cheating stay as they are, and so do all games from Riot. Meltem goes by the names of the
+  files, so it can miss a protection it doesn't know.
+- Games that load with DirectStorage stay as they are: that needs files at full size.
+- Programs, saves and small files inside a game aren't touched, and links are never followed.
+- It doesn't start while the game is running, and stops if you open it. Files a program is writing to are skipped.
+- It keeps 1 GB free, and never asks for administrator rights. A game in a folder that needs them stays as it is.
+
 ## Build and run
 
 Needs [Rust](https://rustup.rs) and the Visual Studio C++ build tools.
@@ -73,6 +88,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `crates/core/src/rules.rs` | Decides what each thing is and how careful to be |
 | `crates/core/src/known.rs` | The only folders that can be cleared, and how |
 | `crates/core/src/clear.rs` | Clears them |
+| `crates/core/src/shrink.rs` | Makes games smaller and big again |
 | `crates/core/src/games.rs` | Finds games from the launchers' own records |
 | `src-tauri` | The desktop window |
 | `src-tauri/src/errors.rs` | The error report, and what's taken out of it |
@@ -81,6 +97,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `ui` | The screens. `ui/text` has every word, one file per language |
 | `ui/app.js` | The list of pages and switching between them. Each page has its own file: `overview.js`, `clean.js`, `lists.js`, `settings-page.js` |
 | `ui/room.js`, `ui/plan.js` | "Make room": the page, and what it picks |
+| `ui/shrinking.js` | The window for making a game smaller |
 | `ui/clearing.js` | The window that asks, clears and says what happened |
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
 | `dev` | Design preview, tests for the screens, sample data and the icon script |

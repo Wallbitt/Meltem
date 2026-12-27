@@ -308,7 +308,7 @@ const THE_FOLDER_ITSELF: u32 = 0x0220_0000;
 /// While this is open, nobody can move or remove the folder or swap it for a link.
 /// Fails if it's a link already.
 #[cfg(windows)]
-fn hold(folder: &Path) -> io::Result<File> {
+pub(crate) fn hold(folder: &Path) -> io::Result<File> {
     use std::os::windows::fs::OpenOptionsExt;
     const LIST: u32 = 1;
     const OTHERS_MAY_READ_AND_WRITE: u32 = 3;
@@ -322,7 +322,7 @@ fn hold(folder: &Path) -> io::Result<File> {
 }
 
 #[cfg(not(windows))]
-fn hold(folder: &Path) -> io::Result<File> {
+pub(crate) fn hold(folder: &Path) -> io::Result<File> {
     File::open(folder)
 }
 
@@ -331,8 +331,8 @@ pub fn is_direct(path: &Path) -> bool {
     straight(path).is_some_and(|real| same_path(&real, path))
 }
 
-/// Whether emptying this folder would take one of the PC's important folders with it.
-fn reaches_too_far(path: &Path, places: &Places) -> bool {
+/// Whether working on this folder would take one of the PC's important folders with it.
+pub(crate) fn reaches_too_far(path: &Path, places: &Places) -> bool {
     let p = places;
     [&p.home, &p.local, &p.roaming, &p.local_low, &p.program_data, &p.windows]
         .into_iter()

@@ -10,8 +10,10 @@ use cleanup_core::known::browser_program;
 use cleanup_core::pc::{Drive, Pc};
 use cleanup_core::places::program;
 use cleanup_core::rules::Kind;
+use cleanup_core::shrink::{self, Look, Resized};
 use cleanup_core::{scan::Progress, Chosen, Report};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
@@ -33,6 +35,8 @@ struct App {
 struct Counts {
     files: u64,
     bytes: u64,
+    /// 0 when nobody knows how much there will be.
+    total: u64,
 }
 
 #[derive(Serialize)]
@@ -45,6 +49,12 @@ struct Outcome {
 #[derive(Serialize)]
 struct Again {
     freed: u64,
+    report: Report,
+}
+
+#[derive(Serialize)]
+struct ResizeOutcome {
+    result: Resized,
     report: Report,
 }
 
@@ -197,10 +207,37 @@ fn write_down(result: &Cleared) {
     if result.refused == Some(Refused::Protected) {
         errors::note("Clearing: Windows or an antivirus keeps this app away from the files");
     }
-    for (Trouble { step, code }, times) in &result.troubles {
+    write_troubles("Clearing", &result.troubles);
+}
+
+fn write_troubles(work: &str, troubles: &BTreeMap<Trouble, u64>) {
+    for (Trouble { step, code }, times) in troubles {
         let code = code.map_or("unknown".to_owned(), |c| c.to_string());
-        errors::note(&format!("Clearing: {step} went wrong {times} times, Windows error {code}"));
+        errors::note(&format!("{work}: {step} went wrong {times} times, Windows error {code}"));
     }
+}
+
+/// Looks how much smaller a game could get. `game` is its place in the report. Only reads.
+#[tauri::command]
+async fn look_at_game(game: usize, finished_at: i64, app: State<'_, App>) -> Result<Look, Problem> {
+    let report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let game = report.games.into_iter().nth(game).ok_or(Problem::NotListed)?;
+    run(&app, "looking at a game", move |progress| Ok(shrink::look(&this_pc()?, &game, progress))).await
+}
+
+/// Makes a game smaller without deleting anything, or big again.
+#[tauri::command]
+async fn resize_game(game: usize, smaller: bool, finished_at: i64, app: State<'_, App>) -> Result<ResizeOutcome, Problem> {
+    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let what = if smaller { "making a game smaller" } else { "making a game big again" };
+    let outcome = run(&app, what, move |progress| {
+        let result = report.resize(&this_pc()?, game, smaller, progress).ok_or(Problem::NotListed)?;
+        write_troubles("Games", &result.troubles);
+        Ok(ResizeOutcome { result, report })
+    })
+    .await?;
+    *lock(&app.report) = Some(outcome.report.clone());
+    Ok(outcome)
 }
 
 /// What the files, folders, games and drives in a report are called.
@@ -215,7 +252,11 @@ fn names_in(report: &Report) -> Vec<String> {
 
 #[tauri::command]
 fn progress(app: State<'_, App>) -> Option<Counts> {
-    lock(&app.job).as_ref().map(|p| Counts { files: p.files.load(Relaxed), bytes: p.bytes.load(Relaxed) })
+    lock(&app.job).as_ref().map(|p| Counts {
+        files: p.files.load(Relaxed),
+        bytes: p.bytes.load(Relaxed),
+        total: p.total.load(Relaxed),
+    })
 }
 
 #[tauri::command]
@@ -428,6 +469,8 @@ fn main() {
             open,
             open_browser,
             look_again,
+            look_at_game,
+            resize_game,
             uninstall,
             minimise,
             toggle_maximise,

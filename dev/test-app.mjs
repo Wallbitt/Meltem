@@ -291,6 +291,45 @@ try {
   assert(stays.every(existsSync));
   step("opens a protected browser and says what clearing there gave back");
 
+  // Making a game smaller really happens here, on made-up files with a record from Steam.
+  const steam = "C/Program Files (x86)/Steam/steamapps";
+  const pattern = Buffer.alloc(120 * MB, (await import("node:crypto")).randomBytes(8192).toString("hex"));
+  const world = put(`${steam}/common/Trucks/world.pak`, 0);
+  writeFileSync(world, pattern);
+  writeFileSync(join(pc, steam, "appmanifest_42.acf"), '"appid" "42"\n"name" "Space Truckers"\n"installdir" "Trucks"\n');
+  const truckers = "[...document.querySelectorAll('.rows > li')].find(e => /Space Truckers/.test(e.textContent))";
+  const checkGames = async () => {
+    await js("document.querySelector('#nav-overview').click(); document.querySelector('#full').click()");
+    await until("!document.querySelector('#stop')", "the full check");
+    await js("document.querySelector('#nav-games').click()");
+  };
+  await checkGames();
+  await js(`${truckers}.querySelector('[id^=resize]').click()`);
+  await until("document.querySelector('dialog .gain')", "the estimate");
+  await shot("4-smaller");
+  const started = Date.now();
+  await js("document.querySelector('dialog .primary').click()");
+  await until("/is .* smaller now/.test(document.querySelector('dialog').innerText)", "the smaller game");
+  const took = Date.now() - started;
+  assert.equal(await js("return document.querySelector('dialog .stayed')?.innerText ?? ''"), "", "nothing was skipped");
+  assert(readFileSync(world).equals(pattern), "the same inside");
+  await shot("4-smaller-done");
+  await js("document.querySelector('dialog .primary').click()");
+  await checkGames();
+  assert.match(await js(`return ${truckers}.innerText`), /smaller than normal/, "a new check knows");
+  await js(`${truckers}.querySelector('[id^=resize]').click()`);
+  await until("document.querySelector('dialog .primary')", "the second look");
+  await js("[...document.querySelectorAll('dialog button')].find(e => /big again/.test(e.textContent)).click()");
+  await until("/normal size/.test(document.querySelector('dialog').innerText)", "the big game");
+  assert(readFileSync(world).equals(pattern), "still the same inside");
+  await js("document.querySelector('dialog .primary').click()");
+  const { finishedAt: checkedAt } = (await invoke("check", { quick: false, skip: [], tempDays: 7 })).ok;
+  assert.equal((await invoke("resize_game", { game: 99, smaller: true, finishedAt: checkedAt })).error, "notListed");
+  assert.equal((await invoke("look_at_game", { game: 0, finishedAt: checkedAt - 1 })).error, "notListed");
+  rmSync(join(pc, steam), { recursive: true });
+  await checkGames();
+  step(`makes a game smaller and big again, and its files stay the same (120 MB in ${took} ms)`);
+
   // Hiding something is remembered after a restart of the page.
   await js("document.querySelector('#nav-check').click(); [...document.querySelectorAll('#page details button')].at(-1).click()");
   assert.equal(await js("return !!document.querySelector('.kept')"), true);
