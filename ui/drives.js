@@ -2,7 +2,7 @@
 
 import { h } from "./dom.js";
 import { percent, size, t } from "./i18n.js";
-import { isSkipped } from "./settings.js";
+import { drivesToShow } from "./store.js";
 import { explain, explained } from "./tips.js";
 
 const PARTS = ["programs", "games", "check", "safe", "other", "free"];
@@ -51,7 +51,7 @@ export function plainDrives(drives) {
 }
 
 export function splitDrives(report) {
-  const rows = report.drives.filter((d) => !isSkipped(d)).map((drive) => ({ drive, parts: split(drive, report) }));
+  const rows = drivesToShow(report).map((drive) => ({ drive, parts: split(drive, report) }));
   const share = (row, part) =>
     t("drives.share", { size: size(row.parts[part]), percent: percent(row.parts[part] / row.drive.total) });
 

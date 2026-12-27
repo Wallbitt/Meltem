@@ -13,12 +13,12 @@ import { tiles } from "./plan.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { savedNote } from "./shrinking.js";
-import { app, state } from "./store.js";
+import { app, drivesToShow, state } from "./store.js";
 
 /** Where we are: the steps from the drive to this folder, their names, and what's here. It belongs to one report. */
 let here = { report: null, steps: [], trail: [], place: null };
 
-const drivesToShow = () => state.report.drives.map((drive, step) => ({ drive, step })).filter(({ drive }) => !settings.isSkipped(drive));
+const drivesWithSteps = () => drivesToShow().map((drive) => ({ drive, step: state.report.drives.indexOf(drive) }));
 
 /** Fetches a place first and shows it then, so nothing flickers. */
 async function goTo(steps, trail) {
@@ -35,6 +35,18 @@ async function goTo(steps, trail) {
   if (here.wanted !== wanted || state.report !== report) return;
   here = { ...here, report, steps, trail, place: place ?? here.place, wanted: null };
   if (state.page === "map") app.go("map");
+}
+
+/** Stays in a folder when only a part of the report changed, such as a game that got smaller. If the folder
+ *  isn't there any more, `leave` goes somewhere else. */
+async function stay(leave) {
+  const { report } = state;
+  const { steps, place: old } = here;
+  const place = await api.lookInside(steps, report).catch(() => null);
+  if (state.report !== report || here.steps !== steps || here.wanted) return;
+  if (place?.name !== old.name) return leave();
+  here = { ...here, place };
+  if (state.page === "map") app.redraw();
 }
 
 /** What the report says about a block. */
@@ -61,7 +73,7 @@ function nameOfBlock(item) {
 /** Goes into a block, and on through folders that only hold one other folder. */
 async function lookInto(item) {
   await goTo([...here.steps, item.step], [...here.trail, nameOfBlock(item)]);
-  const [only, ...others] = here.place.items;
+  const [only, ...others] = here.place?.items ?? [];
   if (state.page === "map" && here.steps.at(-1) === item.step && only?.opens && !known(only).isAll && others.reduce((n, i) => n + i.size, 0) < only.size / 50) await lookInto(only);
 }
 
@@ -111,7 +123,7 @@ function finder(around) {
       status.textContent = "";
       return found.replaceChildren(problemLine(answer.problem));
     }
-    const shown = answer.found.filter(({ steps }) => !settings.isSkipped(state.report.drives[steps[0]]));
+    const shown = answer.found.filter(({ steps }) => drivesToShow().includes(state.report.drives[steps[0]]));
     status.textContent = shown.length === 0 ? t("map.none")
       : answer.all > answer.found.length ? t("map.foundMost", { n: count(shown.length), all: count(answer.all) }) : t("map.found", { n: shown.length });
     found.replaceChildren(...(shown.length ? [h("article", { className: "group" }, firstFew(`find-${words}`, shown.map(foundRow), 10))] : []));
@@ -153,12 +165,18 @@ export function map() {
     return h("div", { className: "sheet" }, head(t("map.name"), h("p", { className: "lead" }, t("map.before"))), problemLine(state.problem),
       button(t("app.full"), fullCheck, { className: "primary", id: "full" }));
   }
-  const drives = drivesToShow();
+  const drives = drivesWithSteps();
   if (here.report !== state.report) {
-    here = { report: state.report, steps: [], trail: [], place: null };
     // The drive with Windows is the one that fills up.
     const { drive, step } = drives.find(({ drive: d }) => d.hasWindows) ?? drives[0];
-    goTo([step], [driveName(drive)]);
+    const start = () => goTo([step], [driveName(drive)]);
+    if (here.place && here.report.finishedAt === state.report.finishedAt) {
+      here = { ...here, report: state.report, wanted: null };
+      stay(start);
+    } else {
+      here = { report: state.report, steps: [], trail: [], place: null };
+      start();
+    }
   }
   const { steps, trail, place } = here;
   if (!place) return h("div", { className: "sheet" }, head(t("map.name")), problemLine(state.problem));

@@ -13,7 +13,7 @@ import { candidates, GROUPS, pick, tiles } from "./plan.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { resizeButton } from "./shrinking.js";
-import { app, state, total } from "./store.js";
+import { app, drivesToShow, state, total } from "./store.js";
 import { goneNote, isSteam, uninstallButton } from "./uninstalling.js";
 
 const GB = 2 ** 30;
@@ -60,10 +60,10 @@ export function room() {
   }
 
   const { report } = state;
-  const drives = report.drives.filter((d) => !settings.isSkipped(d));
+  const drives = drivesToShow();
   // The fullest one is where it hurts.
   const drive = drives.find((d) => d.path === asked.drive) ?? [...drives].sort((a, b) => a.free / a.total - b.free / b.total)[0];
-  const items = candidates(report, drive, { isKept: settings.isKept, isFirst: settings.startsTicked, could: estimates(report) });
+  const items = candidates(report, drive, { isKept: settings.isKept, isFirst: (f) => settings.isChosen(f), could: estimates(report) });
   const all = total(items);
   const free = Math.floor(drive.free / GB);
   const most = Math.max(1, Math.floor((drive.free + all) / GB));

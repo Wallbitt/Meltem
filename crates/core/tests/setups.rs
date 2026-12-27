@@ -11,7 +11,7 @@ use cleanup_core::pc::Pc;
 use cleanup_core::places::{as_on_drive, Places};
 use cleanup_core::rules::{Caution, Finding, Kind, Verdict};
 use cleanup_core::scan::Progress;
-use cleanup_core::{check, now, quick_check, Report};
+use cleanup_core::{check, now, quick_check, Chosen, Report};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
@@ -375,6 +375,26 @@ fn a_drive_that_goes_away_does_not_count_as_freed() {
     assert!(look(&pc).games.is_empty(), "a check still works");
     fs::rename(&away, made.at("D")).unwrap();
     assert!([game, tool, cache].iter().all(|f| f.exists()));
+}
+
+/// The screens mustn't say anything about a drive nobody looked at.
+#[test]
+fn a_check_says_which_drives_it_left_out() {
+    let made = MadeUp::new();
+    let cache = made.put(&format!("{LOCAL}/NVIDIA/DXCache/data"), 60 * MB);
+    made.put("D/Things/a.bin", MB);
+    assert!(look(&made.pc()).skipped.is_empty());
+    let mut pc = made.pc();
+    pc.drives.retain(|d| d.has_windows);
+    let mut report = look(&pc);
+    let left_out = report.drives[1].path.clone();
+    assert_eq!((report.drives.len(), &report.skipped), (2, &vec![left_out.clone()]));
+
+    // Clearing works on a PC with all its drives, but nobody has looked at that one since.
+    let chosen = [Chosen { id: find(&report, Kind::ShaderCache).id, pieces: None }];
+    assert!(report.clear(&made.pc(), &chosen, &Progress::default())[0].freed > 0);
+    assert!(!cache.exists());
+    assert_eq!(report.skipped, [left_out]);
 }
 
 /// A file can have a second name somewhere else. Then it's still there, and so is the space it takes.

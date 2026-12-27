@@ -15,7 +15,7 @@ import { foundRow } from "./map.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { resizeButton } from "./shrinking.js";
-import { app, canClear, state } from "./store.js";
+import { app, canClear, drivesToShow, state } from "./store.js";
 import { goneNote, uninstallButton } from "./uninstalling.js";
 
 /** The earlier check that was chosen to compare with, or null for the last one. */
@@ -89,7 +89,7 @@ function turnedUp(since) {
   const { report } = state;
   const el = h("article", { className: "group turned-up", hidden: true });
   const fill = () => {
-    const shown = fresh.found.filter(({ steps }) => !settings.isSkipped(report.drives[steps[0]]));
+    const shown = fresh.found.filter(({ steps }) => drivesToShow(report).includes(report.drives[steps[0]]));
     if (!shown.length) return;
     el.append(h("h2", {}, t("grew.fresh")), h("p", { className: "about" }, t("grew.freshWhy")), ...[firstFew(`fresh-${since}`, shown.map(foundRow))].flat());
     el.hidden = false;

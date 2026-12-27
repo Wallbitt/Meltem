@@ -23,7 +23,7 @@ const report = {
   games: [game("old", 41, 800), game("older", 33, 400), game("current", 60, 3), game("unknown", 20, null), game("elsewhere", 50, 900, "D:\\elsewhere")],
   apps: [app("editor", 7), app("tiny", 0.5), app("far", 9, "D:\\far")],
 };
-const isFirst = (kind) => kind !== "shaderCache";
+const isFirst = (f) => f.kind !== "shaderCache";
 const items = candidates(report, drive, { isFirst });
 const names = (list) => list.map((i) => (i.game ?? i.program)?.name ?? i.finding.kind);
 const sum = (list) => list.reduce((n, i) => n + i.size / GB, 0);

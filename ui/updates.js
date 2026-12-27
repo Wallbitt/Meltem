@@ -43,7 +43,8 @@ async function checkNow() {
     news.answer = problemText(problem);
   }
   news.looking = false;
-  if (state.page === "settings") app.redraw("check-now");
+  // Somebody may have gone to the first page in the meantime, where the note is.
+  if (inView()) app.redraw(state.page === "settings" ? "check-now" : undefined);
   say(news.found ? t("updates.available", { version: news.found.version }) : news.answer);
 }
 

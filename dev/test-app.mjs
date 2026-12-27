@@ -461,6 +461,10 @@ try {
   assert.match(output, /open: \/select,".*film\.mkv"/);
   await type("");
   assert.equal(await js("return document.querySelector('.found').hidden && !!document.querySelector('.blocks').offsetHeight"), true, "the map is back");
+  // A drive that's left out is still listed, but the report says that nobody looked at it.
+  const other = (await invoke("drives", {})).ok.find((d) => !d.hasWindows).path;
+  const partly = (await invoke("check", { quick: false, skip: [other], tempDays: 7 })).ok;
+  assert.deepEqual([partly.skipped, partly.drives.length], [[other], 2]);
   const seen = (await invoke("check", { quick: false, skip: [], tempDays: 7 })).ok;
   const lookIn = async (steps) => (await invoke("look_inside", { steps, finishedAt: seen.finishedAt }));
   const walk = async (...names) => {
@@ -513,9 +517,15 @@ try {
 
   // Updates: only a click installs one, only if it's signed for us, and never next to a check.
   await send("Emulation.clearDeviceMetricsOverride");
+  const askedBefore = updates.asked.length;
   await js("localStorage.clear(); location.reload()");
   await until("document.querySelector('#quick:not(:disabled)')", "the start page");
   await until("document.querySelector('.hero')", "the page");
+  // The app asks by itself when it opens. Until it has, the page mustn't offer anything else.
+  for (let n = 0; updates.asked.length === askedBefore; n++) {
+    assert(n < 100, "the app never asked for updates");
+    await wait(100);
+  }
   assert.equal(await js("return !!document.querySelector('#update-note')"), false, "nothing newer, so no note");
   const tryUpdate = async (kind) => {
     updates.offer(kind);
@@ -539,7 +549,7 @@ try {
   assert.doesNotMatch(output, /install:/, "nothing was installed");
   updates.offer("good");
   await js("document.querySelector('#nav-settings').click(); document.querySelector('#check-now').click()");
-  await until("document.querySelector('#update-settings')", "the newer version");
+  await until("/Test notes/.test(document.querySelector('#page').innerText) && document.querySelector('#update-settings')", "the newer version");
   await js("document.querySelector('#nav-overview').click()");
   assert.match(await js("return document.querySelector('.news').innerText"), /Version 99\.0\.0 is available\s+Test notes/);
   await shot("6-update");

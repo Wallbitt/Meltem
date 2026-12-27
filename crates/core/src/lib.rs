@@ -55,6 +55,8 @@ pub fn now() -> i64 {
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub drives: Vec<Drive>,
+    /// The ones among them this check left out. Nothing is known about those.
+    pub skipped: Vec<PathBuf>,
     pub findings: Vec<Finding>,
     pub games: Vec<Game>,
     /// Programs that aren't games. They're a part of folders in `findings`, so don't add them up.
@@ -243,8 +245,11 @@ fn look(
     if progress.cancelled() {
         return None;
     }
+    let drives = pc.drives_now();
+    let was_checked = |drive: &Drive| pc.drives.iter().any(|d| d.path == drive.path);
     let report = Report {
-        drives: pc.drives_now(),
+        skipped: drives.iter().filter(|d| !was_checked(d)).map(|d| d.path.clone()).collect(),
+        drives,
         findings,
         games,
         apps,

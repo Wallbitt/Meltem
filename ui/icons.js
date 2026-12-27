@@ -9,7 +9,7 @@ const HAVE_ONE = ["browserCache", "appCache", "appStorage", "installer"];
 export const mayHaveOne = (finding) => HAVE_ONE.includes(finding.kind);
 
 let found = new Map();
-/** Places on screen that still wait for their icon: [key, element]. */
+/** Places on screen that still wait for their icon: [key, element]. Null once all icons there are have come. */
 let waiting = [];
 
 const keyOf = ({ game, program, finding }) => (game ? `game ${game.id}` : program ? `app ${program.id}` : `finding ${finding?.id}`);
@@ -25,7 +25,7 @@ export function picture(item) {
   const place = h("span", { className: "picture", "aria-hidden": "true" }, icon(item.game ? "games" : item.program ? "apps" : item.finding?.kind ?? "unknown"));
   const data = found.get(keyOf(item));
   if (data) show(place, data);
-  else waiting.push([keyOf(item), place]);
+  else waiting?.push([keyOf(item), place]);
   return place;
 }
 
@@ -41,5 +41,5 @@ export async function load(report) {
   for (const [id, data] of findings) found.set(keyOf({ finding: { id } }), data);
   for (const [id, data] of apps) found.set(keyOf({ program: { id } }), data);
   for (const [key, place] of waiting) if (found.has(key)) show(place, found.get(key));
-  waiting = [];
+  waiting = null;
 }

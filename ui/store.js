@@ -42,6 +42,13 @@ export function lists() {
   };
 }
 
+/** The drives of the report to show: checked, and not left out since. Never none. */
+export function drivesToShow({ drives, skipped } = state.report) {
+  const checked = drives.filter((d) => !skipped.includes(d.path));
+  const wanted = checked.filter((d) => !settings.isSkipped(d));
+  return [wanted, checked, drives].find((some) => some.length) ?? [];
+}
+
 export function setReport(report) {
   state.report = report;
   state.drives = report.drives;

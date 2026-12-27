@@ -1,7 +1,7 @@
 // Remembers the last full checks, to name what grew since then, and how much was free on each day. It stays on this PC.
 
 import { add, compare as compareTwo, snapshot } from "./grown.js";
-import { read, skippedDrives, write } from "./settings.js";
+import { read, write } from "./settings.js";
 import { add as addPoint } from "./trend.js";
 
 const A_DAY = 20 * 60 * 60;
@@ -9,7 +9,8 @@ const MOST = 8;
 
 /** Whatever isn't a snapshot is left out: a broken memory mustn't stop a check. */
 const saved = () => [read("checks", [])].flat().filter((s) => s?.at > 0 && s.free && s.items);
-const now = (report) => snapshot(report, skippedDrives().sort().join());
+/** By what the check left out, not by what's chosen now: that may have changed since. */
+const now = (report) => snapshot(report, [...report.skipped].sort().join());
 
 /** After clearing, today's sizes are replaced, so what comes back counts as grown. */
 export function remember(report, { cleared = false } = {}) {

@@ -31,9 +31,10 @@ const preview = {
   async drives() {
     return (await this.load()).drives;
   },
-  async check({ quick, tempDays }) {
+  async check({ quick, skip, tempDays }) {
     const report = await this.load();
-    report.tempDays = tempDays;
+    // Every check has its own time, which the screens go by.
+    Object.assign(report, { tempDays, skipped: quick ? [] : skip, finishedAt: report.finishedAt + 1 });
     const finished = await this.work(quick ? 500 : 1500, report.scannedFiles, report.scannedBytes);
     if (!finished) return null;
     if (!quick) return structuredClone(report);
