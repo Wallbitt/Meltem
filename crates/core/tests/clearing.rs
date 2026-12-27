@@ -2,6 +2,7 @@
 #![cfg(windows)]
 
 mod made_up;
+mod waiting;
 
 use cleanup_core::clear::{clear, Cleared, OldAfter, Refused};
 use cleanup_core::games::App;
@@ -19,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::SystemTime;
+use waiting::once_closed;
 use windows_sys::Win32::Storage::FileSystem::{GetShortPathNameW, SetFileAttributesW, FILE_ATTRIBUTE_OFFLINE};
 
 const MB: u64 = 1024 * 1024;
@@ -915,7 +917,7 @@ fn a_file_that_is_refused_stays_with_its_true_reason() {
 
     let _guard = Guard::on(guarded.parent().unwrap());
     let _open = File::open(&open).unwrap();
-    let cleared = pc.clear(&finding);
+    let cleared = once_closed("firefox.exe", || pc.clear(&finding));
     assert_eq!((cleared.freed, cleared.denied, cleared.in_use, cleared.failed), (90 * MB, 5 * MB, 7 * MB, 0));
     let troubles: Vec<_> = cleared.troubles.iter().map(|(t, times)| (t.step, t.code, *times)).collect();
     assert_eq!(troubles, [("deleting a file", Some(5), 1)]);

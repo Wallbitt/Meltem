@@ -4,6 +4,8 @@
 //! These also run with that folder on drives in exFAT and FAT32, so they don't need links or rights.
 #![cfg(feature = "pretend")]
 
+mod waiting;
+
 use cleanup_core::clear::{clear, Cleared};
 use cleanup_core::games::{App, Launcher};
 use cleanup_core::known::How;
@@ -15,6 +17,7 @@ use cleanup_core::{check, games, now, quick_check, Chosen, Report, Tree};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use waiting::once_closed;
 
 const MB: u64 = 1024 * 1024;
 const LOCAL: &str = "C/Users/Sam/AppData/Local";
@@ -246,7 +249,7 @@ fn every_usual_browser_is_found_and_only_its_cache_goes() {
     let cache = made.put(&format!("{folder}/cache2/entries/A"), 60 * MB);
     let own = made.put(&format!("{folder}/thumbnails/1.png"), 10);
     let pc = made.pc();
-    let cleared = empty(&pc, find(&look(&pc), Kind::BrowserCache));
+    let cleared = once_closed("firefox.exe", || empty(&pc, find(&look(&pc), Kind::BrowserCache)));
     assert_eq!(cleared.left, 0, "Firefox: {cleared:?}");
     assert!(!cache.exists() && own.exists());
 }

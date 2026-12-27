@@ -13,7 +13,7 @@ use cleanup_core::games::App;
 use cleanup_core::pc::Pc;
 use cleanup_core::rules::Verdict;
 use cleanup_core::scan::Progress;
-use cleanup_core::{check, quick_check, Chosen};
+use cleanup_core::{check, quick_check, Chosen, Report};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -445,11 +445,22 @@ impl MadeUp {
     }
 }
 
+/// The screens split each finding by drive, so what's in each place has to add up to all of it.
+fn adds_up(report: &Report, when: &str) {
+    for f in &report.findings {
+        let places = if f.paths.len() > 1 { f.paths.len() } else { 0 };
+        assert_eq!(f.sizes.len(), places, "{when}: {f:?}");
+        assert!(places == 0 || f.sizes.iter().sum::<u64>() == f.size, "{when}: {f:?}");
+        assert!(f.pieces.is_empty() || f.pieces.iter().map(|p| p.size).sum::<u64>() == f.size, "{when}: {f:?}");
+    }
+}
+
 /// Makes up one PC, clears it and says what kinds of things went.
 fn try_one(number: u64) -> BTreeSet<&'static str> {
     let mut made = MadeUp::new(number);
     let look = if made.dice.often(50) { check } else { quick_check };
     let mut report = look(&made.pc, &Progress::default()).unwrap();
+    adds_up(&report, &format!("PC {number}, checked"));
     made.change_something();
 
     let mut went = BTreeSet::new();
@@ -475,6 +486,7 @@ fn try_one(number: u64) -> BTreeSet<&'static str> {
         }
         let results = report.clear(&made.pc, &chosen, &Progress::default());
         let after = made.everything();
+        adds_up(&report, &format!("PC {number}, round {round}"));
 
         let (mut size, mut shared) = (0, 0);
         for (path, was) in &before {
