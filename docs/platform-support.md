@@ -56,6 +56,7 @@ All of it on made-up PCs, on GitHub's newest Windows and on Windows Server 2022.
 - Drives in exFAT and FAT32, the formats of many external drives. Clearing has to work there
 - A drive without a single free byte while clearing
 - An account without administrator rights
+- PCs made up at random, with cache folders in the wrong places, documents and links hidden in caches, and changes between the check and clearing (`crates/core/tests/anything.rs`). Afterwards only what may go is gone
 
 **Not covered yet, most important first**
 

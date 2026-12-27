@@ -1,6 +1,8 @@
 //! Clears things on a made-up PC in a temporary folder and compares it before and after.
 #![cfg(windows)]
 
+mod made_up;
+
 use cleanup_core::clear::{clear, Cleared, OldAfter, Refused};
 use cleanup_core::games::App;
 use cleanup_core::known::How;
@@ -8,24 +10,19 @@ use cleanup_core::pc::Pc;
 use cleanup_core::rules::{Finding, Kind, Piece, Verdict};
 use cleanup_core::scan::Progress;
 use cleanup_core::{check, now, quick_check, Chosen, Report};
+use made_up::{age, junction, DAY};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs::{self, File, FileTimes, OpenOptions};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
-use std::os::windows::fs::{FileTimesExt, OpenOptionsExt};
-use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::Ordering::Relaxed;
-use std::time::{Duration, SystemTime};
-use windows_sys::Win32::Storage::FileSystem::{
-    FileBasicInfo, GetShortPathNameW, SetFileAttributesW, SetFileInformationByHandle, FILE_ATTRIBUTE_OFFLINE, FILE_BASIC_INFO,
-    FILE_WRITE_ATTRIBUTES,
-};
+use std::time::SystemTime;
+use windows_sys::Win32::Storage::FileSystem::{GetShortPathNameW, SetFileAttributesW, FILE_ATTRIBUTE_OFFLINE};
 
 const MB: u64 = 1024 * 1024;
 const LOCAL: &str = "C/Users/Sam/AppData/Local";
-const DAY: u64 = 86400;
 
 struct MadeUp {
     folder: tempfile::TempDir,
@@ -134,37 +131,6 @@ fn names(finding: &Finding) -> Vec<&str> {
     finding.pieces.iter().map(|p| p.name.as_str()).collect()
 }
 
-/// Makes a file or folder look `days` old, inside and out, as if it was put there back then.
-fn age(path: &Path, days: u64) {
-    age_but_moved_now(path, days);
-    if path.is_dir() {
-        fs::read_dir(path).unwrap().flatten().for_each(|e| age(&e.path(), days));
-    }
-    // Windows counts from 1601, in steps of 100 nanoseconds.
-    let then = (now() - (days * DAY) as i64 + 11_644_473_600) * 10_000_000;
-    let info = FILE_BASIC_INFO { ChangeTime: then, ..Default::default() };
-    let size = size_of::<FILE_BASIC_INFO>() as u32;
-    // SAFETY: the file is open and `info` has the size given.
-    let worked = unsafe {
-        SetFileInformationByHandle(open_to_change(path).as_raw_handle(), FileBasicInfo, (&raw const info).cast(), size)
-    };
-    assert!(worked != 0, "{}", std::io::Error::last_os_error());
-}
-
-/// Only sets the dates a file keeps when it's moved.
-fn age_but_moved_now(path: &Path, days: u64) {
-    if path.is_dir() {
-        fs::read_dir(path).unwrap().flatten().for_each(|e| age_but_moved_now(&e.path(), days));
-    }
-    let then = SystemTime::now() - Duration::from_secs(days * DAY);
-    open_to_change(path).set_times(FileTimes::new().set_modified(then).set_created(then)).unwrap();
-}
-
-fn open_to_change(path: &Path) -> File {
-    const ALLOW_FOLDERS: u32 = 0x0200_0000;
-    OpenOptions::new().access_mode(FILE_WRITE_ATTRIBUTES).custom_flags(ALLOW_FOLDERS).open(path).unwrap()
-}
-
 fn set_read_only(path: &Path) {
     let mut permissions = fs::metadata(path).unwrap().permissions();
     permissions.set_readonly(true);
@@ -179,13 +145,6 @@ fn ping(program: &Path, folder: &Path) -> Child {
 fn stop(mut program: Child) {
     program.kill().unwrap();
     program.wait().unwrap();
-}
-
-fn junction(link: &Path, target: &Path) {
-    // mklink reads "/" as the start of an option.
-    let [link, target] = [link, target].map(|p| p.components().collect::<PathBuf>());
-    let made = Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link).arg(target).output().unwrap();
-    assert!(made.status.success(), "{made:?}");
 }
 
 #[test]

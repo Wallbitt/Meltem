@@ -356,6 +356,7 @@ pub(crate) fn reaches_too_far(path: &Path, places: &Places) -> bool {
         .into_iter()
         .chain(&p.program_files)
         .chain(p.personal.iter().map(|(_, folder)| folder))
+        .chain(&p.cloud)
         .any(|important| is_inside(important, path))
 }
 

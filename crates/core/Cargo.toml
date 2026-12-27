@@ -20,6 +20,10 @@ winreg = "0.55"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_Compression", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
 
 [[test]]
+name = "anything"
+required-features = ["pretend"]
+
+[[test]]
 name = "clearing"
 required-features = ["pretend"]
 
