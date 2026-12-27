@@ -1,0 +1,87 @@
+# Spare Room
+
+A Windows app that shows what's filling up your drives, says in plain words whether you need it, and clears what comes back by itself. It's made for people who don't know their way around a PC.
+
+## What it does
+
+- **Quick clean** clears temporary files, crash reports and caches after asking once. Graphics caches and programming downloads are on the list too, but not ticked.
+- **Check my PC** looks through every drive and sorts what it finds:
+  - **Safe to clear:** files that come back by themselves. Tick what you want gone.
+  - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from old programs. It warns you about game saves or documents inside. Spare Room never deletes these.
+  - **Games:** from Steam, Epic, Riot, EA, GOG and folders called "Games", with a button to uninstall.
+  - **Leave alone:** Windows and your installed programs.
+- It shows what grew since the last check.
+- Point at any underlined word for a short explanation. Tab and Esc work too.
+- It speaks English, Greek, Spanish, Italian, German and French.
+- **Display** has bigger text, light, dark and high contrast backgrounds, and colours for red-green and blue-yellow colour blindness, or patterns without colours.
+
+## How clearing stays safe
+
+- If the app isn't sure, it says "Worth a look", never "Safe".
+- Only the folders written down in `crates/core/src/known.rs` can be cleared. The screens send numbers, never paths.
+- Each folder is looked up again right before clearing, and links are never followed.
+- Files a program is using stay. If the program itself has to be closed first, the app says so.
+- In the temporary folder, only things untouched for a week go. Anything a person could have made stays: documents,
+  pictures, videos, music, saves, code and zip files, whatever was opened from an archive, and installed programs.
+- Each temporary thing gets a second look right before it goes, and folders are held in place while they're emptied.
+- Known limit: a file that exists under two names (a hard link) is counted as freed space even if the other name keeps it.
+- It never asks for administrator rights. What needs them is left to Windows' own cleanup page.
+- Cleared files skip the Recycle Bin, so this can't be undone. The app says that before you confirm.
+
+## Build and run
+
+Needs [Rust](https://rustup.rs) and the Visual Studio C++ build tools.
+
+```powershell
+cargo build --release -p spare-room
+```
+
+The app is then at `target\release\spare-room.exe`.
+
+## Where things are
+
+| Path | What it does |
+|---|---|
+| `crates/core/src/scan.rs` | Reads the drives and adds up sizes |
+| `crates/core/src/rules.rs` | Decides what each thing is and how careful to be |
+| `crates/core/src/known.rs` | The only folders that can be cleared, and how |
+| `crates/core/src/clear.rs` | Clears them |
+| `crates/core/src/games.rs` | Finds games from the launchers' own records |
+| `src-tauri` | The desktop window |
+| `ui` | The screens. `ui/text` has every word, one file per language |
+| `dev` | Design preview, tests for the screens, sample data and the icon script |
+| `docs/platform-support.md` | Other versions of Windows, Linux, and measurements |
+
+## Test
+
+**Never test clearing on real files.** The tests make up a PC in a temporary folder.
+
+```powershell
+cargo test --workspace --features cleanup-core/pretend
+```
+
+Check that every language has the same entries (needs [Node.js](https://nodejs.org)):
+
+```powershell
+node dev/test-text.mjs
+```
+
+Try the real window on a made-up PC, in every language and three sizes:
+
+```powershell
+cargo build -p spare-room --features pretend
+```
+
+```powershell
+node dev/test-app.mjs
+```
+
+These two only read, so they're fine on a real PC. The first lists what the app finds, the second times it:
+
+```powershell
+cargo run --release -p cleanup-core --example report
+```
+
+```powershell
+cargo run --release -p cleanup-core --example speed
+```

@@ -1,0 +1,399 @@
+//! Empties the folders in `known`, and nothing else.
+//!
+//! This is the only part of Spare Room that deletes anything, so it's careful: it looks
+//! every folder up again, works without administrator rights, never follows links, and
+//! leaves a file alone when any program has it open.
+
+use crate::games::{is_inside, same_path};
+use crate::known::{recall, How};
+use crate::pc::Pc;
+use crate::places::{straight, Places};
+use crate::rules::{never_in, Finding, Kind, Verdict};
+use crate::running::{alone, is_in_use, Running};
+use crate::scan::{dates, deep, holds, is_link, measure, Dir, Progress, MAX_DEPTH};
+use rayon::prelude::*;
+use serde::Serialize;
+use std::fs::{self, File, Metadata, OpenOptions};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+
+const WEEK: i64 = 7 * 24 * 60 * 60;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Refused {
+    /// The program it belongs to is running.
+    Open,
+    /// The folder isn't what it was during the check.
+    Changed,
+    /// It isn't something Spare Room clears.
+    NotAllowed,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cleared {
+    pub id: usize,
+    pub freed: u64,
+    /// Still there, because it was skipped or because of Stop.
+    pub left: u64,
+    /// Skipped because a program has it open.
+    pub in_use: u64,
+    /// Skipped because Windows or an antivirus didn't allow it.
+    pub denied: u64,
+    /// Set when nothing was touched at all.
+    pub refused: Option<Refused>,
+}
+
+/// Something directly inside a temporary folder.
+pub struct Thing {
+    pub path: PathBuf,
+    pub is_dir: bool,
+    pub size: u64,
+    pub files: u64,
+    pub touched: i64,
+}
+
+/// Clears one finding. `checked_at` is when the check was that found it.
+/// `progress` counts what's gone so far and can stop it.
+pub fn clear(pc: &Pc, finding: &Finding, checked_at: i64, progress: &Progress) -> Cleared {
+    let refuse = |why| Cleared { id: finding.id, left: finding.size, refused: Some(why), ..Cleared::default() };
+
+    let Some(known) = recall(pc, finding) else {
+        // These are known by their files, and some of those may be gone since the check.
+        let by_files = matches!(finding.kind, Kind::AppCache | Kind::BrowserCache);
+        return refuse(if by_files { Refused::Changed } else { Refused::NotAllowed });
+    };
+    let how = match known.how {
+        Some(how @ (How::Everything | How::OldThings)) if finding.verdict == Verdict::Safe => how,
+        _ => return refuse(Refused::NotAllowed),
+    };
+    if finding.paths.iter().any(|p| reaches_too_far(p, &pc.places)) {
+        return refuse(Refused::NotAllowed);
+    }
+    // From here on nobody can move these folders or put a link in their place.
+    let held: io::Result<Vec<File>> = finding.paths.iter().map(|p| hold(p)).collect();
+    if held.is_err() || !finding.paths.iter().all(|p| is_direct(p)) {
+        return refuse(Refused::Changed);
+    }
+    if Running::now().includes(&known.owner) {
+        return refuse(Refused::Open);
+    }
+
+    let job = Job {
+        progress,
+        only_older_than: (how == How::OldThings).then_some(checked_at - WEEK),
+        in_use: AtomicU64::new(0),
+        denied: AtomicU64::new(0),
+    };
+    deep(|| {
+        // The sizes afterwards are measured, not assumed.
+        let (before, left) = if how == How::OldThings {
+            let things: Vec<Thing> = finding.paths.iter().flat_map(|p| old_things(pc, p, checked_at).0).collect();
+            things.iter().for_each(|thing| remove_thing(pc, thing, checked_at, &job));
+            let left = things.iter().map(|t| measure(&t.path).size).sum();
+            (things.iter().map(|t| t.size).sum::<u64>(), left)
+        } else {
+            let folders: Vec<Dir> = finding.paths.iter().map(|p| measure(p)).collect();
+            if folders.iter().any(|f| f.holds(never_in(finding.kind))) {
+                return refuse(Refused::Changed);
+            }
+            finding.paths.iter().for_each(|path| empty(path, 0, &job));
+            (folders.iter().map(|f| f.size).sum(), finding.paths.iter().map(|p| measure(p).size).sum())
+        };
+        Cleared {
+            id: finding.id,
+            freed: before.saturating_sub(left),
+            left,
+            in_use: job.in_use.into_inner(),
+            denied: job.denied.into_inner(),
+            refused: None,
+        }
+    })
+}
+
+/// Things in a temporary folder that nobody has touched for a week and that hold nothing
+/// of yours, and the size of everything else. Call it inside `deep`.
+pub fn old_things(pc: &Pc, folder: &Path, now: i64) -> (Vec<Thing>, u64) {
+    let mut old = Vec::new();
+    let mut rest = 0;
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        match old_thing(pc, entry.path(), now) {
+            Ok(thing) => old.push(thing),
+            Err(size) => rest += size,
+        }
+    }
+    (old, rest)
+}
+
+/// Sizes up one thing in a temporary folder. If it has to stay, that's an error with its size.
+fn old_thing(pc: &Pc, path: PathBuf, now: i64) -> Result<Thing, u64> {
+    // Some programs keep the only copy of something here, such as a file edited inside a zip.
+    const NEVER: u32 = holds::SAVES
+        | holds::DOCUMENTS
+        | holds::PHOTOS_OR_VIDEOS
+        | holds::MAYBE_YOURS
+        | holds::PROFILE_DATA
+        | holds::GIT_REPO
+        | holds::LINKS
+        | holds::UNREADABLE;
+    let dir = measure(&path);
+    let has_program = pc.apps.iter().filter_map(|a| a.folder.as_ref()).any(|f| is_inside(f, &path));
+    // On shared PCs everyone's own temporary folder can be inside this one.
+    let is_temp_itself = straight(&std::env::temp_dir()).is_some_and(|temp| is_inside(&temp, &path));
+    if dir.size == 0 || dir.touched == 0 || dir.holds(NEVER) || has_program || is_temp_itself || is_left_alone(&dir.name) {
+        return Err(dir.size);
+    }
+    // Things keep their old dates when they're moved here, so that's looked up as well.
+    let touched = dir.touched.max(dir.changed).max(arrived(&path));
+    if now.saturating_sub(touched) < WEEK {
+        return Err(dir.size);
+    }
+    let is_dir = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir());
+    Ok(Thing { path, is_dir, size: dir.size, files: dir.files, touched })
+}
+
+/// Folders where zip programs put files you opened from an archive, and the one Windows
+/// sets up for programs with few rights.
+fn is_left_alone(name: &str) -> bool {
+    let name = name.to_lowercase();
+    let from_windows = name.strip_prefix("temp").and_then(|n| n.split_once('_')).is_some_and(|(number, _)| {
+        !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())
+    });
+    let from_winzip = name.strip_prefix("wz").is_some_and(|n| n.len() == 4 && n.bytes().all(|b| b.is_ascii_hexdigit()));
+    from_windows
+        || from_winzip
+        || name == "low"
+        || ["rar$", "7zo", "7ze", "peazip-tmp", "bnz."].iter().any(|start| name.starts_with(start))
+}
+
+/// When this was last moved, renamed or changed in any other way. Far in the future if
+/// Windows won't say, so it counts as new.
+#[cfg(windows)]
+fn arrived(path: &Path) -> i64 {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FileBasicInfo, GetFileInformationByHandleEx, FILE_BASIC_INFO, FILE_READ_ATTRIBUTES,
+    };
+    // Windows counts from 1601, in steps of 100 nanoseconds.
+    const UNIX_START: i64 = 11_644_473_600;
+    const PER_SECOND: i64 = 10_000_000;
+
+    let mut options = OpenOptions::new();
+    let Ok(file) = options.access_mode(FILE_READ_ATTRIBUTES).custom_flags(THE_FOLDER_ITSELF).open(path) else {
+        return i64::MAX;
+    };
+    let mut info = FILE_BASIC_INFO::default();
+    // SAFETY: the file is open, and Windows is told the real size of `info`.
+    let worked = unsafe {
+        let size = size_of::<FILE_BASIC_INFO>() as u32;
+        GetFileInformationByHandleEx(file.as_raw_handle(), FileBasicInfo, (&raw mut info).cast(), size)
+    };
+    if worked == 0 || info.ChangeTime == 0 {
+        return i64::MAX;
+    }
+    info.ChangeTime / PER_SECOND - UNIX_START
+}
+
+#[cfg(not(windows))]
+fn arrived(_: &Path) -> i64 {
+    0
+}
+
+/// Lets folders be opened, and opens a link itself instead of what it leads to.
+#[cfg(windows)]
+const THE_FOLDER_ITSELF: u32 = 0x0220_0000;
+
+/// While this is open, nobody can move or remove the folder or swap it for a link.
+/// Fails if it's a link already.
+#[cfg(windows)]
+fn hold(folder: &Path) -> io::Result<File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const LIST: u32 = 1;
+    const OTHERS_MAY_READ_AND_WRITE: u32 = 3;
+    let mut options = OpenOptions::new();
+    options.access_mode(LIST).share_mode(OTHERS_MAY_READ_AND_WRITE).custom_flags(THE_FOLDER_ITSELF);
+    let file = options.open(folder)?;
+    if is_link(&file.metadata()?) {
+        return Err(io::ErrorKind::NotADirectory.into());
+    }
+    Ok(file)
+}
+
+#[cfg(not(windows))]
+fn hold(folder: &Path) -> io::Result<File> {
+    File::open(folder)
+}
+
+/// Whether the path leads to its folder without going through a link.
+pub fn is_direct(path: &Path) -> bool {
+    straight(path).is_some_and(|real| same_path(&real, path))
+}
+
+/// Whether emptying this folder would take one of the PC's important folders with it.
+fn reaches_too_far(path: &Path, places: &Places) -> bool {
+    let p = places;
+    [&p.home, &p.local, &p.roaming, &p.local_low, &p.program_data, &p.windows]
+        .into_iter()
+        .chain(&p.program_files)
+        .chain(p.personal.iter().map(|(_, folder)| folder))
+        .any(|important| is_inside(important, path))
+}
+
+struct Job<'a> {
+    progress: &'a Progress,
+    /// Set for temporary folders: files that changed after this moment stay.
+    only_older_than: Option<i64>,
+    /// Sizes of what was skipped, by reason.
+    in_use: AtomicU64,
+    denied: AtomicU64,
+}
+
+impl Job<'_> {
+    fn skip(&self, error: &io::Error, size: u64) {
+        let which = if is_in_use(error) { &self.in_use } else { &self.denied };
+        which.fetch_add(size, Relaxed);
+    }
+
+    /// A temporary folder that's half gone is no use to anyone, so those get finished.
+    fn stopped(&self) -> bool {
+        self.only_older_than.is_none() && self.progress.cancelled()
+    }
+
+    fn remove(&self, path: &Path, meta: &Metadata) -> io::Result<()> {
+        remove_file(path, meta).inspect_err(|error| self.skip(error, meta.len()))?;
+        self.progress.files.fetch_add(1, Relaxed);
+        self.progress.bytes.fetch_add(meta.len(), Relaxed);
+        Ok(())
+    }
+}
+
+/// Removes everything inside a folder, but not the folder itself.
+fn empty(folder: &Path, depth: usize, job: &Job) {
+    if depth >= MAX_DEPTH {
+        return;
+    }
+    let _held = match hold(folder) {
+        Ok(held) => held,
+        Err(error) => return job.skip(&error, measure(folder).size),
+    };
+    let mut files = Vec::new();
+    let mut folders = Vec::new();
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        match entry.metadata() {
+            Ok(meta) if is_link(&meta) => {}
+            Ok(meta) if meta.is_dir() => folders.push(entry.path()),
+            Ok(meta) => files.push((entry.path(), meta)),
+            Err(_) => {}
+        }
+    }
+    // Programming tools mark a finished download with a file that sorts first, like
+    // ".cargo-ok". With that gone, a half-removed download counts as missing, not broken.
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    for (path, meta) in files {
+        if job.stopped() {
+            return;
+        }
+        let (created, modified) = dates(&meta);
+        if job.only_older_than.is_some_and(|limit| created.max(modified) > limit) {
+            job.in_use.fetch_add(meta.len(), Relaxed);
+            continue;
+        }
+        let is_marker = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'));
+        if job.remove(&path, &meta).is_err() && is_marker {
+            return;
+        }
+    }
+    folders.into_par_iter().for_each(|below| {
+        if !job.stopped() {
+            empty(&below, depth + 1, job);
+            // This only works on an empty folder, so whatever was skipped stays.
+            let _ = fs::remove_dir(&below);
+        }
+    });
+}
+
+/// Removes one thing from a temporary folder, or leaves all of it if any part is in use.
+fn remove_thing(pc: &Pc, thing: &Thing, checked_at: i64, job: &Job) {
+    if job.progress.cancelled() {
+        return;
+    }
+    // Clearing can take a while, so everything gets a second look right before it goes.
+    if old_thing(pc, thing.path.clone(), checked_at).is_err() {
+        job.in_use.fetch_add(thing.size, Relaxed);
+    } else if let Err(error) = nothing_open(&thing.path, thing.is_dir, 0) {
+        job.skip(&error, thing.size);
+    } else if thing.is_dir {
+        empty(&thing.path, 0, job);
+        let _ = fs::remove_dir(&thing.path);
+    } else if let Ok(meta) = fs::symlink_metadata(&thing.path) {
+        let _ = job.remove(&thing.path, &meta);
+    }
+}
+
+/// Fails if a program has any of these files open, runs from one of them or works in one
+/// of the folders. It also fails for files marked read-only, because those can't be checked.
+fn nothing_open(path: &Path, is_dir: bool, depth: usize) -> io::Result<()> {
+    if depth >= MAX_DEPTH {
+        return Err(io::Error::other("too deep to check"));
+    }
+    if is_dir {
+        may_be_removed(path)?;
+        return fs::read_dir(path)?.try_for_each(|entry| {
+            let entry = entry?;
+            nothing_open(&entry.path(), entry.file_type()?.is_dir(), depth + 1)
+        });
+    }
+    // Asking to write is what fails for a running program. Nothing gets written.
+    alone(OpenOptions::new().write(true)).open(path).map(drop)
+}
+
+/// Asks Windows whether this folder could be removed right now, without doing it.
+/// Programs that work in a folder don't allow it.
+#[cfg(windows)]
+fn may_be_removed(folder: &Path) -> io::Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    OpenOptions::new().access_mode(DELETE).custom_flags(THE_FOLDER_ITSELF).open(folder).map(drop)
+}
+
+#[cfg(not(windows))]
+fn may_be_removed(_: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+#[cfg(windows)]
+const DELETE: u32 = 0x0001_0000;
+
+fn remove_file(path: &Path, meta: &Metadata) -> io::Result<()> {
+    let mut permissions = meta.permissions();
+    match remove_if_unused(path) {
+        Err(error) if !is_in_use(&error) && permissions.readonly() => {
+            // Windows won't delete a file marked read-only until the mark is gone.
+            #[allow(clippy::permissions_set_readonly_false)]
+            permissions.set_readonly(false);
+            fs::set_permissions(path, permissions)?;
+            remove_if_unused(path).inspect_err(|_| {
+                let _ = fs::set_permissions(path, meta.permissions());
+            })
+        }
+        result => result,
+    }
+}
+
+/// Deletes a file only if no program has it open, in one step so nothing can slip in between.
+#[cfg(windows)]
+fn remove_if_unused(path: &Path) -> io::Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    const DELETE_ON_CLOSE: u32 = 0x0400_0000;
+    let mut options = OpenOptions::new();
+    options.access_mode(DELETE).custom_flags(DELETE_ON_CLOSE | OPEN_REPARSE_POINT);
+    alone(&mut options).open(path).map(drop)
+}
+
+#[cfg(not(windows))]
+fn remove_if_unused(path: &Path) -> io::Result<()> {
+    fs::remove_file(path)
+}

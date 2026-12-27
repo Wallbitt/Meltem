@@ -1,0 +1,145 @@
+//! Finds what is using disk space, works out what it is, and clears the parts that
+//! come back by themselves.
+//!
+//! Only `clear` deletes anything. Everything else just reads.
+
+pub mod clear;
+pub mod games;
+pub mod known;
+pub mod names;
+pub mod pc;
+pub mod places;
+pub mod rules;
+pub mod running;
+pub mod scan;
+pub mod twins;
+
+use clear::Cleared;
+use games::Game;
+use known::How;
+use pc::{Drive, Pc};
+use rules::{Finding, Verdict};
+use scan::{Dir, Progress};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering::Relaxed;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+pub struct Tree {
+    pub root: PathBuf,
+    pub dir: Dir,
+}
+
+/// Finds a folder by its full path in the scanned drives.
+pub fn look_up<'a>(trees: &'a [Tree], path: &Path) -> Option<&'a Dir> {
+    trees
+        .iter()
+        .find_map(|t| path.strip_prefix(&t.root).ok().and_then(|below| t.dir.find(below)))
+}
+
+/// The time right now, in Unix seconds.
+pub fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub drives: Vec<Drive>,
+    pub findings: Vec<Finding>,
+    pub games: Vec<Game>,
+    pub scanned_files: u64,
+    pub scanned_bytes: u64,
+    pub unreadable: u64,
+    pub seconds: f64,
+    pub finished_at: i64,
+}
+
+impl Report {
+    /// Clears the chosen findings one by one and brings the report up to date.
+    /// Stops early if `progress` is cancelled.
+    pub fn clear(&mut self, pc: &Pc, ids: &[usize], progress: &Progress) -> Vec<Cleared> {
+        let mut results = Vec::new();
+        for finding in self.findings.iter_mut().filter(|f| ids.contains(&f.id)) {
+            if progress.cancelled() {
+                break;
+            }
+            // What was too new during the check stays, however long the report was open.
+            let cleared = clear::clear(pc, finding, self.finished_at, progress);
+            finding.size = cleared.left;
+            results.push(cleared);
+        }
+        self.findings.retain(|f| f.size >= rules::MIN_CACHE || !results.iter().any(|c| c.id == f.id));
+        self.drives = pc.drives_now();
+        results
+    }
+}
+
+/// Scans every drive at the same time and explains what was found.
+/// Returns `None` if it was cancelled.
+pub fn check(pc: &Pc, progress: &Progress) -> Option<Report> {
+    look(pc, pc.drives.iter().map(|d| d.path.clone()).collect(), progress, |trees| {
+        let games = games::find_games(trees, pc);
+        let mut found = rules::find(&rules::Context { trees, pc, games: &games, now: now() });
+        for finding in found.iter_mut().filter(|f| was_moved(f)) {
+            (finding.verdict, finding.how) = (Verdict::Check, None);
+        }
+        (found, games)
+    })
+}
+
+/// Looks only at what can be cleared, which takes a moment instead of a full check.
+pub fn quick_check(pc: &Pc, progress: &Progress) -> Option<Report> {
+    let p = &pc.places;
+    let mut roots = vec![p.local.clone(), p.roaming.clone(), p.local_low.clone()];
+    for known in known::table(pc).into_iter().filter(|k| k.how == Some(How::Everything)) {
+        for path in known.paths {
+            if path.is_dir() && !roots.iter().any(|r| games::is_inside(&path, r)) {
+                roots.push(path);
+            }
+        }
+    }
+    look(pc, roots, progress, |trees| {
+        let mut found = rules::find_clearable(&rules::Context { trees, pc, games: &[], now: now() });
+        found.retain(|f| !was_moved(f));
+        (found, Vec::new())
+    })
+}
+
+/// Whether someone moved this cache and left a link behind. Clearing never goes through links.
+fn was_moved(finding: &Finding) -> bool {
+    matches!(finding.how, Some(How::Everything | How::OldThings)) && !finding.paths.iter().all(|p| clear::is_direct(p))
+}
+
+fn look(
+    pc: &Pc,
+    roots: Vec<PathBuf>,
+    progress: &Progress,
+    explain: impl FnOnce(&[Tree]) -> (Vec<Finding>, Vec<Game>) + Send,
+) -> Option<Report> {
+    let started = Instant::now();
+    let trees: Vec<Tree> = std::thread::scope(|s| {
+        let running: Vec<_> = roots
+            .into_iter()
+            .map(|root| s.spawn(move || Tree { dir: scan::scan(&root, progress), root }))
+            .collect();
+        running.into_iter().filter_map(|t| t.join().ok()).collect()
+    });
+    if progress.cancelled() {
+        return None;
+    }
+    let (findings, games) = scan::deep(|| explain(&trees));
+    if progress.cancelled() {
+        return None;
+    }
+    Some(Report {
+        drives: pc.drives_now(),
+        findings,
+        games,
+        scanned_files: progress.files.load(Relaxed),
+        scanned_bytes: progress.bytes.load(Relaxed),
+        unreadable: progress.unreadable.load(Relaxed),
+        seconds: started.elapsed().as_secs_f64(),
+        finished_at: now(),
+    })
+}

@@ -1,0 +1,102 @@
+//! Where Windows keeps things for this account.
+
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone)]
+pub struct Places {
+    pub home: PathBuf,
+    pub local: PathBuf,
+    pub roaming: PathBuf,
+    pub local_low: PathBuf,
+    pub program_data: PathBuf,
+    pub windows: PathBuf,
+    pub program_files: Vec<PathBuf>,
+    /// Folders people keep their own things in, with the name the screen looks up.
+    pub personal: Vec<(&'static str, PathBuf)>,
+    /// OneDrive folders. Deleting something there deletes it online too.
+    pub cloud: Vec<PathBuf>,
+}
+
+impl Places {
+    /// Asks Windows itself. Environment variables can be changed by anyone, and a
+    /// wrong folder here could mean clearing the wrong place.
+    #[cfg(windows)]
+    pub fn detect() -> Option<Self> {
+        use known_folders::{get_known_folder_path as find, KnownFolder as K};
+        let personal = [
+            ("desktop", K::Desktop),
+            ("documents", K::Documents),
+            ("downloads", K::Downloads),
+            ("pictures", K::Pictures),
+            ("videos", K::Videos),
+            ("music", K::Music),
+            ("oneDrive", K::OneDrive),
+        ];
+        Some(Places {
+            home: find(K::Profile)?,
+            local: find(K::LocalAppData)?,
+            roaming: find(K::RoamingAppData)?,
+            local_low: find(K::LocalAppDataLow)?,
+            program_data: find(K::ProgramData)?,
+            windows: find(K::Windows)?,
+            program_files: [K::ProgramFiles, K::ProgramFilesX86].into_iter().filter_map(find).collect(),
+            personal: personal.into_iter().filter_map(|(name, k)| Some((name, find(k)?))).collect(),
+            cloud: onedrive_folders(),
+        })
+    }
+
+    #[cfg(not(windows))]
+    pub fn detect() -> Option<Self> {
+        None
+    }
+
+    /// The usual layout, for tests.
+    #[cfg(any(test, feature = "pretend"))]
+    pub fn usual(drive: &Path, user: &str) -> Self {
+        let home = drive.join("Users").join(user);
+        let app_data = home.join("AppData");
+        let own = |name: &'static str, folder: &str| (name, home.join(folder));
+        Places {
+            local: app_data.join("Local"),
+            roaming: app_data.join("Roaming"),
+            local_low: app_data.join("LocalLow"),
+            program_data: drive.join("ProgramData"),
+            windows: drive.join("Windows"),
+            program_files: vec![drive.join("Program Files"), drive.join("Program Files (x86)")],
+            personal: vec![
+                own("desktop", "Desktop"),
+                own("documents", "Documents"),
+                own("downloads", "Downloads"),
+                own("pictures", "Pictures"),
+                own("videos", "Videos"),
+                own("music", "Music"),
+            ],
+            cloud: vec![home.join("OneDrive")],
+            home,
+        }
+    }
+
+    /// The drive Windows is on.
+    pub fn windows_drive(&self) -> &Path {
+        self.windows.parent().unwrap_or(&self.windows)
+    }
+}
+
+/// One folder for each account signed in to OneDrive, such as a private one and a school one.
+#[cfg(windows)]
+fn onedrive_folders() -> Vec<PathBuf> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let Ok(accounts) = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Microsoft\\OneDrive\\Accounts") else {
+        return Vec::new();
+    };
+    let folder = |name| accounts.open_subkey(name).ok()?.get_value::<String, _>("UserFolder").ok();
+    accounts.enum_keys().flatten().filter_map(folder).filter(|f| !f.is_empty()).map(PathBuf::from).collect()
+}
+
+/// Where a path really leads, with every link along the way resolved.
+pub fn straight(path: &Path) -> Option<PathBuf> {
+    let real = std::fs::canonicalize(path).ok()?;
+    // Windows answers in its long form, which starts with \\?\.
+    let short = real.to_str().and_then(|r| r.strip_prefix(r"\\?\")).map(PathBuf::from);
+    Some(short.unwrap_or(real))
+}

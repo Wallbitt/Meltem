@@ -1,0 +1,105 @@
+//! What Spare Room needs to know about the PC before it starts.
+
+use crate::games::{self, App};
+use crate::places::Places;
+use serde::Serialize;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Drive {
+    pub path: PathBuf,
+    pub label: String,
+    pub total: u64,
+    pub free: u64,
+    pub has_windows: bool,
+}
+
+pub struct Pc {
+    pub places: Places,
+    pub drives: Vec<Drive>,
+    pub apps: Vec<App>,
+    pub steam: Option<PathBuf>,
+    pub gog: Vec<(String, PathBuf)>,
+    #[cfg(any(test, feature = "pretend"))]
+    pub pretend: Option<PathBuf>,
+}
+
+impl Pc {
+    /// `None` when Windows won't say where its own folders are.
+    pub fn this() -> Option<Self> {
+        let places = Places::detect()?;
+        Some(Pc {
+            drives: built_in_drives(&places),
+            apps: games::installed_apps(),
+            steam: games::steam_folder(),
+            gog: games::gog_games(),
+            places,
+            #[cfg(any(test, feature = "pretend"))]
+            pretend: None,
+        })
+    }
+
+    /// The drives with their free space as it is now.
+    pub fn drives_now(&self) -> Vec<Drive> {
+        #[cfg(any(test, feature = "pretend"))]
+        if let Some(root) = &self.pretend {
+            return pretend_drives(root);
+        }
+        built_in_drives(&self.places)
+    }
+
+    /// A made-up PC with one folder per drive, so tests never touch the real one.
+    #[cfg(any(test, feature = "pretend"))]
+    pub fn pretend(root: &std::path::Path) -> Self {
+        let root = &crate::places::straight(root).expect("the made-up PC's folder exists");
+        let windows_drive = root.join("C");
+        let steam = windows_drive.join("Program Files (x86)").join("Steam");
+        Pc {
+            places: Places::usual(&windows_drive, "Sam"),
+            drives: pretend_drives(root),
+            apps: Vec::new(),
+            steam: steam.is_dir().then_some(steam),
+            gog: Vec::new(),
+            pretend: Some(root.to_path_buf()),
+        }
+    }
+}
+
+/// Built-in drives, without USB sticks. Empty if Windows won't list them.
+fn built_in_drives(places: &Places) -> Vec<Drive> {
+    let Ok(disks) = sysinfo::Disks::new_with_refreshed_list() else { return Vec::new() };
+    let mut out: Vec<Drive> = disks
+        .iter()
+        .filter(|d| !d.is_removable() && d.total_space() > 0)
+        .map(|d| Drive {
+            path: d.mount_point().to_path_buf(),
+            label: d.name().to_string_lossy().into_owned(),
+            total: d.total_space(),
+            free: d.available_space(),
+            has_windows: games::same_path(d.mount_point(), places.windows_drive()),
+        })
+        .collect();
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out
+}
+
+#[cfg(any(test, feature = "pretend"))]
+fn pretend_drives(root: &std::path::Path) -> Vec<Drive> {
+    let total = 10 << 30;
+    let mut out: Vec<Drive> = std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .map(|e| Drive {
+            free: total - crate::scan::deep(|| crate::scan::measure(&e.path())).size.min(total),
+            has_windows: e.file_name() == "C",
+            path: e.path(),
+            label: String::new(),
+            total,
+        })
+        .collect();
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out
+}

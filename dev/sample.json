@@ -1,0 +1,626 @@
+{
+ "drives": [
+  {
+   "path": "C:\\",
+   "label": "",
+   "total": 249000000000,
+   "free": 24000000000,
+   "hasWindows": true
+  },
+  {
+   "path": "D:\\",
+   "label": "Games",
+   "total": 1000000000000,
+   "free": 410000000000,
+   "hasWindows": false
+  }
+ ],
+ "findings": [
+  {
+   "kind": "personal",
+   "verdict": "check",
+   "name": "videos",
+   "paths": [
+    "C:\\Users\\Sam\\Videos"
+   ],
+   "isFile": false,
+   "size": 49392123904,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [
+    "inOneDrive",
+    "holdsOthers"
+   ],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [
+    {
+     "name": "Holiday 2025",
+     "size": 23622320128
+    },
+    {
+     "name": "clip0001.mp4",
+     "size": 9663676416
+    }
+   ],
+   "id": 0
+  },
+  {
+   "kind": "windows",
+   "verdict": "keep",
+   "name": "Windows",
+   "paths": [
+    "C:\\Windows"
+   ],
+   "isFile": false,
+   "size": 38654705664,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 1
+  },
+  {
+   "kind": "phoneBackup",
+   "verdict": "check",
+   "name": "iPhone / iPad",
+   "paths": [
+    "C:\\Users\\Sam\\Apple\\MobileSync\\Backup"
+   ],
+   "isFile": false,
+   "size": 33285996544,
+   "files": 100,
+   "newest": 1781060000,
+   "touched": 1781060000,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 2
+  },
+  {
+   "kind": "programs",
+   "verdict": "keep",
+   "name": "Program Files",
+   "paths": [
+    "C:\\Program Files"
+   ],
+   "isFile": false,
+   "size": 22548578304,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 3
+  },
+  {
+   "kind": "oldWindows",
+   "verdict": "check",
+   "name": "Windows.old",
+   "paths": [
+    "C:\\Windows.old"
+   ],
+   "isFile": false,
+   "size": 19327352832,
+   "files": 100,
+   "newest": 1796612000,
+   "touched": 1796612000,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "windows",
+   "stays": 0,
+   "inside": [],
+   "id": 4
+  },
+  {
+   "kind": "systemFile",
+   "verdict": "keep",
+   "name": "pagefile.sys",
+   "paths": [
+    "C:\\pagefile.sys"
+   ],
+   "isFile": true,
+   "size": 17179869184,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 5
+  },
+  {
+   "kind": "unknown",
+   "verdict": "check",
+   "name": "stuff from work",
+   "paths": [
+    "D:\\stuff from work"
+   ],
+   "isFile": false,
+   "size": 16106127360,
+   "files": 100,
+   "newest": 1798080800,
+   "touched": 1798080800,
+   "cautions": [
+    "program",
+    "sourceCode"
+   ],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [
+    {
+     "name": "data",
+     "size": 11811160064
+    }
+   ],
+   "id": 6
+  },
+  {
+   "kind": "archive",
+   "verdict": "check",
+   "name": "old-laptop.iso",
+   "paths": [
+    "D:\\old-laptop.iso"
+   ],
+   "isFile": true,
+   "size": 12884901888,
+   "files": 100,
+   "newest": 1737860000,
+   "touched": 1737860000,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 7
+  },
+  {
+   "kind": "extractedArchive",
+   "verdict": "check",
+   "name": "Holiday photos 2025.zip",
+   "paths": [
+    "C:\\Users\\Sam\\Downloads\\Holiday photos 2025.zip"
+   ],
+   "isFile": true,
+   "size": 10093173145,
+   "files": 100,
+   "newest": 1781924000,
+   "touched": 1781924000,
+   "cautions": [],
+   "unpackedTo": "C:\\Users\\Sam\\Pictures\\Holiday photos 2025",
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 8
+  },
+  {
+   "kind": "forgotten",
+   "verdict": "check",
+   "name": "New folder (2)",
+   "paths": [
+    "D:\\New folder (2)"
+   ],
+   "isFile": false,
+   "size": 8267812044,
+   "files": 100,
+   "newest": 1787108000,
+   "touched": 1787108000,
+   "cautions": [
+    "documents",
+    "gameSaves"
+   ],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [
+    {
+     "name": "backup",
+     "size": 5368709120
+    },
+    {
+     "name": "setup.exe",
+     "size": 2147483648
+    }
+   ],
+   "id": 9
+  },
+  {
+   "kind": "appStorage",
+   "verdict": "check",
+   "name": "WhatsApp",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Local\\Packages\\5319275A.WhatsAppDesktop_cv1g1gvanyjgm"
+   ],
+   "isFile": false,
+   "size": 7086696038,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 10
+  },
+  {
+   "kind": "shaderCache",
+   "verdict": "safe",
+   "name": "NVIDIA",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Local\\NVIDIA\\DXCache",
+    "C:\\Users\\Sam\\AppData\\LocalLow\\NVIDIA\\DXCache"
+   ],
+   "isFile": false,
+   "size": 6549825126,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "everything",
+   "stays": 0,
+   "inside": [],
+   "id": 11
+  },
+  {
+   "kind": "programs",
+   "verdict": "keep",
+   "name": "programData",
+   "paths": [
+    "C:\\ProgramData"
+   ],
+   "isFile": false,
+   "size": 5368709120,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 12
+  },
+  {
+   "kind": "recycleBin",
+   "verdict": "check",
+   "name": "C:",
+   "paths": [
+    "C:\\$Recycle.Bin"
+   ],
+   "isFile": false,
+   "size": 5153960755,
+   "files": 100,
+   "newest": 1797303200,
+   "touched": 1797303200,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 13
+  },
+  {
+   "kind": "copies",
+   "verdict": "check",
+   "name": "birthday.mp4",
+   "paths": [
+    "C:\\Users\\Sam\\Videos\\birthday.mp4",
+    "C:\\Users\\Sam\\Downloads\\birthday.mp4",
+    "C:\\Users\\Sam\\Desktop\\birthday (1).mp4"
+   ],
+   "isFile": true,
+   "size": 4724464025,
+   "files": 100,
+   "newest": 1794884000,
+   "touched": 1794884000,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 14
+  },
+  {
+   "kind": "buildOutput",
+   "verdict": "check",
+   "name": "my-game / Library",
+   "paths": [
+    "D:\\Projects\\my-game\\Library"
+   ],
+   "isFile": false,
+   "size": 3543348019,
+   "files": 100,
+   "newest": 1798167200,
+   "touched": 1798167200,
+   "cautions": [
+    "recentlyUsed",
+    "profileData"
+   ],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 15
+  },
+  {
+   "kind": "driverFiles",
+   "verdict": "check",
+   "name": "NVIDIA",
+   "paths": [
+    "C:\\NVIDIA"
+   ],
+   "isFile": false,
+   "size": 3328599654,
+   "files": 100,
+   "newest": 1790564000,
+   "touched": 1790564000,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 16
+  },
+  {
+   "kind": "packageCache",
+   "verdict": "safe",
+   "name": "NuGet",
+   "paths": [
+    "C:\\Users\\Sam\\.nuget\\packages"
+   ],
+   "isFile": false,
+   "size": 2899102924,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "everything",
+   "stays": 0,
+   "inside": [],
+   "id": 17
+  },
+  {
+   "kind": "leftover",
+   "verdict": "check",
+   "name": "OldFarmGame",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Local\\OldFarmGame"
+   ],
+   "isFile": false,
+   "size": 2469606195,
+   "files": 100,
+   "newest": 1772420000,
+   "touched": 1772420000,
+   "cautions": [
+    "gameSaves"
+   ],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [
+    {
+     "name": "Saved",
+     "size": 2040109465
+    },
+    {
+     "name": "Logs",
+     "size": 214748364
+    }
+   ],
+   "id": 18
+  },
+  {
+   "kind": "windowsUpdate",
+   "verdict": "safe",
+   "name": "Windows Update",
+   "paths": [
+    "C:\\Windows\\SoftwareDistribution\\Download"
+   ],
+   "isFile": false,
+   "size": 2362232012,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "windows",
+   "stays": 0,
+   "inside": [],
+   "id": 19
+  },
+  {
+   "kind": "browserCache",
+   "verdict": "safe",
+   "name": "Google Chrome",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache",
+    "C:\\Users\\Sam\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Code Cache"
+   ],
+   "isFile": false,
+   "size": 1610612736,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "everything",
+   "stays": 0,
+   "inside": [],
+   "id": 20
+  },
+  {
+   "kind": "shaderCache",
+   "verdict": "safe",
+   "name": "Windows",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Local\\D3DSCache"
+   ],
+   "isFile": false,
+   "size": 1288490188,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "everything",
+   "stays": 0,
+   "inside": [],
+   "id": 21
+  },
+  {
+   "kind": "tempFiles",
+   "verdict": "safe",
+   "name": "you",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Local\\Temp"
+   ],
+   "isFile": false,
+   "size": 858993459,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "oldThings",
+   "stays": 3650722201,
+   "inside": [],
+   "id": 22
+  },
+  {
+   "kind": "installer",
+   "verdict": "check",
+   "name": "game-setup.exe",
+   "paths": [
+    "C:\\Users\\Sam\\Downloads\\game-setup.exe"
+   ],
+   "isFile": true,
+   "size": 644245094,
+   "files": 100,
+   "newest": 1791428000,
+   "touched": 1791428000,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": null,
+   "stays": 0,
+   "inside": [],
+   "id": 23
+  },
+  {
+   "kind": "appCache",
+   "verdict": "safe",
+   "name": "Discord",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Roaming\\discord\\Cache"
+   ],
+   "isFile": false,
+   "size": 429496729,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "everything",
+   "stays": 0,
+   "inside": [],
+   "id": 24
+  },
+  {
+   "kind": "crashReports",
+   "verdict": "safe",
+   "name": "you",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Local\\CrashDumps"
+   ],
+   "isFile": false,
+   "size": 322122547,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "everything",
+   "stays": 0,
+   "inside": [],
+   "id": 25
+  },
+  {
+   "kind": "appCache",
+   "verdict": "safe",
+   "name": "Spotify",
+   "paths": [
+    "C:\\Users\\Sam\\AppData\\Local\\Spotify\\Browser\\Cache"
+   ],
+   "isFile": false,
+   "size": 214748364,
+   "files": 100,
+   "newest": 1798253600,
+   "touched": 1798253600,
+   "cautions": [],
+   "unpackedTo": null,
+   "how": "everything",
+   "stays": 0,
+   "inside": [],
+   "id": 26
+  }
+ ],
+ "games": [
+  {
+   "name": "Space Truckers",
+   "launcher": "steam",
+   "path": "D:\\SteamLibrary\\steamapps\\common\\Space Truckers",
+   "size": 98784247808,
+   "lastPlayed": 1781924000,
+   "added": 1763780000,
+   "steamId": 1
+  },
+  {
+   "name": "City Racer 5",
+   "launcher": "steam",
+   "path": "D:\\SteamLibrary\\steamapps\\common\\City Racer 5",
+   "size": 65498251264,
+   "lastPlayed": 1798167200,
+   "added": 1763780000,
+   "steamId": 2
+  },
+  {
+   "name": "Castle Quest",
+   "launcher": "epic",
+   "path": "D:\\Epic\\CastleQuest",
+   "size": 40802189312,
+   "lastPlayed": null,
+   "added": 1763780000,
+   "steamId": null
+  },
+  {
+   "name": "Block Builder",
+   "launcher": "folder",
+   "path": "D:\\Games\\Block Builder",
+   "size": 2040109465,
+   "lastPlayed": null,
+   "added": 1763780000,
+   "steamId": null
+  }
+ ],
+ "scannedFiles": 1240000,
+ "scannedBytes": 815000000000,
+ "unreadable": 92,
+ "seconds": 6.2,
+ "finishedAt": 1798340000
+}
