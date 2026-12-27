@@ -70,7 +70,6 @@ export async function quickClean() {
 
 export async function fullCheck() {
   if (!(await look(false))) return app.redraw("full");
-  state.grew = history.compare(state.report);
   history.remember(state.report);
   state.fresh = true;
   app.go(state.page);

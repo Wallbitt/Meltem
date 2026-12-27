@@ -1267,9 +1267,38 @@ td {
   border: 1px solid var(--line);
 }
 
-.grew {
+.overview .grew {
   padding-top: 1.25rem;
   border-top: 1px solid var(--line);
+}
+
+.compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+/* How big it was, and what came on top. */
+.growth {
+  display: flex;
+  grid-column: 1 / -1;
+  min-width: 1rem;
+  height: 0.6rem;
+  margin-top: 0.35rem;
+  overflow: hidden;
+  border-radius: 0.3rem;
+}
+
+.growth .was {
+  flex: 0 1 0;
+  background: var(--other);
+}
+
+.growth .extra {
+  flex: 0 1 0;
+  min-width: 0.25rem;
+  background: var(--accent);
 }
 
 /* Choosing what to clear */
@@ -2309,7 +2338,12 @@ details[open]::details-content {
     outline-offset: -2px;
   }
 
-  .fill {
+  .fill,
+  .growth .extra {
     background: Highlight;
+  }
+
+  .growth .was {
+    background: GrayText;
   }
 }

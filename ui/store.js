@@ -13,7 +13,6 @@ export const state = {
   problem: null,
   /** Whether the app crashed last time. */
   crashed: false,
-  grew: null,
   /** True while drawing the results of a check for the first time. */
   fresh: false,
   order: "biggest",

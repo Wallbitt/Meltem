@@ -330,6 +330,22 @@ try {
   await checkGames();
   step(`makes a game smaller and big again, and its files stay the same (120 MB in ${took} ms)`);
 
+  // A fresh check becomes one from two days ago, and then something big turns up.
+  await js("localStorage.removeItem('checks')");
+  await checkGames();
+  await js("localStorage.setItem('checks', JSON.stringify(JSON.parse(localStorage.getItem('checks')).slice(-1).map(c => ({ ...c, at: c.at - 172800 }))))");
+  const newcomer = put("C/Users/Sam/Downloads/newcomer.zip", 1100);
+  await checkGames();
+  await js("document.querySelector('#nav-grew').click()");
+  const rows = await js("return [...document.querySelectorAll('.grew .rows > li')].map(e => e.innerText)");
+  assert.equal(rows.length, 1, `only what's new: ${rows}`);
+  assert.match(rows[0], /newcomer\.zip[^]*New since then[^]*\+1\.1 GB/);
+  await shot("4-grew");
+  rmSync(newcomer);
+  await js("localStorage.removeItem('checks')");
+  await checkGames();
+  step("names what grew since an earlier check, and only that");
+
   // Hiding something is remembered after a restart of the page.
   await js("document.querySelector('#nav-check').click(); [...document.querySelectorAll('#page details button')].at(-1).click()");
   assert.equal(await js("return !!document.querySelector('.kept')"), true);

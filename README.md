@@ -14,7 +14,8 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   leftovers first, then games you haven't played for a year. What only you can judge is never picked for you.
 - **Smaller games:** makes a game take up less space without deleting it, after trying a small sample to see what it would
   give. You can go on playing it, and make it big again at any time.
-- It shows what grew since the last check.
+- **What grew:** names the games, folders and files that took up more space since an earlier check, by how much, and gives you
+  a button for each. It also says how much it can't name.
 - Point at any underlined word for a short explanation. Tab and Esc work too.
 - It speaks English, Greek, Spanish, Italian, German and French.
 - **Settings** has bigger text, light, dark and high contrast backgrounds, colours for red-green and blue-yellow colour
@@ -24,6 +25,8 @@ A Windows app that shows what's filling up your drives, says in plain words whet
 ## What leaves your PC
 
 - Meltem never sends anything about your files or your PC.
+- **What grew:** to compare checks, Meltem remembers up to eight of them on your PC: names, places and sizes of the big things it
+  listed. That never leaves your PC, and goes away if you remove Meltem together with its data.
 - **Error report:** if something goes wrong, Meltem writes it down in a small file on your PC, without file names, folders or
   account names. You can read, copy or delete it under Settings, About. It never goes anywhere by itself.
 - **Updates:** this isn't switched on yet. Once it is, Meltem asks its download page for the newest version number when it
@@ -97,6 +100,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `ui` | The screens. `ui/text` has every word, one file per language |
 | `ui/app.js` | The list of pages and switching between them. Each page has its own file: `overview.js`, `clean.js`, `lists.js`, `settings-page.js` |
 | `ui/room.js`, `ui/plan.js` | "Make room": the page, and what it picks |
+| `ui/grew.js`, `ui/grown.js`, `ui/history.js` | "What grew": the page, how two checks are compared, and what's remembered about them |
 | `ui/shrinking.js` | The window for making a game smaller |
 | `ui/clearing.js` | The window that asks, clears and says what happened |
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
@@ -122,6 +126,12 @@ Try the plan behind "Make room" on made-up lists:
 
 ```powershell
 node dev/test-plan.mjs
+```
+
+Try "What grew" on made-up checks:
+
+```powershell
+node dev/test-grown.mjs
 ```
 
 Try the real window on a made-up PC, in every language and three sizes:

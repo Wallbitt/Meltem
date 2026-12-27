@@ -1,0 +1,89 @@
+// Compares two checks and names what grew in between. It knows nothing about the screens,
+// so dev/test-grown.mjs can try it alone.
+
+const MB = 2 ** 20;
+const GB = 2 ** 30;
+export const WORTH_SHOWING = 500 * MB;
+const WORTH_NAMING = 100 * MB;
+/** Kinds that are only listed from this size on. Smaller ones may have been there unseen. */
+const LISTED_FROM = { unknown: 5 * GB, personal: 5 * GB, leftover: 0.5 * GB };
+
+/** Listed only while they look forgotten or needless, so they can come and go without a byte changing. */
+const JUDGED = ["installer", "forgotten", "archive", "extractedArchive", "copies", "leftover", "buildOutput"];
+/** Windows moves the old files here, and they keep their old dates. */
+const MOVED_IN = ["oldWindows", "recycleBin"];
+
+const isInside = (path, folder) => path.startsWith(`${folder.replace(/\\+$/, "")}\\`);
+
+/** What's worth remembering about a check: how big everything was, and how much was free. */
+export function snapshot(report, skipped = "") {
+  const items = {};
+  for (const f of report.findings) {
+    items[f.paths[0].toLowerCase()] = { kind: f.kind, name: f.name, size: f.size + f.stays, touched: f.touched, inside: Object.fromEntries(f.inside.map((p) => [p.name, p.size])) };
+  }
+  for (const g of report.games) items[g.path.toLowerCase()] = { kind: "game", name: g.name, size: g.size, touched: 0, inside: {} };
+  return { at: report.finishedAt, skipped, free: Object.fromEntries(report.drives.map((d) => [d.path, d.free])), items };
+}
+
+/** What's different in `now`, a later snapshot. Everything listed is apart from the rest, so amounts add up. */
+export function compare(before, now) {
+  const gone = new Map(Object.entries(before.items).filter(([path]) => !now.items[path]));
+  const take = (fits) => {
+    const [path, item] = [...gone].find(([p, i]) => fits(p, i)) ?? [];
+    gone.delete(path);
+    return item;
+  };
+  /** Things that are listed now but were there before, by path. */
+  const wereThere = {};
+  const changes = Object.entries(now.items).flatMap(([path, item]) => {
+    // The same things can be listed one folder deeper or higher than last time, or have moved.
+    const old = before.items[path]
+      ?? take((p, i) => i.kind === item.kind && (isInside(p, path) || isInside(path, p)))
+      ?? take((_, i) => i.kind === item.kind && i.name === item.name && Math.abs(i.size - item.size) <= item.size / 100);
+    if (!old && item.touched > 0 && item.touched <= before.at && !MOVED_IN.includes(item.kind)) {
+      wereThere[path] = item.size;
+      return [];
+    }
+    const unseen = old ? 0 : (LISTED_FROM[item.kind] ?? 0);
+    const by = item.size - (old?.size ?? unseen);
+    const grewBy = ([name, size]) => size - (old?.inside[name] ?? 0);
+    const inside = Object.entries(item.inside).filter((part) => grewBy(part) >= WORTH_NAMING).sort((a, b) => grewBy(b) - grewBy(a)).slice(0, 3).map(([name]) => name);
+    return [{ path, kind: item.kind, name: item.name, size: item.size, by, isNew: !old, isAtLeast: unseen > 0, inside }];
+  });
+  // Until now they counted as part of the folder they're in.
+  for (const [path, size] of Object.entries(wereThere)) {
+    const folder = changes.find((c) => isInside(path, c.path));
+    if (folder) folder.by += size;
+  }
+  for (const [path, { kind, name, size }] of gone) {
+    const by = (LISTED_FROM[kind] ?? 0) - size;
+    changes.push({ path, kind, name, size: 0, by, isNew: false, isAtLeast: kind in LISTED_FROM, inside: [] });
+  }
+
+  const drives = Object.keys(now.free).filter((d) => d in before.free).map((path) => ({ path, by: now.free[path] - before.free[path] }));
+  const lost = -drives.reduce((sum, d) => sum + d.by, 0);
+  const named = changes.filter((c) => c.size > 0 || !JUDGED.includes(c.kind)).reduce((sum, c) => sum + c.by, 0);
+  return {
+    since: before.at,
+    drives: drives.filter((d) => Math.abs(d.by) >= WORTH_SHOWING),
+    grew: changes.filter((c) => c.by >= WORTH_SHOWING).sort((a, b) => b.by - a.by),
+    shrank: changes.filter((c) => c.by <= -WORTH_SHOWING).sort((a, b) => a.by - b.by),
+    /** Space that went somewhere this can't name. */
+    unnamed: lost - named >= WORTH_SHOWING ? lost - named : 0,
+  };
+}
+
+/** Adds a snapshot to the earlier ones, oldest first, at most one for each `day`. An earlier one from the
+ *  same day stays, so checking twice doesn't hide what changed, unless it has to be replaced. */
+export function add(snapshots, next, { day, most, replace = false }) {
+  const last = snapshots.at(-1);
+  const isSameDay = last && next.at - last.at < day;
+  if (isSameDay && !replace && last.skipped === next.skipped) return snapshots;
+  const all = [...(isSameDay ? snapshots.slice(0, -1) : snapshots), next];
+  while (all.length > most) {
+    // Drops the one that's missed least: where the neighbours are closest together. The oldest stays.
+    const gaps = all.slice(1, -1).map((_, i) => all[i + 2].at - all[i].at);
+    all.splice(gaps.indexOf(Math.min(...gaps)) + 1, 1);
+  }
+  return all;
+}

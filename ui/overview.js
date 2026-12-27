@@ -4,7 +4,8 @@ import { amount } from "./amount.js";
 import { fullCheck, progress, quickClean } from "./checking.js";
 import { button, h, icon } from "./dom.js";
 import { plainDrives, splitDrives } from "./drives.js";
-import { count, date, rich, seconds, size, t } from "./i18n.js";
+import { count, rich, seconds, size, t } from "./i18n.js";
+import { grewShort } from "./grew.js";
 import { problemLine, showReport } from "./problems.js";
 import { scene } from "./scene.js";
 import { app, lists, state, total } from "./store.js";
@@ -52,17 +53,6 @@ function tiles(all) {
       h("span", { className: "muted" }, state.full ? words[page]() : t(`before.${page}`)))));
 }
 
-const groupName = (kind) => t(kind === "games" ? "tabs.games.name" : `kinds.${kind}.name`);
-
-function grew() {
-  if (!state.grew) return null;
-  const { since, drives, grew: groups } = state.grew;
-  return h("section", { className: "grew" },
-    h("h2", {}, t("grew.title", { date: date(since) })),
-    drives.map((d) => h("p", {}, t(d.by < 0 ? "grew.less" : "grew.more", { drive: d.name, size: size(Math.abs(d.by)) }))),
-    h("p", {}, groups.length ? [t("grew.most"), " ", groups.map((g) => `${groupName(g.name)} +${size(g.by)}`).join(", ")] : t("grew.nothing")));
-}
-
 /** Said once, the next time the app opens. */
 function crashNote() {
   if (!state.crashed) return null;
@@ -84,7 +74,7 @@ export function overview() {
         : state.full ? splitDrives(r) : plainDrives(state.drives),
       !r && !state.job && ways(),
       tiles(all),
-      grew(),
+      grewShort(),
       state.full && h("p", { className: "muted" }, t("app.footnote", { files: count(r.scannedFiles), time: seconds(r.seconds) }),
         r.unreadable > 0 && ` ${t("app.unreadable", { folders: count(r.unreadable) })}`)),
   ];

@@ -42,6 +42,9 @@ jobs:
       - name: The plan for more room
         if: ${{ !cancelled() }}
         run: node dev/test-plan.mjs
+      - name: What grew between two checks
+        if: ${{ !cancelled() }}
+        run: node dev/test-grown.mjs
       - name: Engine and safety tests
         if: ${{ !cancelled() }}
         run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast
