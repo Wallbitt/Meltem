@@ -376,8 +376,10 @@ impl Job<'_> {
 
     /// Removes a folder that should be empty by now. If something in it was skipped, it stays.
     fn remove_folder(&self, folder: &Path) {
+        // What stayed inside has its own reason. Without all rights, Windows calls that "not allowed" instead of "not empty".
+        let has_something = || fs::read_dir(folder).is_ok_and(|mut inside| inside.next().is_some());
         match fs::remove_dir(folder) {
-            Err(error) if error.kind() != io::ErrorKind::DirectoryNotEmpty => self.skip("removing a folder", &error, 0),
+            Err(error) if !has_something() => self.skip("removing a folder", &error, 0),
             _ => {}
         }
     }
