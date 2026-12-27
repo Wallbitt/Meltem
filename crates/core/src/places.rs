@@ -90,7 +90,17 @@ fn onedrive_folders() -> Vec<PathBuf> {
         return Vec::new();
     };
     let folder = |name| accounts.open_subkey(name).ok()?.get_value::<String, _>("UserFolder").ok();
-    accounts.enum_keys().flatten().filter_map(folder).filter(|f| !f.is_empty()).map(PathBuf::from).collect()
+    accounts.enum_keys().flatten().filter_map(folder).filter(|f| !f.is_empty()).map(|f| as_on_drive(f.into())).collect()
+}
+
+/// A folder from another program's records, spelled the way the drive has it. They can hold
+/// short names, such as `C:\PROGRA~1`, and folders are only recognised by their full ones.
+pub fn as_on_drive(path: PathBuf) -> PathBuf {
+    // Asking about another PC in the network can take very long.
+    if path.to_string_lossy().starts_with(r"\\") {
+        return path;
+    }
+    straight(&path).filter(|real| !real.to_string_lossy().starts_with(r"\\")).unwrap_or(path)
 }
 
 /// Where a path really leads, with every link along the way resolved.

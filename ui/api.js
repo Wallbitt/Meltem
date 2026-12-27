@@ -4,6 +4,16 @@
 const tauri = window.__TAURI__?.core;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Add ?news to see the notes about a crash and a newer version. */
+const isNewsShown = new URLSearchParams(location.search).has("news");
+const SAMPLE_ERRORS = isNewsShown
+  ? `2026-12-27 07:45 UTC
+Meltem 0.2.0, Windows 11 (26100), WebView2 143.0.3650.96
+While: full check
+Crash: could not open [path] (os error 5)
+at scan.rs:120`
+  : "";
+
 const preview = {
   report: null,
   job: null,
@@ -73,6 +83,28 @@ const preview = {
   async uninstall(what) {
     console.info("uninstall", what);
   },
+  async note_error({ text }) {
+    this.errors = `${this.errors ?? SAMPLE_ERRORS}\n\n${text}`;
+  },
+  async error_report() {
+    return this.errors ?? SAMPLE_ERRORS;
+  },
+  async delete_error_report() {
+    this.errors = "";
+  },
+  async crashed() {
+    return isNewsShown;
+  },
+  async updates_from() {
+    return "example.com";
+  },
+  async look_for_update() {
+    await wait(300);
+    return isNewsShown ? { version: "0.3.0", notes: "Checks twice as fast.\nFinds the caches of ten more programs." } : null;
+  },
+  async install_update() {
+    return this.work(2500, 0, 4e6);
+  },
   async version() {
     return "0.0.0";
   },
@@ -105,6 +137,18 @@ export const cancel = () => call("cancel");
 export const show = (path) => call("show", { path });
 export const open = (page) => call("open", { page });
 export const uninstall = (path) => call("uninstall", { path });
+/** Everything in the error report, as text. Empty if nothing went wrong. */
+export const errorReport = () => call("error_report");
+export const deleteErrorReport = () => call("delete_error_report");
+export const noteError = (text) => call("note_error", { text });
+/** Whether the app crashed last time. Only says so once. */
+export const crashed = () => call("crashed");
+/** The site that's asked for newer versions, or null if there isn't one yet. */
+export const updatesFrom = () => call("updates_from");
+/** Resolves to { version, notes }, or null if this is the newest. */
+export const lookForUpdate = () => call("look_for_update");
+/** Installs what was found last. Resolves to false if it was stopped. */
+export const installUpdate = () => call("install_update");
 export const version = () => call("version");
 export const minimise = () => call("minimise");
 export const toggleMaximise = () => call("toggle_maximise");

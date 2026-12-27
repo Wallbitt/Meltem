@@ -4,8 +4,10 @@ import * as api from "./api.js";
 import { button, h, icon } from "./dom.js";
 import { driveName } from "./drives.js";
 import { date, languages, percent, size, t } from "./i18n.js";
+import { showReport } from "./problems.js";
 import * as settings from "./settings.js";
 import { app, lists, say, state, total } from "./store.js";
+import { updateSettings } from "./updates.js";
 
 /** What can be cleared, and so can start ticked. */
 const CLEARABLE = ["browserCache", "tempFiles", "appCache", "crashReports", "shaderCache", "packageCache"];
@@ -99,8 +101,14 @@ function about() {
     }
   }, { id: "copy", disabled: !state.full });
   return section("about", version, h("p", {}, t("settings.never")),
-    h("p", { className: "with-button" }, copy, " ", h("span", { className: "muted" }, t(state.full ? "summary.hint" : "settings.summaryLater"))));
+    h("p", { className: "with-button" }, copy, " ", h("span", { className: "muted" }, t(state.full ? "summary.hint" : "settings.summaryLater"))),
+    h("p", { className: "with-button" }, button(t("report.button"), showReport, { id: "report" }), h("span", { className: "muted" }, t("report.hint"))));
+}
+
+function updates() {
+  const content = updateSettings();
+  return content && section("updates", content);
 }
 
 export const settingsPage = () => h("div", { className: "sheet" },
-  h("header", { className: "page-head" }, h("h1", { tabIndex: -1 }, t("settings.title"))), look(), cleaning(), checking(), about());
+  h("header", { className: "page-head" }, h("h1", { tabIndex: -1 }, t("settings.title"))), look(), cleaning(), checking(), updates(), about());

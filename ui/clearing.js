@@ -5,8 +5,10 @@ import * as api from "./api.js";
 import { button, h, icon } from "./dom.js";
 import { has, size, t } from "./i18n.js";
 import { driveName } from "./drives.js";
+import { problemText, reportFor } from "./problems.js";
 import { logo } from "./scene.js";
 import { total } from "./store.js";
+import { openWindow } from "./window.js";
 
 const REPORT_FROM = 2 ** 20;
 
@@ -28,25 +30,10 @@ const namesOf = (items, most = 4) => {
 
 /** Asks about `findings` from `report`. Resolves to the new report, or null if nothing was cleared. */
 export function askAndClear(report, findings) {
-  const dialog = h("dialog", { className: "window", "aria-labelledby": "window-title", "aria-modal": "true" });
-  const shade = h("div", { className: "shade" });
-  const behind = document.getElementById("app");
   let result = null;
   let working = false;
-  let finish;
-  const closed = new Promise((resolve) => (finish = resolve));
-
-  // Not showModal(): that would also switch off the buttons that minimise and close the app.
-  const onEscape = (event) => event.key === "Escape" && !working && close();
-  const close = () => {
-    window.removeEventListener("keydown", onEscape);
-    behind.inert = false;
-    shade.remove();
-    dialog.remove();
-    finish(result);
-  };
-  const fill = (...content) => dialog.replaceChildren(...h("div", {}, ...content).childNodes);
-  const title = (...text) => h("h2", { id: "window-title", tabIndex: -1 }, ...text);
+  const { fill, title, close: closeWith, closed } = openWindow({ mayClose: () => !working });
+  const close = () => closeWith();
 
   function ask() {
     const kinds = [...Map.groupBy(findings, (f) => f.kind)].sort(([, a], [, b]) => total(b) - total(a));
@@ -126,19 +113,10 @@ export function askAndClear(report, findings) {
   }
 
   function failed(problem) {
-    fill(title(t("problems.title")), h("p", {}, problemText(problem)), h("div", { className: "buttons" }, button(t("app.close"), close)));
+    fill(title(t("problems.title")), h("p", {}, problemText(problem)), h("div", { className: "buttons" }, reportFor(problem, close), button(t("app.close"), close)));
   }
 
-  behind.inert = true;
-  document.body.append(shade, dialog);
-  dialog.show();
-  window.addEventListener("keydown", onEscape);
   ask();
-  return closed;
+  // Esc closes it too, so the report comes from here.
+  return closed.then(() => result);
 }
-
-export const problemText = (problem) =>
-  t(["busy", "failed", "notListed", "gone"].includes(problem) ? `problems.${problem}` : "problems.failed");
-
-/** Says what went wrong, if anything did. */
-export const problemLine = (problem) => problem !== null && h("p", { className: "problem", role: "alert" }, problemText(problem));

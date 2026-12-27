@@ -2,12 +2,13 @@
 
 import * as api from "./api.js";
 import { fullCheck, quickClean } from "./checking.js";
-import { askAndClear, nameOf, problemLine } from "./clearing.js";
+import { askAndClear, nameOf } from "./clearing.js";
 import { about, act, details, whatIsPlain, whatItemIs, windowsOnly } from "./details.js";
 import { button, h, icon } from "./dom.js";
 import * as history from "./history.js";
 import { size, t, when } from "./i18n.js";
 import { firstFew, row } from "./lists.js";
+import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { app, lists, say, setReport, state, total } from "./store.js";
 import { close as closeTip, explain, explained } from "./tips.js";

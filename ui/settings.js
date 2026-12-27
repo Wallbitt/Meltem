@@ -8,6 +8,7 @@ const choices = {
   size: ["normal", "large", "largest"],
   motion: ["on", "off"],
   tempDays: ["7", "14", "30"],
+  updates: ["on", "off"],
 };
 /** Clearing these has a cost most people would notice, so they start unticked. */
 const UNTICKED = ["shaderCache", "packageCache"];

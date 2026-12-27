@@ -7,12 +7,14 @@ import { h, icon } from "./dom.js";
 import { size, t } from "./i18n.js";
 import { list } from "./lists.js";
 import { overview } from "./overview.js";
+import { setUpProblems } from "./problems.js";
 import { logo } from "./scene.js";
 import * as settings from "./settings.js";
 import { settingsPage } from "./settings-page.js";
 import { app, lists, state, total } from "./store.js";
 import { close as closeTip, setUpTips } from "./tips.js";
 import { drawTitlebar, overPicture, setUpTitlebar } from "./titlebar.js";
+import { setUpUpdates } from "./updates.js";
 
 const PAGES = { overview, clean, check: () => list("check"), games: () => list("games"), keep: () => list("keep"), settings: settingsPage };
 const root = document.getElementById("app");
@@ -71,6 +73,7 @@ app.go = (page) => {
 
 // ---- Start
 
+setUpProblems();
 settings.onChange(() => {
   drawTitlebar();
   app.redraw();
@@ -85,4 +88,6 @@ try {
 } catch (problem) {
   state.problem = problem;
 }
+state.crashed = await api.crashed().catch(() => false);
 draw();
+setUpUpdates();

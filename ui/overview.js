@@ -2,12 +2,13 @@
 
 import { amount } from "./amount.js";
 import { fullCheck, progress, quickClean } from "./checking.js";
-import { problemLine } from "./clearing.js";
 import { button, h, icon } from "./dom.js";
 import { plainDrives, splitDrives } from "./drives.js";
 import { count, date, rich, seconds, size, t } from "./i18n.js";
+import { problemLine, showReport } from "./problems.js";
 import { scene } from "./scene.js";
 import { app, lists, state, total } from "./store.js";
+import { updateNote } from "./updates.js";
 
 function hero(all) {
   const ready = state.drives.length > 0;
@@ -61,12 +62,22 @@ function grew() {
     h("p", {}, groups.length ? [t("grew.most"), " ", groups.map((g) => `${groupName(g.name)} +${size(g.by)}`).join(", ")] : t("grew.nothing")));
 }
 
+/** Said once, the next time the app opens. */
+function crashNote() {
+  if (!state.crashed) return null;
+  const away = () => { state.crashed = false; app.go("overview"); };
+  return h("section", { className: "news", "aria-label": t("report.title") }, h("p", {}, t("report.crashed")),
+    h("div", { className: "buttons" }, button(t("report.button"), showReport, { id: "crash-report" }), button(t("app.close"), away)));
+}
+
 export function overview() {
   const all = lists();
   const r = state.report;
   return [
     hero(all),
     h("div", { className: `sheet ${state.fresh ? "fresh" : ""}` },
+      crashNote(),
+      updateNote(),
       problemLine(state.problem),
       state.drives.length === 0 ? state.problem === null && h("p", { className: "problem", role: "alert" }, t("problems.noDrives"))
         : state.full ? splitDrives(r) : plainDrives(state.drives),

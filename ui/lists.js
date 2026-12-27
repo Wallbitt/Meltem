@@ -2,10 +2,11 @@
 
 import * as api from "./api.js";
 import { fullCheck } from "./checking.js";
-import { nameOf, problemLine } from "./clearing.js";
+import { nameOf } from "./clearing.js";
 import { act, details, gameDetails, whatIs, whatItemIs } from "./details.js";
 import { button, h, icon } from "./dom.js";
 import { compare, count, pair, size, t, when } from "./i18n.js";
+import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { app, lists, state, total } from "./store.js";
 import { explain, explained } from "./tips.js";

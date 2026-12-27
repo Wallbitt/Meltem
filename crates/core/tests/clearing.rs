@@ -9,7 +9,9 @@ use cleanup_core::rules::{Finding, Kind, Piece, Verdict};
 use cleanup_core::scan::Progress;
 use cleanup_core::{check, now, quick_check, Chosen, Report};
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::fs::{self, File, FileTimes, OpenOptions};
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{FileTimesExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
@@ -17,7 +19,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, SystemTime};
 use windows_sys::Win32::Storage::FileSystem::{
-    FileBasicInfo, SetFileInformationByHandle, FILE_BASIC_INFO, FILE_WRITE_ATTRIBUTES,
+    FileBasicInfo, GetShortPathNameW, SetFileInformationByHandle, FILE_BASIC_INFO, FILE_WRITE_ATTRIBUTES,
 };
 
 const MB: u64 = 1024 * 1024;
@@ -518,8 +520,25 @@ fn temp_keeps_installed_programs_and_what_it_cannot_judge() {
     let offline: PathBuf = online.components().collect();
     assert!(Command::new("attrib").arg("+O").arg(offline).status().unwrap().success());
     age(&pc.at(LOCAL).join("Temp"), 9);
-    pc.pc.apps.push(App { name: "Tool".into(), publisher: String::new(), folder: program.parent().map(PathBuf::from) });
+    pc.pc.apps.push(App::new("Tool".into(), String::new(), program.parent().map(PathBuf::from)));
     pc.temp_keeps(&[program, online]);
+}
+
+#[test]
+fn temp_keeps_a_program_that_is_registered_with_a_short_name() {
+    let mut pc = MadeUp::new();
+    pc.old_temp_file();
+    let program = pc.local("Temp/Tool With A Long Name/tool.exe", 10);
+    age(&pc.at(LOCAL).join("Temp"), 9);
+    // Such as TOOLWI~1. It stays the long one on drives that don't make short names.
+    let long: Vec<u16> = program.parent().unwrap().as_os_str().encode_wide().chain([0]).collect();
+    let mut short = [0; 1024];
+    // SAFETY: the name ends with a zero, and Windows is told how much room there is.
+    let length = unsafe { GetShortPathNameW(long.as_ptr(), short.as_mut_ptr(), short.len() as u32) };
+    let short = PathBuf::from(OsString::from_wide(&short[..length as usize]));
+    assert!(short.exists());
+    pc.pc.apps.push(App::new("Tool".into(), String::new(), Some(short)));
+    pc.temp_keeps(&[program]);
 }
 
 #[test]

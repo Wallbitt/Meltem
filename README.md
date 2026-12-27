@@ -15,6 +15,16 @@ A Windows app that shows what's filling up your drives, says in plain words whet
 - It speaks English, Greek, Spanish, Italian, German and French.
 - **Settings** has bigger text, light, dark and high contrast backgrounds, colours for red-green and blue-yellow colour
   blindness or patterns without colours, animations on or off, what starts ticked, and which drives to check.
+- It opens where you closed it: same place, same size.
+
+## What leaves your PC
+
+- Meltem never sends anything about your files or your PC.
+- **Error report:** if something goes wrong, Meltem writes it down in a small file on your PC, without file names, folders or
+  account names. You can read, copy or delete it under Settings, About. It never goes anywhere by itself.
+- **Updates:** this isn't switched on yet. Once it is, Meltem asks its download page for the newest version number when it
+  opens. Like any website, that page sees your internet address. You can switch it off in Settings, and nothing is
+  installed until you press Update.
 
 ## How clearing stays safe
 
@@ -52,9 +62,13 @@ folder: `tauri build`. It ends up in `target\release\bundle\nsis`. It isn't sign
 | `crates/core/src/clear.rs` | Clears them |
 | `crates/core/src/games.rs` | Finds games from the launchers' own records |
 | `src-tauri` | The desktop window |
+| `src-tauri/src/errors.rs` | The error report, and what's taken out of it |
+| `src-tauri/src/place.rs` | Remembers where the window was |
+| `src-tauri/src/update.rs` | Looks for updates and installs them |
 | `ui` | The screens. `ui/text` has every word, one file per language |
 | `ui/app.js` | The list of pages and switching between them. Each page has its own file: `overview.js`, `clean.js`, `lists.js`, `settings-page.js` |
 | `ui/clearing.js` | The window that asks, clears and says what happened |
+| `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
 | `dev` | Design preview, tests for the screens, sample data and the icon script |
 | `docs/platform-support.md` | Other versions of Windows, Linux, and measurements |
 

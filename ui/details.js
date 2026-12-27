@@ -1,9 +1,9 @@
 // What's behind "Details": what something is, whether it can go, and what happens then.
 
 import * as api from "./api.js";
-import { problemLine } from "./clearing.js";
 import { button, h, icon } from "./dom.js";
 import { has, pair, rich, size, t, when } from "./i18n.js";
+import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { app, state } from "./store.js";
 import { explain } from "./tips.js";

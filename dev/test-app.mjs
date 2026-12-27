@@ -4,10 +4,11 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startUpdates } from "./update-server.mjs";
 
 const exe = fileURLToPath(new URL("../target/debug/spare-room.exe", import.meta.url));
 const shots = process.argv[2];
@@ -66,20 +67,39 @@ execFileSync("powershell", ["-NoProfile", "-Command", `
   }`]);
 const lock = openSync(put(`${chrome}/lockfile`, 0), "r");
 
-const app = spawn(exe, [], {
-  env: { ...process.env, SPARE_ROOM_PRETEND: pc, WEBVIEW2_USER_DATA_FOLDER: join(temp, "webview"), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` },
-  stdio: ["ignore", "pipe", "inherit"],
-});
+// The app keeps its own things next to the made-up PC.
+const data = `${pc}-data`;
+const updates = await startUpdates();
+let app;
 let output = "";
-app.stdout.on("data", (d) => (output += d));
+function open() {
+  app = spawn(exe, [], {
+    env: {
+      ...process.env,
+      SPARE_ROOM_PRETEND: pc,
+      SPARE_ROOM_UPDATES: updates.page,
+      SPARE_ROOM_UPDATE_KEY: updates.key,
+      WEBVIEW2_USER_DATA_FOLDER: join(temp, "webview"),
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+    },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  app.stdout.on("data", (d) => (output += d));
+}
+updates.offer("old");
+open();
 
 async function connect() {
-  for (let i = 0; i < 100; i++) {
+  // The very first start on a PC can take a while.
+  for (let i = 0; i < 600; i++) {
+    if (app.exitCode !== null) throw new Error(`the app ended by itself with code ${app.exitCode}`);
     const page = await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json()).then((l) => l.find((p) => p.type === "page"), () => null);
     if (page) return page.webSocketDebuggerUrl;
     await wait(100);
   }
-  throw new Error("the app window didn't open");
+  const seen = await fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.text(), String);
+  const web = execFileSync("powershell", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object CommandLine | Out-String -Width 2000"]).toString();
+  throw new Error(`the app window didn't open. The port says: ${seen}\n${web.slice(0, 4000)}`);
 }
 
 let send, js;
@@ -254,12 +274,112 @@ try {
   assert.deepEqual(errors, []);
   step("no errors in the page");
 
-  const closed = new Promise((r) => app.once("exit", () => r(true)));
-  js("document.querySelector('#window-close').click()").catch(() => {});
-  assert.equal(await Promise.race([closed, wait(10000)]), true, "closing the window ends the app");
+  // Updates: only a click installs one, only if it's signed for us, and never next to a check.
+  await send("Emulation.clearDeviceMetricsOverride");
+  await js("localStorage.clear(); location.reload()");
+  await until("document.querySelector('#quick:not(:disabled)')", "the start page");
+  await until("document.querySelector('.hero')", "the page");
+  assert.equal(await js("return !!document.querySelector('#update-note')"), false, "nothing newer, so no note");
+  const tryUpdate = async (kind) => {
+    updates.offer(kind);
+    assert.equal((await invoke("look_for_update", {})).ok.version, "99.0.0");
+    return invoke("install_update", {});
+  };
+  output = "";
+  assert.deepEqual(await tryUpdate("stranger"), { error: "badUpdate" });
+  assert.deepEqual(await tryUpdate("renamed"), { error: "badUpdate" });
+  assert.deepEqual(await tryUpdate("changed"), { error: "badUpdate" });
+  assert.deepEqual(await tryUpdate("broken"), { error: "offline" });
+  updates.offer("gone");
+  assert.deepEqual(await invoke("look_for_update", {}), { error: "offline" });
+  updates.offer("slow");
+  await invoke("look_for_update", {});
+  const slow = invoke("install_update", {});
+  await wait(500);
+  assert.deepEqual(await invoke("check", { quick: true, skip: [], tempDays: 7 }), { error: "busy" });
+  await invoke("cancel", {});
+  assert.deepEqual(await slow, { ok: false }, "it can be stopped");
+  assert.doesNotMatch(output, /install:/, "nothing was installed");
+  updates.offer("good");
+  await js("document.querySelector('#nav-settings').click(); document.querySelector('#check-now').click()");
+  await until("document.querySelector('#update-settings')", "the newer version");
+  await js("document.querySelector('#nav-overview').click()");
+  assert.match(await js("return document.querySelector('.news').innerText"), /Version 99\.0\.0 is available\s+Test notes/);
+  await shot("6-update");
+  await js("document.querySelector('#update-note').click()");
+  await until("/Installing/.test(document.querySelector('dialog h2')?.textContent)", "the update");
+  assert.match(output, /install: 99\.0\.0/);
+  await key("Escape", 27);
+  const headers = [...new Set(updates.asked.flatMap(({ headers }) => Object.keys(headers)))].sort();
+  assert.deepEqual(headers.filter((name) => !["accept", "accept-encoding", "connection", "host", "user-agent"].includes(name)), [], "nothing extra is sent");
+  assert(updates.asked.every(({ url }) => ["/latest.json", "/setup.exe"].includes(url)));
+  step("updates only from us, only after a click, and not during a check");
+
+  // Errors end up in the report without names or paths.
+  await js("setTimeout(() => { throw new TypeError('no C:\\\\Users\\\\Sam\\\\tax letter.docx') }); setTimeout(() => { throw new TypeError('OldFarmGame is odd') })");
+  await wait(500);
+  errors.length = 0;
+  await js("document.querySelector('#nav-settings').click(); document.querySelector('#report').click()");
+  await until("document.querySelector('dialog .report')", "the error report");
+  const errorReport = await js("return document.querySelector('dialog .report').textContent");
+  console.log(errorReport);
+  assert.match(errorReport, /Meltem \d.*Windows 1[01] \(\d+\), WebView2 \d+\./);
+  assert.match(errorReport, /Update refused/);
+  assert.match(errorReport, /TypeError: no \[path\]/);
+  assert.match(errorReport, /\[name\] is odd/);
+  assert.doesNotMatch(errorReport, /Sam|tax|OldFarm|spare-room-test/);
+  assert.equal(readFileSync(join(data, "errors.txt"), "utf8").trim(), errorReport);
+  await shot("7-report");
+  await js("document.querySelector('dialog .buttons button').click()");
+  await wait(300);
+  assert(!existsSync(join(data, "errors.txt")), "the log can be deleted");
+  await key("Escape", 27);
+  step("writes down errors without names or paths");
+
+  const closeApp = async () => {
+    const closed = new Promise((r) => app.once("exit", () => r(true)));
+    js("document.querySelector('#window-close').click()").catch(() => {});
+    assert.equal(await Promise.race([closed, wait(10000)]), true, "closing the window ends the app");
+  };
+  await closeApp();
   step("closes with its own button");
+
+  // The next start is where the last one ended. The numbers are real pixels.
+  const place = join(data, "window.json");
+  const savedPlace = () => JSON.parse(readFileSync(place, "utf8"));
+  const startAt = async (at) => {
+    writeFileSync(place, JSON.stringify(at));
+    await wait(1000);
+    open();
+    await attach();
+    await until("document.querySelector('#quick:not(:disabled)')", "the start page");
+    await wait(500);
+  };
+  const { scale } = savedPlace();
+  const own = { x: 40, y: 30, width: Math.round(900 * scale), height: Math.round(640 * scale), scale, maximised: false };
+  writeFileSync(join(data, "crashed"), "");
+  await startAt(own);
+  assert.match(await js("return document.querySelector('.news').innerText"), /stopped by itself/);
+  assert(!existsSync(join(data, "crashed")), "it says so only once");
+  await js("document.querySelector('#window-maximise').click()");
+  await until("innerWidth > 910", "the window to grow");
+  await closeApp();
+  assert.deepEqual(savedPlace(), { ...own, maximised: true });
+  await startAt(savedPlace());
+  assert.equal((await invoke("is_maximised", {})).ok, true);
+  await js("document.querySelector('#window-maximise').click()");
+  await until("Math.abs(innerWidth - 900) < 20", "the size from before");
+  await closeApp();
+  assert.deepEqual(savedPlace(), own);
+  await startAt({ ...own, x: -20000 });
+  await closeApp();
+  const { x, y, ...rest } = savedPlace();
+  assert(x >= 0 && y >= 0, "back in view");
+  assert.deepEqual({ x: 40, y: 30, ...rest }, own);
+  step("opens where it was, and in view if that's gone");
 } finally {
   app.kill();
+  updates.stop();
   await wait(1000);
   try { closeSync(lock); } catch {}
   // Only what this script made.

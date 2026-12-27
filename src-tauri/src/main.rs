@@ -1,16 +1,22 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod errors;
+mod place;
+mod update;
+
 use cleanup_core::clear::{Cleared, OldAfter};
 use cleanup_core::games::Launcher;
 use cleanup_core::pc::{Drive, Pc};
 use cleanup_core::{scan::Progress, Chosen, Report};
 use serde::{Deserialize, Serialize};
+use std::fmt::Display;
 #[cfg(feature = "pretend")]
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use tauri::{State, Window};
+use tauri::{AppHandle, Manager, State, Window, WindowEvent};
+use tauri_plugin_updater::Update;
 
 #[derive(Default)]
 struct App {
@@ -18,6 +24,8 @@ struct App {
     job: Mutex<Option<Arc<Progress>>>,
     /// The latest report. The screens can only act on what's in here.
     report: Mutex<Option<Report>>,
+    /// The newer version that was found, if any.
+    update: Mutex<Option<Update>>,
 }
 
 #[derive(Serialize)]
@@ -40,6 +48,14 @@ enum Problem {
     Failed,
     NotListed,
     Gone,
+    Offline,
+    BadUpdate,
+}
+
+/// Writes down what went wrong, for the error report.
+fn failed(error: impl Display) -> Problem {
+    errors::note(&error.to_string());
+    Problem::Failed
 }
 
 /// Parts of Windows the app can open.
@@ -63,11 +79,32 @@ fn this_pc() -> Result<Pc, Problem> {
     Pc::this().ok_or(Problem::Failed)
 }
 
-/// Runs slow work in the background, one job at a time.
-async fn run<T: Send + 'static>(
-    app: &App,
-    work: impl FnOnce(&Progress) -> Result<T, Problem> + Send + 'static,
-) -> Result<T, Problem> {
+/// The app's own folder. The test version keeps its things next to the made-up PC.
+fn own_folder() -> Option<PathBuf> {
+    #[cfg(feature = "pretend")]
+    return std::env::var_os("SPARE_ROOM_PRETEND").map(|mut pc| {
+        pc.push("-data");
+        pc.into()
+    });
+    #[cfg(not(feature = "pretend"))]
+    cleanup_core::places::Places::detect().map(|p| p.local.join("app.spareroom.desktop"))
+}
+
+/// A check, clearing or update that's running. Nothing else can start until it's dropped.
+struct Job<'a> {
+    progress: Arc<Progress>,
+    app: &'a App,
+}
+
+impl Drop for Job<'_> {
+    fn drop(&mut self) {
+        *lock(&self.app.job) = None;
+        errors::doing("nothing");
+    }
+}
+
+/// `what` ends up in the error report if it goes wrong.
+fn start<'a>(app: &'a App, what: &'static str) -> Result<Job<'a>, Problem> {
     let progress = Arc::new(Progress::default());
     {
         let mut job = lock(&app.job);
@@ -76,9 +113,20 @@ async fn run<T: Send + 'static>(
         }
         *job = Some(progress.clone());
     }
-    let result = tauri::async_runtime::spawn_blocking(move || work(&progress)).await;
-    *lock(&app.job) = None;
-    result.unwrap_or(Err(Problem::Failed))
+    errors::doing(what);
+    Ok(Job { progress, app })
+}
+
+/// Runs slow work in the background, one job at a time.
+async fn run<T: Send + 'static>(
+    app: &App,
+    what: &'static str,
+    work: impl FnOnce(&Progress) -> Result<T, Problem> + Send + 'static,
+) -> Result<T, Problem> {
+    let job = start(app, what)?;
+    let progress = job.progress.clone();
+    // If it breaks off, that has been written down already.
+    tauri::async_runtime::spawn_blocking(move || work(&progress)).await.unwrap_or(Err(Problem::Failed))
 }
 
 #[tauri::command(async)]
@@ -90,7 +138,7 @@ fn drives() -> Result<Vec<Drive>, Problem> {
 /// Temporary things count as old after `temp_days`, and never before a week.
 #[tauri::command]
 async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, App>) -> Result<Option<Report>, Problem> {
-    let report = run(&app, move |progress| {
+    let report = run(&app, if quick { "quick check" } else { "full check" }, move |progress| {
         let mut pc = this_pc()?;
         pc.old_after = OldAfter::days(temp_days);
         if !quick {
@@ -99,7 +147,8 @@ async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, A
         Ok(if quick { cleanup_core::quick_check(&pc, progress) } else { cleanup_core::check(&pc, progress) })
     })
     .await?;
-    if report.is_some() {
+    if let Some(found) = &report {
+        errors::never_write(names_in(found));
         lock(&app.report).clone_from(&report);
     }
     Ok(report)
@@ -109,7 +158,7 @@ async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, A
 #[tauri::command]
 async fn clear(chosen: Vec<Chosen>, finished_at: i64, app: State<'_, App>) -> Result<Outcome, Problem> {
     let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
-    let outcome = run(&app, move |progress| {
+    let outcome = run(&app, "clearing", move |progress| {
         let mut pc = this_pc()?;
         pc.old_after = OldAfter::days(report.temp_days);
         let results = report.clear(&pc, &chosen, progress);
@@ -118,6 +167,16 @@ async fn clear(chosen: Vec<Chosen>, finished_at: i64, app: State<'_, App>) -> Re
     .await?;
     *lock(&app.report) = Some(outcome.report.clone());
     Ok(outcome)
+}
+
+/// What the files, folders, games and drives in a report are called.
+fn names_in(report: &Report) -> Vec<String> {
+    let findings = report.findings.iter().flat_map(|f| {
+        let inside = f.inside.iter().map(|p| &p.name).chain(f.pieces.iter().map(|p| &p.name));
+        std::iter::once(&f.name).chain(inside)
+    });
+    let names = findings.chain(report.games.iter().map(|g| &g.name)).chain(report.drives.iter().map(|d| &d.label));
+    names.filter(|n| !n.eq_ignore_ascii_case("windows")).cloned().collect()
 }
 
 #[tauri::command]
@@ -183,7 +242,7 @@ fn explorer(what: &str) -> Result<(), Problem> {
     use std::os::windows::process::CommandExt;
     // Explorer reads its own command line, so it gets this exactly as written.
     let started = std::process::Command::new("explorer.exe").raw_arg(what).spawn();
-    started.map(drop).map_err(|_| Problem::Failed)
+    started.map(drop).map_err(failed)
 }
 
 #[cfg(any(not(windows), feature = "pretend"))]
@@ -196,23 +255,23 @@ fn explorer(what: &str) -> Result<(), Problem> {
 
 #[tauri::command]
 fn minimise(window: Window) -> Result<(), Problem> {
-    window.minimize().map_err(|_| Problem::Failed)
+    window.minimize().map_err(failed)
 }
 
 #[tauri::command]
 fn toggle_maximise(window: Window) -> Result<(), Problem> {
     let done = if is_maximised(window.clone())? { window.unmaximize() } else { window.maximize() };
-    done.map_err(|_| Problem::Failed)
+    done.map_err(failed)
 }
 
 #[tauri::command]
 fn is_maximised(window: Window) -> Result<bool, Problem> {
-    window.is_maximized().map_err(|_| Problem::Failed)
+    window.is_maximized().map_err(failed)
 }
 
 #[tauri::command]
 fn close_window(window: Window) -> Result<(), Problem> {
-    window.close().map_err(|_| Problem::Failed)
+    window.close().map_err(failed)
 }
 
 #[tauri::command]
@@ -220,8 +279,66 @@ fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+// What went wrong, for the person to read and copy. Nothing sends it anywhere.
+
+/// Writes down an error in the screens.
+#[tauri::command(async)]
+fn note_error(text: String) {
+    errors::note(&format!("Screen: {text}"));
+}
+
+#[tauri::command(async)]
+fn error_report() -> String {
+    errors::read()
+}
+
+#[tauri::command(async)]
+fn delete_error_report() -> Result<(), Problem> {
+    errors::delete().map_err(|_| Problem::Failed)
+}
+
+/// Whether it crashed last time. Says so only once.
+#[tauri::command(async)]
+fn crashed() -> bool {
+    errors::crashed_last_time()
+}
+
+/// The versions someone who's helping needs to know.
+fn about_this_pc() -> String {
+    let windows = match cleanup_core::running::windows_build() {
+        Some(build) => format!("Windows {} ({build})", if build < 22000 { 10 } else { 11 }),
+        None => "Windows".into(),
+    };
+    let webview = tauri::webview_version().unwrap_or_else(|_| "not found".into());
+    format!("Meltem {}, {windows}, WebView2 {webview}", version())
+}
+
+fn remember_window(app: &AppHandle) {
+    if let Some((window, folder)) = app.get_webview_window("main").zip(own_folder()) {
+        place::save(&window, &folder.join("window.json"));
+    }
+}
+
 fn main() {
+    if let Some(folder) = own_folder() {
+        errors::set_up(folder, about_this_pc());
+    }
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            // It starts hidden, so nobody sees it jump to its place.
+            if let Some(window) = app.get_webview_window("main") {
+                place::restore(&window, &own_folder().unwrap_or_default().join("window.json"));
+            }
+            errors::doing("nothing");
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Also when it's only left for another window: shutting down Windows gives no other sign.
+            if matches!(event, WindowEvent::CloseRequested { .. } | WindowEvent::Focused(false)) {
+                remember_window(window.app_handle());
+            }
+        })
         .manage(App::default())
         .invoke_handler(tauri::generate_handler![
             drives,
@@ -236,7 +353,14 @@ fn main() {
             toggle_maximise,
             is_maximised,
             close_window,
-            version
+            version,
+            note_error,
+            error_report,
+            delete_error_report,
+            crashed,
+            update::updates_from,
+            update::look_for_update,
+            update::install_update
         ])
         .run(tauri::generate_context!())
         .expect("could not start Meltem");

@@ -13,5 +13,12 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 cleanup-core = { path = "../crates/core" }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 # custom-protocol loads the screens from inside the .exe, so a plain `cargo build` works.
 tauri = { version = "2", features = ["custom-protocol"] }
+# Uses Windows' own secure connections, which keeps the app small.
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "system-proxy"] }
+tokio = { version = "1", features = ["macros", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }

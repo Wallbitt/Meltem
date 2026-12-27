@@ -9,6 +9,16 @@ edition = "2021"
 [profile.dev.package."*"]
 opt-level = 2
 
+# The window is built to be small, and the engine to be fast.
 [profile.release]
-lto = "thin"
+opt-level = "s"
+lto = true
+codegen-units = 1
 strip = true
+
+[profile.release.package]
+cleanup-core = { opt-level = 3 }
+rayon = { opt-level = 3 }
+rayon-core = { opt-level = 3 }
+crossbeam-deque = { opt-level = 3 }
+crossbeam-epoch = { opt-level = 3 }

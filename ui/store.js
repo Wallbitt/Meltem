@@ -11,6 +11,8 @@ export const state = {
   /** The check that's running: { quick, files, bytes, stopping, show }. */
   job: null,
   problem: null,
+  /** Whether the app crashed last time. */
+  crashed: false,
   grew: null,
   /** True while drawing the results of a check for the first time. */
   fresh: false,

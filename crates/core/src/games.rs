@@ -1,6 +1,7 @@
 //! Finds installed games and apps from the records their launchers keep.
 
 use crate::pc::Pc;
+use crate::places::as_on_drive;
 use crate::scan::{same_name, Dir};
 use crate::{look_up, Tree};
 use serde::Serialize;
@@ -40,6 +41,12 @@ pub struct App {
     pub name: String,
     pub publisher: String,
     pub folder: Option<PathBuf>,
+}
+
+impl App {
+    pub fn new(name: String, publisher: String, folder: Option<PathBuf>) -> Self {
+        App { name, publisher, folder: folder.map(as_on_drive) }
+    }
 }
 
 pub fn find_games(trees: &[Tree], pc: &Pc) -> Vec<Game> {
@@ -220,18 +227,19 @@ pub use registry::{gog_games, installed_apps, steam_folder};
 #[cfg(windows)]
 mod registry {
     use super::App;
+    use crate::places::as_on_drive;
     use std::path::PathBuf;
     use winreg::{enums::*, RegKey};
 
     pub fn steam_folder() -> Option<PathBuf> {
         let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Valve\\Steam").ok()?;
-        key.get_value::<String, _>("SteamPath").ok().map(PathBuf::from)
+        key.get_value::<String, _>("SteamPath").ok().map(|path| as_on_drive(path.into()))
     }
 
     pub fn gog_games() -> Vec<(String, PathBuf)> {
         subkeys(HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\GOG.com\\Games")
             .iter()
-            .filter_map(|k| Some((text(k, "gameName")?, text(k, "path")?.into())))
+            .filter_map(|k| Some((text(k, "gameName")?, as_on_drive(text(k, "path")?.into()))))
             .collect()
     }
 
@@ -246,11 +254,8 @@ mod registry {
         .into_iter()
         .flat_map(|(hive, path)| subkeys(hive, path))
         .filter_map(|k| {
-            Some(App {
-                name: text(&k, "DisplayName")?,
-                publisher: text(&k, "Publisher").unwrap_or_default(),
-                folder: text(&k, "InstallLocation").map(|p| p.trim_matches('"').into()),
-            })
+            let folder = text(&k, "InstallLocation").map(|p| p.trim_matches('"').into());
+            Some(App::new(text(&k, "DisplayName")?, text(&k, "Publisher").unwrap_or_default(), folder))
         })
         .collect()
     }
