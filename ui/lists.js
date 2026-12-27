@@ -73,11 +73,12 @@ function findingRow(f) {
     action: rowAction(f, name), details: details(f, name) });
 }
 
-export function rowAction(f, name) {
+/** `path` is the place to show, if it has more than one. */
+export function rowAction(f, name, path = f.paths[0]) {
   if (f.kind === "recycleBin") return act(t("list.openBin"), () => api.open("recycleBin"));
   if (f.kind === "programs" && f.name !== "programData") return act(t("list.openApps"), () => api.open("apps"));
   if (f.how === "windows") return explain(act(t("list.openCleanup"), () => api.open("cleanup")), () => t("explain.byWindows"));
-  if (f.verdict === "check") return act(t("list.showInFolder"), () => api.show(f.paths[0]), t("list.showNamed", { name }));
+  if (f.verdict === "check") return act(t("list.showInFolder"), () => api.show(path), t("list.showNamed", { name }));
   return null;
 }
 

@@ -117,9 +117,8 @@ pub struct Finding {
     /// What can be cleared separately, biggest first. If there's anything in here,
     /// only what's in here can be cleared.
     pub pieces: Vec<Piece>,
-    /// How big each of `paths` was during the check, if there's more than one.
-    #[serde(skip)]
-    sizes: Vec<u64>,
+    /// How much of `size` is in each of `paths`, if there's more than one. They can be on different drives.
+    pub sizes: Vec<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -145,11 +144,6 @@ pub struct Piece {
 impl Finding {
     /// The paths this finding speaks for, with the size of each.
     fn shares(&self) -> Vec<(&Path, u64)> {
-        if self.kind == Kind::Copies {
-            // One copy is meant to stay.
-            let each = self.size / (self.paths.len() as u64 - 1).max(1);
-            return self.paths.iter().skip(1).map(|p| (p.as_path(), each)).collect();
-        }
         if self.sizes.is_empty() {
             return vec![(&self.paths[0], self.size)];
         }
@@ -270,11 +264,16 @@ impl<'a> Finder<'a> {
     }
 
     fn add_old_things(&mut self, known: &Known) {
-        let (mut things, mut stays) = (Vec::new(), 0);
+        let (mut paths, mut sizes, mut things, mut stays) = (Vec::new(), Vec::new(), Vec::new(), 0);
         for path in known.paths.iter().filter(|p| look_up(self.ctx.trees, p).is_some()) {
             let (old, rest) = old_things(self.ctx.pc, path, self.ctx.now);
+            sizes.push(old.iter().map(|t| t.size).sum());
+            paths.push(path.clone());
             things.extend(old);
             stays += rest;
+        }
+        if paths.len() < 2 {
+            sizes.clear();
         }
         let size = things.iter().map(|t| t.size).sum();
         let files = things.iter().map(|t| t.files).sum();
@@ -288,7 +287,8 @@ impl<'a> Finder<'a> {
                 stays,
                 how: known.how,
                 pieces: temporary(things),
-                ..blank(known.kind, &known.name, known.paths.clone())
+                sizes,
+                ..blank(known.kind, &known.name, paths)
             });
         }
     }
@@ -442,6 +442,8 @@ impl<'a> Finder<'a> {
                     files: same.len() as u64,
                     newest: same[0].file.modified,
                     touched,
+                    // One copy is meant to stay.
+                    sizes: (0..same.len()).map(|n| if n == 0 { 0 } else { same[0].file.size }).collect(),
                     ..blank(Kind::Copies, &same[0].file.name, same.iter().map(|f| tidy(&f.path)).collect())
                 });
             }

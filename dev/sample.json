@@ -46,7 +46,8 @@
     }
    ],
    "id": 0,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "windows",
@@ -66,7 +67,8 @@
    "stays": 0,
    "inside": [],
    "id": 1,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "phoneBackup",
@@ -86,7 +88,8 @@
    "stays": 0,
    "inside": [],
    "id": 2,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "programs",
@@ -106,7 +109,8 @@
    "stays": 0,
    "inside": [],
    "id": 3,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "oldWindows",
@@ -126,7 +130,8 @@
    "stays": 0,
    "inside": [],
    "id": 4,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "systemFile",
@@ -146,7 +151,8 @@
    "stays": 0,
    "inside": [],
    "id": 5,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "unknown",
@@ -174,7 +180,8 @@
     }
    ],
    "id": 6,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "archive",
@@ -194,7 +201,8 @@
    "stays": 0,
    "inside": [],
    "id": 7,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "extractedArchive",
@@ -214,7 +222,8 @@
    "stays": 0,
    "inside": [],
    "id": 8,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "forgotten",
@@ -246,7 +255,8 @@
     }
    ],
    "id": 9,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "appStorage",
@@ -266,7 +276,8 @@
    "stays": 0,
    "inside": [],
    "id": 10,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "shaderCache",
@@ -287,7 +298,11 @@
    "stays": 0,
    "inside": [],
    "id": 11,
-   "pieces": []
+   "pieces": [],
+   "sizes": [
+    3274912563,
+    3274912563
+   ]
   },
   {
    "kind": "programs",
@@ -307,7 +322,8 @@
    "stays": 0,
    "inside": [],
    "id": 12,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "recycleBin",
@@ -327,7 +343,8 @@
    "stays": 0,
    "inside": [],
    "id": 13,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "copies",
@@ -349,7 +366,12 @@
    "stays": 0,
    "inside": [],
    "id": 14,
-   "pieces": []
+   "pieces": [],
+   "sizes": [
+    0,
+    2362232012,
+    2362232013
+   ]
   },
   {
    "kind": "buildOutput",
@@ -372,7 +394,8 @@
    "stays": 0,
    "inside": [],
    "id": 15,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "driverFiles",
@@ -392,7 +415,8 @@
    "stays": 0,
    "inside": [],
    "id": 16,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "packageCache",
@@ -412,7 +436,8 @@
    "stays": 0,
    "inside": [],
    "id": 17,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "leftover",
@@ -443,7 +468,8 @@
     }
    ],
    "id": 18,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "windowsUpdate",
@@ -463,7 +489,8 @@
    "stays": 0,
    "inside": [],
    "id": 19,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "browserCache",
@@ -506,6 +533,13 @@
      "size": 100663296,
      "touched": 1798253600
     }
+   ],
+   "sizes": [
+    322122548,
+    322122547,
+    322122547,
+    322122547,
+    322122547
    ]
   },
   {
@@ -526,7 +560,8 @@
    "stays": 0,
    "inside": [],
    "id": 21,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "tempFiles",
@@ -595,7 +630,8 @@
      "size": 57881395,
      "touched": 1797648800
     }
-   ]
+   ],
+   "sizes": []
   },
   {
    "kind": "installer",
@@ -615,7 +651,8 @@
    "stays": 0,
    "inside": [],
    "id": 23,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "appCache",
@@ -635,7 +672,8 @@
    "stays": 0,
    "inside": [],
    "id": 24,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "crashReports",
@@ -680,7 +718,8 @@
      "size": 15938355,
      "touched": 1790564000
     }
-   ]
+   ],
+   "sizes": []
   },
   {
    "kind": "appCache",
@@ -700,7 +739,8 @@
    "stays": 0,
    "inside": [],
    "id": 26,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "appStorage",
@@ -720,7 +760,8 @@
    "stays": 0,
    "inside": [],
    "id": 27,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "appStorage",
@@ -740,7 +781,8 @@
    "stays": 0,
    "inside": [],
    "id": 28,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   },
   {
    "kind": "browserCache",
@@ -760,7 +802,8 @@
    "stays": 0,
    "inside": [],
    "id": 29,
-   "pieces": []
+   "pieces": [],
+   "sizes": []
   }
  ],
  "games": [

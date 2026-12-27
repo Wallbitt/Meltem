@@ -206,15 +206,28 @@ fn chosen<'a>(finding: &'a Finding, how: How, pieces: Option<&[usize]>) -> Optio
     paths.iter().all(|p| is_ours(p)).then_some(paths)
 }
 
-/// Looks up how big each piece is now, and forgets the ones that are gone.
+/// Looks up how big a finding is now, in each of its places. Pieces that are gone are forgotten.
 pub fn size_up_again(finding: &mut Finding) {
-    deep(|| {
-        for piece in &mut finding.pieces {
-            piece.size = piece.paths.iter().map(|p| measure(p).size).sum();
+    let sizes: Vec<u64> = deep(|| {
+        if finding.pieces.is_empty() {
+            return finding.paths.iter().map(|p| measure(p).size).collect();
         }
+        let mut sizes = vec![0; finding.paths.len()];
+        for piece in &mut finding.pieces {
+            piece.size = 0;
+            for path in &piece.paths {
+                let size = measure(path).size;
+                piece.size += size;
+                if let Some(place) = finding.paths.iter().position(|p| is_inside(path, p)) {
+                    sizes[place] += size;
+                }
+            }
+        }
+        sizes
     });
+    finding.size = if finding.pieces.is_empty() { sizes.iter().sum() } else { finding.pieces.iter().map(|p| p.size).sum() };
     finding.pieces.retain(|p| p.size > 0);
-    finding.size = finding.pieces.iter().map(|p| p.size).sum();
+    finding.sizes = if sizes.len() > 1 { sizes } else { Vec::new() };
 }
 
 /// Things in a temporary folder that nobody has touched for a week or longer and that hold nothing

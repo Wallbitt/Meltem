@@ -7,6 +7,7 @@ import * as freedSoFar from "./freed.js";
 import * as history from "./history.js";
 import { has, size, t } from "./i18n.js";
 import { driveName } from "./drives.js";
+import { shareOn } from "./plan.js";
 import { problemText, reportFor } from "./problems.js";
 import { logo } from "./scene.js";
 import { setReport, state, total } from "./store.js";
@@ -108,7 +109,7 @@ function askAndClear(report, findings) {
     });
     // Browsers can do it themselves. Clean shows what to press there.
     const inBrowser = chosen.filter((f) => f.kind === "browserCache" && results.some((r) => r.id === f.id && r.refused === "protected"));
-    const drives = after.drives.filter((d) => chosen.some((f) => f.paths[0].startsWith(d.path)));
+    const drives = after.drives.filter((d) => chosen.some((f) => shareOn(d, f) > 0));
     const words = freed < REPORT_FROM ? "clear.doneNone" : stopped ? "clear.stopped" : "clear.done";
     // The size counts up inside the sentence, wherever the language puts it.
     const [before, rest] = t(words, { size: "\n" }).split("\n");

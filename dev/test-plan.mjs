@@ -1,7 +1,7 @@
 // Tries the plan behind "Make room" on made-up lists. It only calculates. Run: node dev/test-plan.mjs
 
 import assert from "node:assert/strict";
-import { candidates, pick, tiles } from "../ui/plan.js";
+import { candidates, pick, shareOn, tiles } from "../ui/plan.js";
 
 const GB = 2 ** 30;
 const NOW = 1_800_000_000;
@@ -9,7 +9,7 @@ const DAY = 86400;
 const step = (text) => console.log("ok  ", text);
 
 let id = 0;
-const finding = (kind, verdict, how, gb, path = `C:\\${kind}${id}`) => ({ id: id++, kind, verdict, how, size: gb * GB, paths: [path], pieces: [] });
+const finding = (kind, verdict, how, gb, path = `C:\\${kind}${id}`) => ({ id: id++, kind, verdict, how, size: gb * GB, paths: [path], sizes: [], pieces: [] });
 const game = (name, gb, daysAgo, path = `C:\\Games\\${name}`) => ({ id: id++, name, size: gb * GB, path, lastPlayed: daysAgo === null ? null : NOW - daysAgo * DAY });
 const app = (name, gb, path = `C:\\Program Files\\${name}`) => ({ id: id++, name, size: gb * GB, path });
 const drive = { path: "C:\\" };
@@ -55,6 +55,20 @@ assert.deepEqual(names(other), ["tempFiles", "shaderCache", "windowsUpdate", "ol
 assert.deepEqual(names(pick(items, 0, { added: new Set([key("phoneBackup"), key("old")]) })), ["phoneBackup"]);
 assert(!names(candidates(report, drive, { isKept: (f) => f.kind === "phoneBackup" })).includes("phoneBackup"));
 step("keeps what should stay, takes the next thing, and counts what was added");
+
+// Copies count for where the needless ones are, and a cache can have a folder on each drive.
+const both = {
+  ...report, games: [], apps: [],
+  findings: [
+    { ...finding("copies", "check", null, 6), paths: ["C:\\one.mkv", "D:\\two.mkv", "D:\\three.mkv"], sizes: [0, 3 * GB, 3 * GB] },
+    { ...finding("appCache", "safe", "everything", 9), paths: ["C:\\cache", "d:\\cache"], sizes: [2 * GB, 7 * GB] },
+  ],
+};
+const on = (path) => candidates(both, { path }).map((i) => [i.finding.kind, i.size / GB, i.path]);
+assert.deepEqual(on("C:\\"), [["appCache", 2, "C:\\cache"]]);
+assert.deepEqual(on("D:\\"), [["appCache", 7, "d:\\cache"], ["copies", 6, "D:\\two.mkv"]]);
+for (const f of [...both.findings, ...report.findings]) assert.equal(shareOn({ path: "C:\\" }, f) + shareOn({ path: "D:\\" }, f), f.size);
+step("counts what's on two drives on each of them, and nothing twice");
 
 const could = new Map(report.games.map((g) => [g.id, 5 * GB]));
 const gentle = candidates(report, drive, { isFirst, could });

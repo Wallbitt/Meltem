@@ -100,7 +100,8 @@ export function room() {
     const other = missing > 0 || chosen.length ? drives.filter((d) => d !== drive && d.free >= asked.need * GB).sort((a, b) => b.free - a.free)[0] : null;
     elsewhere.textContent = asked.isOwn && other ? t("room.elsewhere", { drive: driveName(other), free: size(other.free) }) : "";
     elsewhere.hidden = !elsewhere.textContent;
-    const own = total(chosen.filter((i) => i.by === "meltem"));
+    // All of them, also what's on another drive: that goes along.
+    const own = total(chosen.filter((i) => i.by === "meltem").map((i) => i.finding));
     go.textContent = t("clear.yes", { size: size(own) });
     go.hidden = !own;
     picture.show(chosen);
@@ -179,7 +180,7 @@ function itemRow(item, update) {
   }, { id: `change-${item.key}` });
   const el = row({
     picture: picture(item), name, amount: item.size, notes: notes.filter((n) => n && n !== name), tags: f?.cautions.map((c) => pair(`cautions.${c}`)),
-    action: [isSmaller && resizeButton(g), g || program ? uninstallButton(g ?? program) : rowAction(f, name), change].filter(Boolean),
+    action: [isSmaller && resizeButton(g), g || program ? uninstallButton(g ?? program) : rowAction(f, name, item.path), change].filter(Boolean),
     details: g ? gameDetails(g, isSteam(g)) : program ? appDetails(program) : details(f, name),
   });
   const made = { show() {

@@ -93,8 +93,6 @@ impl Report {
             let cleared = clear::clear(pc, finding, choice.pieces.as_deref(), self.finished_at, progress);
             if cleared.refused == Some(Refused::Protected) {
                 finding.how = Some(How::InTheApp);
-            } else if finding.pieces.is_empty() {
-                finding.size = cleared.left;
             } else if cleared.refused.is_none() {
                 clear::size_up_again(finding);
             }
@@ -125,11 +123,7 @@ impl Report {
             return None;
         }
         let before = finding.size;
-        if finding.pieces.is_empty() {
-            finding.size = scan::deep(|| finding.paths.iter().map(|p| scan::measure(p).size).sum());
-        } else {
-            clear::size_up_again(finding);
-        }
+        clear::size_up_again(finding);
         let freed = before.saturating_sub(finding.size);
         self.findings.retain(|f| f.size >= rules::MIN_CACHE || f.id != id);
         self.refresh_drives(pc);

@@ -2,6 +2,7 @@
 
 import { h } from "./dom.js";
 import { percent, size, t } from "./i18n.js";
+import { isOn, shareOn } from "./plan.js";
 import { drivesToShow } from "./store.js";
 import { explain, explained } from "./tips.js";
 
@@ -11,14 +12,11 @@ const NEARLY_FULL = 0.12;
 export const driveName = (d) => d.path.replace(/[\\/]+$/, "").replace(/^.*[\\/]/, "");
 const fullName = (d) => [driveName(d), d.label].filter(Boolean).join(" ");
 export const isFull = (d) => d.free / d.total < NEARLY_FULL;
-export const isOn = (drive, path) => path.toLowerCase().startsWith(drive.path.toLowerCase());
 
 /** How much of a drive each kind of thing takes. Adds up to the whole drive. */
 export function split(drive, report) {
   const parts = { programs: 0, games: 0, check: 0, safe: 0 };
-  for (const f of report.findings) {
-    if (isOn(drive, f.paths[0])) parts[f.verdict === "keep" ? "programs" : f.verdict] += f.size;
-  }
+  for (const f of report.findings) parts[f.verdict === "keep" ? "programs" : f.verdict] += shareOn(drive, f);
   for (const g of report.games) if (isOn(drive, g.path)) parts.games += g.size;
 
   const used = drive.total - drive.free;

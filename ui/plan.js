@@ -10,7 +10,12 @@ const WORTH_LISTING = 50 * 2 ** 20;
 /** From what's missed least to what only its owner can judge. */
 export const GROUPS = ["leftovers", "smaller", "unplayed", "yours"];
 
-const isOn = (drive, path) => path.toLowerCase().startsWith(drive.path.toLowerCase());
+export const isOn = (drive, path) => path.toLowerCase().startsWith(drive.path.toLowerCase());
+
+/** Where a finding is on a drive, with how much is in each place. One finding can have folders on two drives. */
+const placesOn = (drive, { paths, size, sizes }) =>
+  paths.map((path, n) => ({ path, size: paths.length > 1 ? sizes[n] : size })).filter((p) => p.size > 0 && isOn(drive, p.path));
+export const shareOn = (drive, finding) => placesOn(drive, finding).reduce((sum, p) => sum + p.size, 0);
 
 /** Everything on a drive that could go. `by` is who does it: Meltem itself, or the person with Windows or Steam.
  *  `later` things are safe too, but making them again costs time, or somebody unticked them. `could` says how many bytes games would
@@ -18,10 +23,11 @@ const isOn = (drive, path) => path.toLowerCase().startsWith(drive.path.toLowerCa
 export function candidates(report, drive, { isKept = () => false, isFirst = () => true, could = new Map() } = {}) {
   const findings = report.findings.flatMap((f) => {
     // Your own folders are listed to explain the space, not to be cleared.
-    if (!isOn(drive, f.paths[0]) || f.verdict === "keep" || f.kind === "personal" || isKept(f)) return [];
+    const places = placesOn(drive, f);
+    if (!places.length || f.verdict === "keep" || f.kind === "personal" || isKept(f)) return [];
     const byMeltem = f.verdict === "safe" && ["everything", "oldThings"].includes(f.how);
     const group = f.verdict === "safe" ? "leftovers" : "yours";
-    return [{ key: `${f.kind}/${f.paths[0]}`, group, by: byMeltem ? "meltem" : "you", later: group === "leftovers" && (!byMeltem || !isFirst(f)), size: f.size, finding: f }];
+    return [{ key: `${f.kind}/${f.paths[0]}`, group, by: byMeltem ? "meltem" : "you", later: group === "leftovers" && (!byMeltem || !isFirst(f)), size: shareOn(drive, f), finding: f, path: places[0].path }];
   });
   const games = report.games.flatMap((g) => {
     if (!isOn(drive, g.path)) return [];

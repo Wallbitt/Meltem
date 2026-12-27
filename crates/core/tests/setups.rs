@@ -425,6 +425,44 @@ fn drives_keep_their_place_until_the_next_check() {
     fs::remove_dir_all(made.folder.path().with_extension("away")).unwrap();
 }
 
+/// Which drive gets room matters to somebody whose drive is full.
+#[test]
+fn a_finding_on_two_drives_says_how_much_is_on_each() {
+    let made = MadeUp::new();
+    let near = made.web_cache(&format!("{LOCAL}/discord"));
+    let far = made.web_cache("D/Moved/Roaming/discord");
+    made.put("D/Moved/Roaming/discord/Cache/Cache_Data/f_000001", 30 * MB);
+    let first = made.put("C/Users/Sam/Videos/holiday.mkv", 60 * MB);
+    let second = made.put("D/Downloads/holiday.mkv", 60 * MB);
+    let mut pc = made.pc();
+    pc.places.roaming = as_on_drive(made.at("D/Moved/Roaming"));
+
+    let drive = |path: &Path| if path.starts_with(&pc.drives[0].path) { 0 } else { 1 };
+    let shares = |f: &Finding| {
+        assert_eq!((f.sizes.len(), f.sizes.iter().sum()), (f.paths.len(), f.size), "{f:#?}");
+        f.paths.iter().zip(&f.sizes).fold([0, 0], |mut on, (path, size)| {
+            on[drive(path)] += size / MB;
+            on
+        })
+    };
+    let mut report = look(&pc);
+    let cache = find(&report, Kind::AppCache);
+    assert_eq!(shares(cache), [100, 130]);
+    let copies = find(&report, Kind::Copies);
+    // The one that's meant to stay takes nothing that could go.
+    assert_eq!(copies.sizes[0], 0);
+    assert_eq!(shares(copies)[1 - drive(&copies.paths[0])], 60);
+    assert!(first.exists() && second.exists());
+
+    let id = cache.id;
+    fs::remove_file(&near[5]).unwrap();
+    assert_eq!(report.look_again(&pc, id), Some(40 * MB));
+    assert_eq!(shares(find(&report, Kind::AppCache)), [60, 130]);
+    let cleared = report.clear(&pc, &[Chosen { id, pieces: None }], &Progress::default());
+    assert_eq!((cleared[0].freed, cleared[0].left), (190 * MB, 0));
+    assert!(near.iter().chain(&far).all(|f| !f.exists()));
+}
+
 /// A file can have a second name somewhere else. Then it's still there, and so is the space it takes.
 #[test]
 fn files_kept_by_another_name_do_not_count_as_freed() {

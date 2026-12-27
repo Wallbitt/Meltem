@@ -1,6 +1,8 @@
 // Talks to the Rust side. In a plain browser it plays back a saved report instead,
 // so the screens can be worked on without the app.
 
+import { shareOn } from "./plan.js";
+
 const tauri = window.__TAURI__?.core;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -62,8 +64,10 @@ const preview = {
       const stay = chosen.find((x) => x.id === r.id).stay;
       if (!r.refused && stay) f.pieces = stay;
       if (r.refused === "protected") f.how = "inTheApp";
+      const before = f.size;
+      for (const d of report.drives) d.free += (r.freed * shareOn(d, f)) / before;
       f.size = r.refused ? f.size : stay ? stay.reduce((n, p) => n + p.size, 0) : r.left;
-      report.drives.find((d) => f.paths[0].startsWith(d.path)).free += r.freed;
+      f.sizes = f.sizes.map((s) => (s * f.size) / before);
     }
     report.findings = report.findings.filter((f) => f.size > 5e7);
     this.report = report;
