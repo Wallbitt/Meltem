@@ -40,6 +40,38 @@ A desktop app, not a website. It finds what fills up a PC's drives, explains it 
 | 32-bit Windows, Windows on Arm | No separate builds made, untested |
 | Linux | No. The engine depends on Windows |
 
+## Which PCs the tests cover
+
+All of it on made-up PCs, on GitHub's newest Windows and on Windows Server 2022. `crates/core/tests/setups.rs` has the unusual ones.
+
+**Covered**
+
+- Records of all 12 launchers, both of Epic's, several Steam libraries, one of them on a missing drive, and games moved with a link
+- Windows on another drive than C, account names in Greek, paths over 400 letters, a new PC with nothing on it
+- Another person's files on the same PC, personal folders on another drive or in OneDrive
+- Chrome, Edge, Brave, Vivaldi, Opera, Opera GX, Yandex, Chromium and Firefox, also with several people
+- A locked browser folder, as some antivirus programs do it, and files or folders without the right to change them
+- A drive in exFAT, the format of many external drives. Clearing has to work there
+
+**Not covered yet, most important first**
+
+1. **Windows 10.** GitHub doesn't have it. Windows Server 2022 is close, but not the same
+2. **Real launchers.** The records of the six newest ones and of Epic's new launcher are made up after what other
+   programs read. None of them has been seen on a real PC
+3. **An account without administrator rights.** GitHub's has them, so something that needs them could go unnoticed
+4. **Real antivirus programs.** The locked folder only imitates one
+5. **Playing a game that was made smaller**, and how much slower it loads, above all from a hard disk
+6. **Slow PCs:** hard disks, 4 GB of memory, millions of files
+7. **A drive that's completely full** while clearing
+8. **OneDrive files that are only online.** The code leaves them alone, but no test has any
+9. **Windows on Arm**, and drives in FAT32 or ReFS (a "Dev Drive")
+10. **A drive locked by BitLocker**, or unplugged in the middle of a check
+11. **Display scaling** of 125 to 200 percent and two screens with different scaling, in the real window
+12. **Windows in another language.** Folders are asked from Windows itself, so it should work
+
+Games from other launchers, such as Wargaming or Minecraft, and itch games outside of its usual folder, count as programs or
+folders. They're never cleared, but Meltem doesn't call them games.
+
 ## Rules any port must keep
 
 1. When unsure, call something "Worth a look", never "Safe".
@@ -81,7 +113,7 @@ Not recommended for now: the audience is mostly on Windows, and BleachBit alread
 |---|---|---|
 | `places.rs` | Known Folders API; `detect()` returns nothing elsewhere | XDG folders: `~/.cache`, `~/.config`, `~/.local/share` |
 | `known.rs` | Every cache path and `.exe` name | A new table, with each entry researched. Not everything in `~/.cache` is certain to be disposable |
-| `games.rs` | Registry; Epic, Riot, EA and GOG records | Steam's Linux folders and Proton prefixes, Flatpak Steam, Heroic, Lutris. Proton prefixes can hold the only copy of game saves |
+| `launchers.rs` | Registry; the records of all launchers | Steam's Linux folders and Proton prefixes, Flatpak Steam, Heroic, Lutris. Proton prefixes can hold the only copy of game saves |
 | `pc.rs` | Drive letters, installed programs from the registry | Mount points without virtual or network drives; apt, dnf, pacman, Flatpak and Snap |
 | `running.rs` | Exclusive opening, `.exe` names | See "Safe deleting" |
 | `clear.rs` | Refusing to delete open files | See "Safe deleting" |

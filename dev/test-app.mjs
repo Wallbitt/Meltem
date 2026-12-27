@@ -353,6 +353,21 @@ try {
   assert.equal((await invoke("look_again_at_game", { game: 99, finishedAt: 1 })).error, "notListed");
   step("offers smaller games in the plan, and notices an uninstalled one");
 
+  // Epic's games aren't always in Windows' list of apps, so its own launcher has to open.
+  const islands = dirname(put("D/Epic/SkyIslands/data.pak", 60));
+  const records = dirname(put(`${local}/com.epicgames.eglv2/installations.jsonl`, 0));
+  writeFileSync(join(records, "installations.jsonl"), `{"version":1}\n${JSON.stringify({ installationId: "A", complete: true, dir: islands })}\n`);
+  await checkGames();
+  await js("document.querySelector('#nav-games').click()");
+  assert.match(await js("return document.querySelector('#page').innerText"), /SkyIslands[^]*Epic Games/);
+  output = "";
+  await js("[...document.querySelectorAll('.row-action button')].find(e => e.getAttribute('aria-label') === 'Uninstall SkyIslands').click()");
+  await wait(300);
+  assert.match(output, /open: com\.epicgames\.launcher:\/\/store\/library/);
+  rmSync(islands, { recursive: true });
+  rmSync(records, { recursive: true });
+  step("finds a game by the new Epic launcher's records, and leads there to uninstall it");
+
   // A fresh check becomes one from two days ago, and then something big turns up.
   await js("localStorage.removeItem('checks')");
   await checkGames();

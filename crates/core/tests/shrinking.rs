@@ -246,6 +246,25 @@ fn a_game_no_launcher_knows_is_left_alone() {
     assert_eq!(resized.refused, Some(Unfit::NoLauncher));
 }
 
+/// The itch app and Battle.net keep their records in files, so they can be made up here.
+#[test]
+fn games_of_launchers_that_may_mind_are_left_alone() {
+    let pc = MadeUp::new();
+    let itch = "C/Users/Sam/AppData/Roaming/itch/apps/short-hike";
+    pc.write(&format!("{itch}/.itch/receipt.json.gz"), b"");
+    pc.write(&format!("{itch}/data.pak"), &soft(40 * MB, 4));
+    let warcraft = pc.write("D/World of Warcraft/data.pak", &soft(40 * MB, 5)).parent().unwrap().to_string_lossy().into_owned();
+    let field = |number: u8, value: &[u8]| [&[number << 3 | 2, value.len() as u8 | 128, (value.len() >> 7) as u8], value].concat();
+    pc.write("C/ProgramData/Battle.net/Agent/product.db", &field(1, &[field(2, b"wow"), field(3, &field(1, warcraft.as_bytes()))].concat()));
+
+    let mut report = pc.check();
+    for (name, why) in [("short hike", Unfit::NotSure), ("World of Warcraft", Unfit::AntiCheat)] {
+        let game = report.games.iter().find(|g| g.name == name).unwrap_or_else(|| panic!("no {name}")).id;
+        let resized = report.resize(&pc.pc(), game, true, &Progress::default()).unwrap();
+        assert_eq!((resized.refused, resized.saved), (Some(why), 0), "{name}");
+    }
+}
+
 #[test]
 fn a_game_uninstalled_since_the_check_is_left_alone() {
     let pc = MadeUp::new();

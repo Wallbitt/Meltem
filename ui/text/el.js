@@ -320,6 +320,7 @@ export default {
       open: "Το παιχνίδι είναι ανοιχτό. Κλείστε το και δοκιμάστε ξανά.",
       changed: "Κάτι άλλαξε από τον έλεγχο. Κάντε πρώτα νέο έλεγχο.",
       noLauncher: "Κανένας launcher δεν γνωρίζει αυτό το παιχνίδι, οπότε τίποτα δεν θα μπορούσε να το επιδιορθώσει αν πήγαινε κάτι στραβά.",
+      notSure: "Αν πήγαινε κάτι στραβά, ο launcher του ίσως να μην μπορούσε να το επιδιορθώσει. Γι' αυτό το Meltem δεν το πειράζει.",
       antiCheat: "Έχει προστασία κατά της εξαπάτησης. Το Meltem δεν πειράζει τέτοια παιχνίδια, για να μη βρει μπελά ο λογαριασμός σας.",
       directStorage: "Χρησιμοποιεί DirectStorage για να φορτώνει πιο γρήγορα, και αυτό χρειάζεται τα αρχεία στο πλήρες μέγεθος.",
       drive: "Τα Windows δεν μπορούν να το κάνουν σε αυτόν τον δίσκο.",
@@ -688,7 +689,7 @@ export default {
     inOneDrive: ["Είναι και στο OneDrive", "Αν διαγραφεί εδώ, διαγράφεται και από το internet και από τις άλλες συσκευές σας."],
   },
 
-  launchers: { steam: "Steam", epic: "Epic Games", riot: "Riot Games", ea: "EA", gog: "GOG", folder: "Φάκελος παιχνιδιών" },
+  launchers: { steam: "Steam", epic: "Epic Games", riot: "Riot Games", ea: "EA", gog: "GOG", ubisoft: "Ubisoft Connect", battleNet: "Battle.net", rockstar: "Rockstar Games", xbox: "Xbox", amazon: "Amazon Games", itch: "itch.io", folder: "Φάκελος παιχνιδιών" },
 
   /** A few words each, for someone who has never used a PC much. */
   explain: {
@@ -704,6 +705,7 @@ export default {
     nearlyFull: "Τα Windows χρειάζονται λίγο ελεύθερο χώρο για να ενημερώνονται και να μένουν γρήγορα.",
     other: "Αρχεία πολύ μικρά για να μπουν στη λίστα και φάκελοι που τα Windows κρατούν κλειστούς.",
     uninstallSteam: "Ανοίγει το Steam και σας ρωτά εκεί.",
+    uninstallLauncher: "Ανοίγει τα παιχνίδια σας στο {launcher}. Καταργήστε εκεί την εγκατάσταση.",
     uninstallWindows: "Ανοίγει τη λίστα εφαρμογών των Windows. Βρείτε εκεί το παιχνίδι.",
     byWindows: "Ανοίγει τις Ρυθμίσεις των Windows, όπου επιλέγετε τι θα αφαιρεθεί.",
     keep: "Το κρύβει από αυτή τη λίστα. Τα αρχεία μένουν εκεί που είναι.",

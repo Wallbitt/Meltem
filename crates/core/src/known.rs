@@ -3,7 +3,8 @@
 //! The list on screen and the clearing code both read this table, so nothing can be
 //! cleared that isn't written down here.
 
-use crate::games::{is_inside, same_path, steam_libraries};
+use crate::games::{is_inside, same_path};
+use crate::launchers::steam_libraries;
 use crate::pc::Pc;
 use crate::places::{as_on_drive, Places};
 use crate::rules::{Finding, Kind};

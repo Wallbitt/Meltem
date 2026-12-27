@@ -869,7 +869,7 @@ mod tests {
     }
 
     fn app(name: &str, folder: Option<&str>) -> App {
-        App { name: name.into(), publisher: String::new(), folder: folder.map(PathBuf::from) }
+        App::new(name.into(), String::new(), folder.map(PathBuf::from))
     }
 
     #[test]

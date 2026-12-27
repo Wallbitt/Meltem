@@ -323,6 +323,7 @@ export default {
       open: "The game is running. Close it first, then try again.",
       changed: "Something changed since the check. Check again first.",
       noLauncher: "No launcher knows this game, so nothing could repair it if something went wrong.",
+      notSure: "Its launcher may not be able to repair it if something went wrong, so Meltem leaves it alone.",
       antiCheat: "It comes with protection against cheating. Meltem leaves such games alone, so your account can't get into trouble.",
       directStorage: "It uses DirectStorage to load faster, and that needs files at their full size.",
       drive: "Windows can't do this on this drive.",
@@ -691,7 +692,7 @@ export default {
     inOneDrive: ["Also in OneDrive", "Deleting it here also deletes it online and on your other devices."],
   },
 
-  launchers: { steam: "Steam", epic: "Epic Games", riot: "Riot Games", ea: "EA", gog: "GOG", folder: "Games folder" },
+  launchers: { steam: "Steam", epic: "Epic Games", riot: "Riot Games", ea: "EA", gog: "GOG", ubisoft: "Ubisoft Connect", battleNet: "Battle.net", rockstar: "Rockstar Games", xbox: "Xbox", amazon: "Amazon Games", itch: "itch.io", folder: "Games folder" },
 
   /** A few words each, only for things most people don't know. */
   explain: {
@@ -707,6 +708,7 @@ export default {
     nearlyFull: "Windows needs some free space to update and stay quick.",
     other: "Files too small to list, and folders Windows keeps closed.",
     uninstallSteam: "Steam opens and asks you there.",
+    uninstallLauncher: "Opens your games in {launcher}. Uninstall it there.",
     uninstallWindows: "Opens the list of apps in Windows. Find the game there.",
     byWindows: "Opens Windows Settings, where you choose what to remove.",
     keep: "Hides it from this list. The files stay where they are.",

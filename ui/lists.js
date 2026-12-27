@@ -11,7 +11,7 @@ import * as settings from "./settings.js";
 import { resizeButton, savedNote } from "./shrinking.js";
 import { app, lists, state, total } from "./store.js";
 import { explain, explained } from "./tips.js";
-import { goneNote, isSteam, uninstallButton } from "./uninstalling.js";
+import { goneNote, isSteam, uninstallButton, whereItOpens } from "./uninstalling.js";
 
 const FIRST_ITEMS = 5;
 
@@ -108,8 +108,7 @@ function games(items) {
       amount: g.size,
       notes: [t(`launchers.${g.launcher}`), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown"), savedNote(g)].filter(Boolean),
       tags: [],
-      action: [resizeButton(g), explain(uninstallButton(g),
-        () => t(steam ? "explain.uninstallSteam" : "explain.uninstallWindows"))],
+      action: [resizeButton(g), explain(uninstallButton(g), () => whereItOpens(g))],
       details: gameDetails(g, steam),
     });
   });

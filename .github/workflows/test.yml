@@ -48,6 +48,16 @@ jobs:
       - name: Engine and safety tests
         if: ${{ !cancelled() }}
         run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast
+      - name: PCs with an exFAT drive, as many external drives are
+        if: ${{ !cancelled() }}
+        run: |
+          $file = "$env:RUNNER_TEMP\exfat.vhdx"
+          "create vdisk file=`"$file`" maximum=4096 type=expandable", "select vdisk file=`"$file`"", "attach vdisk",
+            "create partition primary", "format fs=exfat quick", "assign letter=X" | Set-Content "$env:RUNNER_TEMP\exfat.txt"
+          diskpart /s "$env:RUNNER_TEMP\exfat.txt"
+          if ((Get-Volume X).FileSystem -ne "exFAT") { throw "no exFAT drive" }
+          $env:TMP = $env:TEMP = "X:\"
+          cargo test --locked -p cleanup-core --features pretend --test setups -- --test-threads=2
 
   window:
     name: The app and its window

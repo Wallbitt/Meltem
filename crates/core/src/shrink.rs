@@ -5,7 +5,8 @@
 //! that could cause trouble, and from everything that isn't a game.
 
 use crate::clear::{hold, is_direct, reaches_too_far, Trouble};
-use crate::games::{is_inside, records, same_path, Game, Launcher};
+use crate::games::{is_inside, same_path, Game, Launcher};
+use crate::launchers::records;
 use crate::pc::Pc;
 use crate::running::{is_in_use, is_program_in};
 use crate::scan::{is_link, is_save_folder, Dir, Progress, MAX_DEPTH};
@@ -36,6 +37,8 @@ pub enum Unfit {
     Changed,
     /// No launcher knows it, so nothing could repair it.
     NoLauncher,
+    /// Its launcher may not be able to repair it, or keeps a close eye on its files.
+    NotSure,
     /// It comes with something against cheating, which may not like changes.
     AntiCheat,
     /// It reads from the drive in a way that only works well with files as they are.
@@ -248,9 +251,12 @@ fn open_up(pc: &Pc, game: &Game) -> Result<(File, Contents), Unfit> {
 fn why_not(game: &Game, contents: &Contents, smaller: bool) -> Option<Unfit> {
     // Whatever made it smaller, going back to normal is always fine.
     if smaller {
-        // Riot keeps its protection outside of the games.
-        if contents.anti_cheat || game.launcher == Launcher::Riot {
+        // Riot and Battle.net have protection that doesn't show in the games' folders.
+        if contents.anti_cheat || matches!(game.launcher, Launcher::Riot | Launcher::BattleNet) {
             return Some(Unfit::AntiCheat);
+        }
+        if matches!(game.launcher, Launcher::Xbox | Launcher::Amazon | Launcher::Itch) {
+            return Some(Unfit::NotSure);
         }
         if contents.direct_storage {
             return Some(Unfit::DirectStorage);

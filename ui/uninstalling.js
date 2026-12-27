@@ -1,4 +1,4 @@
-// Uninstalling a game happens in Steam or Windows. This notices when it's gone, so nobody has to check again.
+// Uninstalling a game happens in its launcher or Windows. This notices when it's gone, so nobody has to check again.
 
 import * as api from "./api.js";
 import { act } from "./details.js";
@@ -19,6 +19,12 @@ let gone = { page: null, games: [] };
 let isLooking = false;
 
 export const isSteam = (game) => game.launcher === "steam" && game.steamId !== null;
+
+/** Says what the button does. Epic and itch may not put their games in Windows' list. */
+export function whereItOpens(game) {
+  if (isSteam(game)) return t("explain.uninstallSteam");
+  return ["epic", "itch"].includes(game.launcher) ? t("explain.uninstallLauncher", { launcher: t(`launchers.${game.launcher}`) }) : t("explain.uninstallWindows");
+}
 
 export function uninstallButton(game) {
   return act(t(isSteam(game) ? "games.uninstallSteam" : "games.uninstall"), async () => {

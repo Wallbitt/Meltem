@@ -8,7 +8,8 @@ A Windows app that shows what's filling up your drives, says in plain words whet
 - **Check my PC** looks through every drive and sorts what it finds:
   - **Clean:** files that come back by themselves, ready to choose from.
   - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from old programs. It warns you about game saves or documents inside. Meltem never deletes these.
-  - **Games:** from Steam, Epic, Riot, EA, GOG and folders called "Games", with a button to uninstall.
+  - **Games:** from Steam, Epic, Riot, EA, GOG, Ubisoft Connect, Battle.net, Rockstar, Xbox, Amazon Games, itch.io and
+    folders called "Games", with a button to uninstall.
   - **What must stay:** Windows and your installed programs.
 - **Make room:** the first page asks how much space you need. Name an amount, and it shows what could go for it, starting with what you'd miss least:
   leftovers first, then games that could get smaller and stay installed, then games you haven't played for a year. What only
@@ -64,9 +65,9 @@ how much space came back.
 It uses the file compression that's built into Windows 10 and 11. Every file keeps its name, date and contents, and Windows
 unpacks it whenever the game reads it.
 
-- Only games that Steam, Epic, EA or GOG know about, because those can check and repair their files.
-- Games with protection against cheating stay as they are, and so do all games from Riot. Meltem goes by the names of the
-  files, so it can miss a protection it doesn't know.
+- Only games that Steam, Epic, EA, GOG, Ubisoft Connect or Rockstar know about, because those can check and repair their files.
+- Games with protection against cheating stay as they are, and so do all games from Riot and Battle.net. Meltem goes by the
+  names of the files, so it can miss a protection it doesn't know.
 - Games that load with DirectStorage stay as they are: that needs files at full size.
 - Programs, saves and small files inside a game aren't touched, and links are never followed.
 - It doesn't start while the game is running, and stops if you open it. Files a program is writing to are skipped.
@@ -97,7 +98,8 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `crates/core/src/clear.rs` | Clears them |
 | `crates/core/src/map.rs` | What a check saw, folder by folder, for the space map |
 | `crates/core/src/shrink.rs` | Makes games smaller and big again |
-| `crates/core/src/games.rs` | Finds games from the launchers' own records |
+| `crates/core/src/launchers.rs` | Reads the launchers' own records of what they installed |
+| `crates/core/src/games.rs` | Finds the games those name, and the ones in folders called "Games" |
 | `src-tauri` | The desktop window |
 | `src-tauri/src/errors.rs` | The error report, and what's taken out of it |
 | `src-tauri/src/place.rs` | Remembers where the window was |

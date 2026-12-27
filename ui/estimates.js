@@ -12,9 +12,13 @@ const MOST = 12;
 /** What the samples gave, by game. A new check starts over. */
 let known = { finishedAt: 0, could: new Map() };
 
-/** Games that are worth a sample: not smaller yet, repairable by a launcher, and not better uninstalled. */
+/** Launchers whose games can get smaller. They check and repair files, and don't mind this. The engine decides in the end. */
+const REPAIRERS = ["steam", "epic", "ea", "gog", "ubisoft", "rockstar"];
+export const mayShrink = (game) => REPAIRERS.includes(game.launcher);
+
+/** Games that are worth a sample: not smaller yet, and not better uninstalled. */
 const toTry = ({ games, finishedAt }) => games
-  .filter((g) => g.launcher !== "folder" && !g.saved && !(g.lastPlayed > 0 && finishedAt - g.lastPlayed >= A_YEAR))
+  .filter((g) => mayShrink(g) && !g.saved && !(g.lastPlayed > 0 && finishedAt - g.lastPlayed >= A_YEAR))
   .sort((a, b) => b.size - a.size)
   .slice(0, MOST)
   .filter((g) => !known.could.has(g.id));

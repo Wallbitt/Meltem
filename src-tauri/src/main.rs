@@ -5,7 +5,7 @@ mod place;
 mod update;
 
 use cleanup_core::clear::{Cleared, OldAfter, Refused, Trouble};
-use cleanup_core::games::Launcher;
+use cleanup_core::games::{Game, Launcher};
 use cleanup_core::known::browser_program;
 use cleanup_core::map::{Map, Place, Search};
 use cleanup_core::pc::{Drive, Pc};
@@ -395,14 +395,15 @@ fn cleanup_page(build: Option<u32>) -> &'static str {
     }
 }
 
-/// Hands uninstalling a game to Steam, or to Windows for everything else.
+/// Hands uninstalling a game to its launcher if Windows may not have it in its list of apps, or
+/// else to Windows.
 #[tauri::command]
 fn uninstall(path: PathBuf, app: State<'_, App>) -> Result<(), Problem> {
     let game = lock(&app.report).as_ref().and_then(|r| r.games.iter().find(|g| g.path == path).cloned());
     match game.ok_or(Problem::NotListed)? {
-        game if game.launcher == Launcher::Steam && game.steam_id.is_some() => {
-            explorer(&format!("steam://uninstall/{}", game.steam_id.unwrap_or_default()))
-        }
+        Game { launcher: Launcher::Steam, steam_id: Some(id), .. } => explorer(&format!("steam://uninstall/{id}")),
+        Game { launcher: Launcher::Epic, .. } => explorer("com.epicgames.launcher://store/library"),
+        Game { launcher: Launcher::Itch, .. } => explorer("itch://library/installed"),
         _ => open(Page::Apps),
     }
 }

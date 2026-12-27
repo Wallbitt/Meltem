@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { button, h } from "./dom.js";
-import { WORTH_IT } from "./estimates.js";
+import { mayShrink, WORTH_IT } from "./estimates.js";
 import { add } from "./freed.js";
 import * as history from "./history.js";
 import { size, t } from "./i18n.js";
@@ -12,9 +12,9 @@ import { openWindow } from "./window.js";
 
 const REPORT_FROM = 2 ** 20;
 
-/** The button for a game, or null for a game that's only a folder: nothing could repair that one. */
+/** The button for a game, or null if it should stay as it is. Whatever made one smaller, it can go back. */
 export function resizeButton(game) {
-  if (game.launcher === "folder") return null;
+  if (!mayShrink(game) && (game.launcher === "folder" || !game.saved)) return null;
   const number = game.id;
   const id = `resize-${number}`;
   const [words, longer] = game.saved > 0 ? ["change", "changeNamed"] : ["button", "named"];

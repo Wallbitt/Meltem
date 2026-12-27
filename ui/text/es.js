@@ -320,6 +320,7 @@ export default {
       open: "El juego está abierto. Ciérralo y vuelve a intentarlo.",
       changed: "Algo cambió desde el análisis. Analiza otra vez primero.",
       noLauncher: "Ningún launcher conoce este juego, así que nada podría repararlo si algo saliera mal.",
+      notSure: "Si algo saliera mal, puede que su launcher no pudiera repararlo, así que Meltem no lo toca.",
       antiCheat: "Trae una protección contra trampas. Meltem no toca esos juegos, para que tu cuenta no tenga problemas.",
       directStorage: "Usa DirectStorage para cargar más rápido, y eso necesita los archivos a tamaño completo.",
       drive: "Windows no puede hacer esto en esta unidad.",
@@ -688,7 +689,7 @@ export default {
     inOneDrive: ["También está en OneDrive", "Si lo borras aquí, también se borra en internet y en tus otros dispositivos."],
   },
 
-  launchers: { steam: "Steam", epic: "Epic Games", riot: "Riot Games", ea: "EA", gog: "GOG", folder: "Carpeta de juegos" },
+  launchers: { steam: "Steam", epic: "Epic Games", riot: "Riot Games", ea: "EA", gog: "GOG", ubisoft: "Ubisoft Connect", battleNet: "Battle.net", rockstar: "Rockstar Games", xbox: "Xbox", amazon: "Amazon Games", itch: "itch.io", folder: "Carpeta de juegos" },
 
   /** A few words each, for someone who has never used a PC much. */
   explain: {
@@ -704,6 +705,7 @@ export default {
     nearlyFull: "Windows necesita algo de espacio libre para actualizarse y seguir siendo rápido.",
     other: "Archivos demasiado pequeños para la lista y carpetas que Windows no deja abrir.",
     uninstallSteam: "Se abre Steam y te pregunta ahí.",
+    uninstallLauncher: "Abre tus juegos en {launcher}. Desinstálalo ahí.",
     uninstallWindows: "Abre la lista de aplicaciones de Windows. Busca el juego ahí.",
     byWindows: "Abre la Configuración de Windows, donde eliges qué quitar.",
     keep: "Lo oculta de esta lista. Los archivos se quedan donde están.",

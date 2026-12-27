@@ -23,6 +23,10 @@ name = "clearing"
 required-features = ["pretend"]
 
 [[test]]
+name = "setups"
+required-features = ["pretend"]
+
+[[test]]
 name = "shrinking"
 required-features = ["pretend"]
 

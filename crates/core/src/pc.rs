@@ -2,6 +2,7 @@
 
 use crate::clear::OldAfter;
 use crate::games::{self, App};
+use crate::launchers;
 use crate::places::Places;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -34,9 +35,9 @@ impl Pc {
         let places = Places::detect()?;
         Some(Pc {
             drives: built_in_drives(&places),
-            apps: games::installed_apps(),
-            steam: games::steam_folder(),
-            gog: games::gog_games(),
+            apps: launchers::installed_apps(),
+            steam: launchers::steam_folder(),
+            gog: launchers::gog_games(),
             old_after: OldAfter::default(),
             places,
             #[cfg(any(test, feature = "pretend"))]
