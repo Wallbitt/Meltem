@@ -1583,6 +1583,12 @@ details h3 {
   gap: 0.75rem;
 }
 
+/* Next to its picture, so it can't have the whole width. */
+.language select {
+  flex: 0 1 auto;
+  min-width: min(14rem, 100% - 3.5rem);
+}
+
 .with-button {
   display: flex;
   flex-wrap: wrap;

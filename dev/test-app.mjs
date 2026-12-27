@@ -175,7 +175,8 @@ try {
   await shot("2-results");
   await js("document.querySelector('#nav-clean').click(); document.querySelectorAll('.opener[aria-expanded=false]').forEach(b => b.click())");
   const names = await js("return [...document.querySelectorAll('.rows .row-name')].map(e => e.textContent)");
-  assert.deepEqual([...names].sort(), ["Google Chrome", "NVIDIA", "Windows", "Your account", "discord", "keep", "old"].sort());
+  assert.deepEqual([...names].sort(), ["Google Chrome", "NVIDIA", "Your account", "discord", "keep", "old"].sort());
+  assert.deepEqual(await js("return [...document.querySelectorAll('.for-windows .row-name')].map(e => e.textContent)"), ["Temporary files"], "Windows' own can't be ticked");
   step("full check finds the same things");
 
   // Explanations: Tab opens them, Esc closes them, and they work on top of a window.
@@ -196,9 +197,9 @@ try {
   assert.equal(await js("return document.querySelector('#app').inert"), true, "nothing behind the question can be pressed");
   await shot("3-confirm");
   await js("document.querySelector('dialog .primary').click()");
-  await until("document.querySelector('dialog .stayed')", "the result");
+  // The size counts up to its real value.
+  await until("document.querySelector('dialog .stayed') && /You got back 221 MB/.test(document.querySelector('dialog h2').textContent)", "the result");
   const result = await js("return document.querySelector('dialog').innerText");
-  assert.match(result, /You got back 221 MB/);
   assert.match(result, /Google Chrome.*close it first/);
   await shot("4-result");
   assert.deepEqual(goes.filter(existsSync), []);
