@@ -1,4 +1,4 @@
-# Runs every test on a clean Windows PC at GitHub. It only ever clears made-up files.
+# Runs every test on clean Windows PCs at GitHub. It only ever clears made-up files.
 name: Tests
 
 on:
@@ -14,23 +14,50 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Smaller and faster to build. Errors still say where they happened.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_INCREMENTAL: 0
+
 jobs:
-  windows:
+  engine:
+    name: Engine and safety
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: engine-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+      - name: All languages have the same entries
+        run: node dev/test-text.mjs
+      - name: Engine and safety tests
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast
+
+  window:
+    name: The app and its window
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: All languages have the same entries
-        run: node dev/test-text.mjs
-      - name: Engine and safety tests
-        run: cargo test --locked --workspace --features cleanup-core/pretend --no-fail-fast
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: window-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
       - name: Build the test version
-        if: ${{ !cancelled() }}
         run: cargo build --locked -p spare-room --features pretend
       - name: Drive the real window on a made-up PC
-        if: ${{ !cancelled() }}
         timeout-minutes: 8
         run: node dev/test-app.mjs target/shots
+      - name: Tests of the app's own parts
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p spare-room --features pretend --no-fail-fast
       - name: Keep the pictures for a week
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

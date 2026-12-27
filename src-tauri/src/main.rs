@@ -79,6 +79,17 @@ fn this_pc() -> Result<Pc, Problem> {
     Pc::this().ok_or(Problem::Failed)
 }
 
+/// Lets a test steer the window. WebView2 has a setting of its own for this, but not every PC listens to it.
+#[cfg(feature = "pretend")]
+fn let_tests_in(context: &mut tauri::Context) {
+    let Ok(port) = std::env::var("SPARE_ROOM_PORT") else { return };
+    for window in &mut context.config_mut().app.windows {
+        // Setting anything replaces what's there by default, so that's repeated.
+        window.additional_browser_args =
+            Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"));
+    }
+}
+
 /// The app's own folder. The test version keeps its things next to the made-up PC.
 fn own_folder() -> Option<PathBuf> {
     #[cfg(feature = "pretend")]
@@ -323,6 +334,10 @@ fn main() {
     if let Some(folder) = own_folder() {
         errors::set_up(folder, about_this_pc());
     }
+    #[cfg_attr(not(feature = "pretend"), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+    #[cfg(feature = "pretend")]
+    let_tests_in(&mut context);
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
@@ -362,7 +377,7 @@ fn main() {
             update::look_for_update,
             update::install_update
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("could not start Meltem");
 }
 

@@ -80,7 +80,7 @@ function open() {
       SPARE_ROOM_UPDATES: updates.page,
       SPARE_ROOM_UPDATE_KEY: updates.key,
       WEBVIEW2_USER_DATA_FOLDER: join(temp, "webview"),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+      SPARE_ROOM_PORT: PORT,
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
