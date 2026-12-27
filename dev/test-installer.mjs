@@ -19,6 +19,29 @@ const [desktop, menu] = ["Desktop", "Programs"].map((name) =>
 const kept = join(local, "app.spareroom.desktop", "window.json");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** The programs Windows says are using a file. The installer asks the same way before it closes the app. */
+function whoUses(file) {
+  const code = `
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices;
+      public static class Rm {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)] public struct Info {
+          public int Id; public long Started;
+          [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string Name;
+          [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string Service;
+          public int Kind; public uint Status; public uint Session; [MarshalAs(UnmanagedType.Bool)] public bool Restartable; }
+        [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] public static extern int RmStartSession(out uint s, int f, System.Text.StringBuilder k);
+        [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] public static extern int RmRegisterResources(uint s, uint n, string[] files, uint a, IntPtr b, uint c, string[] d);
+        [DllImport("rstrtmgr.dll")] public static extern int RmGetList(uint s, out uint needed, ref uint n, [In, Out] Info[] all, ref uint why);
+      }'
+    $s = 0; [void][Rm]::RmStartSession([ref]$s, 0, [Text.StringBuilder]::new(64))
+    [void][Rm]::RmRegisterResources($s, 1, @('${file}'), 0, [IntPtr]::Zero, 0, $null)
+    $all = [Rm+Info[]]::new(20); $n = [uint32]20; $needed = [uint32]0; $why = [uint32]0
+    $code = [Rm]::RmGetList($s, [ref]$needed, [ref]$n, $all, [ref]$why)
+    "code $code, reasons $why"
+    $all | Select-Object -First $n | Format-Table Id, Name, Service, Kind, Status, Session | Out-String -Width 200`;
+  return execFileSync("powershell", ["-NoProfile", "-EncodedCommand", Buffer.from(code, "utf16le").toString("base64")], { encoding: "utf8" });
+}
+
 const install = (file, ...more) => execFileSync(file, ["/S", ...more], { timeout: 120_000, stdio: "inherit" });
 const key = (name) => `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${name}`;
 const listed = (name) => spawnSync("reg", ["query", key(name)]).status === 0;
@@ -63,7 +86,12 @@ install(join(local, "Meltem", "uninstall.exe"));
 await gone("Meltem");
 
 const old = await open("Spare Room");
-install(after);
+try {
+  install(after);
+} catch (error) {
+  console.log(whoUses(join(local, "Spare Room", "spare-room.exe")));
+  throw error;
+}
 for (let i = 0; i < 20 && old.exitCode === null && old.signalCode === null; i++) await wait(250);
 assert.ok(old.exitCode !== null || old.signalCode !== null, "the old app is still open");
 assert.deepEqual(traces("Spare Room"), all(false), "the old app left something behind");

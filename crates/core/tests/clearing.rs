@@ -826,13 +826,29 @@ impl Guard {
     fn on(path: &Path) -> Self {
         let guard = Guard(path.to_path_buf());
         // For everyone. A file can also be deleted by whoever may change its folder, so that's refused as well.
+        if path.is_dir() {
+            println!("Windows itself still deletes there: {}", Self::does_nothing(path));
+        }
         guard.icacls(&["/deny", if path.is_dir() { "*S-1-1-0:(OI)(CI)(DE,DC)" } else { "*S-1-1-0:(DE)" }]);
         guard
     }
 
+    /// Whether Windows deletes a file like this anyway, which would say nothing about Meltem.
+    fn does_nothing(near: &Path) -> bool {
+        let folder = tempfile::tempdir_in(near.parent().unwrap()).unwrap();
+        let file = folder.path().join("probe");
+        fs::write(&file, "").unwrap();
+        let guard = Guard(folder.path().to_path_buf());
+        guard.icacls(&["/deny", "*S-1-1-0:(OI)(CI)(DE,DC)"]);
+        let went = fs::remove_file(&file).is_ok();
+        drop(guard);
+        went
+    }
+
     fn icacls(&self, what: &[&str]) {
         let done = Command::new("icacls").arg(&self.0).args(what).stdout(Stdio::null()).status().unwrap();
-        assert!(done.success());
+        // A second panic would end all the tests, and hide what the first one said.
+        assert!(done.success() || std::thread::panicking());
     }
 }
 

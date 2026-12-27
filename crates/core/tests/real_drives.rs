@@ -46,16 +46,19 @@ fn a_drive_can_be_unplugged_during_a_check() {
         fs::create_dir_all(&folder).unwrap();
         (0..150).for_each(|file| drop(File::create(folder.join(format!("{file}.bin"))).unwrap()));
     }
-    fs::create_dir_all(drive.join("Setups")).unwrap();
-    File::create(drive.join("Setups/driver-setup.exe")).unwrap().set_len(600 * MB).unwrap();
+    let game = drive.join("Trucks");
+    fs::create_dir_all(&game).unwrap();
+    File::create(game.join("data.pak")).unwrap().set_len(600 * MB).unwrap();
 
-    let pc = only(&drive);
+    let mut pc = only(&drive);
+    pc.gog = vec![("Trucks".into(), game)];
     let look = || {
         let (report, map) = check_and_map(&pc, &Progress::default()).unwrap();
         let is_listed = report.drives.iter().any(|d| d.path == drive);
-        let on_it = report.findings.iter().flat_map(|f| &f.paths).filter(|p| p.starts_with(&drive)).count();
-        let on_map = map.find(&report, "setups", &[], &[]).all;
-        println!("listed: {is_listed}, findings: {on_it}, on the map: {on_map}, files seen: {}", report.scanned_files);
+        let paths = report.findings.iter().flat_map(|f| &f.paths).chain(report.games.iter().map(|g| &g.path));
+        let on_it = paths.filter(|p| p.starts_with(&drive)).count();
+        let on_map = map.find(&report, "trucks", &[], &[]).all;
+        println!("listed: {is_listed}, things on it: {on_it}, on the map: {on_map}, files seen: {}", report.scanned_files);
         assert!(is_listed || (on_it, on_map) == (0, 0), "{report:?}");
         (is_listed, on_it, on_map)
     };
