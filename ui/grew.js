@@ -19,8 +19,8 @@ let since = null;
 
 const kindName = (kind) => t(kind === "game" ? "tabs.games.name" : `kinds.${kind}.name`);
 
-/** The name, and the kind if that says something else. */
-function names(change) {
+/** What to call a finding or game when it isn't next to others of its kind. */
+export function names(change) {
   const kind = kindName(change.kind);
   const name = change.kind === "recycleBin" ? kind : nameOf(change);
   return { name: name === t("names.you") ? kind : name, kind };
@@ -41,10 +41,9 @@ export function grewShort() {
     (most.length > 0 || changes.unnamed > 0) && button(t("grew.see"), () => app.go("grew"), { id: "to-grew" }));
 }
 
-function actionFor(change, name) {
-  const game = state.report.games.find((g) => g.path.toLowerCase() === change.path);
+/** The button that fits a game or finding, if there is one. */
+export function actionFor({ game, finding }, name) {
   if (game) return resizeButton(game) ?? act(t("list.showInFolder"), () => api.show(game.path), t("list.showNamed", { name }));
-  const finding = state.report.findings.find((f) => f.paths[0].toLowerCase() === change.path);
   if (!finding) return null;
   return canClear(finding) && !settings.isKept(finding) ? button(t("grew.toClean"), () => app.go("clean"), { "aria-label": `${t("grew.toClean")}: ${name}` }) : rowAction(finding, name);
 }
@@ -58,7 +57,10 @@ function changeRow(change, biggest) {
   more.style.flexGrow = change.by;
   const bar = h("div", { className: "growth", "aria-hidden": "true" }, was, more);
   bar.style.width = `${(change.size / biggest) * 100}%`;
-  const action = actionFor(change, name);
+  const action = actionFor({
+    game: state.report.games.find((g) => g.path.toLowerCase() === change.path),
+    finding: state.report.findings.find((f) => f.paths[0].toLowerCase() === change.path),
+  }, name);
   return h("li", {},
     h("div", { className: "row-main" },
       h("strong", { className: "row-name" }, name),

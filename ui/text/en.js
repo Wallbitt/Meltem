@@ -148,6 +148,19 @@ export default {
     nothing: "Nothing grew by much.",
   },
 
+  map: {
+    name: "Space map",
+    title: "Everything on {drive}",
+    lead: "The bigger a block, the more space it takes. Choose one to look inside.",
+    before: "Do a full check to see everything on your drives as a map you can look into.",
+    open: "Look inside",
+    trail: "Where you are",
+    files: { one: "{n} file", other: "{n} files" },
+    partOf: "Part of: {name}",
+    rest: { name: "Everything smaller", why: "Too small to show one by one." },
+    unseen: { name: "Not visible to Meltem", why: "Windows keeps some of its folders closed, and saves copies of files there for System Restore." },
+  },
+
   headline: {
     tidy: "Your PC looks tidy.",
     nothing: "Meltem didn't find anything big to clear.",

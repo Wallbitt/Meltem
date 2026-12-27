@@ -79,6 +79,12 @@ const preview = {
   async show(what) {
     console.info("show", what);
   },
+  async look_inside({ steps }) {
+    return (await import("../dev/sample-map.js")).lookInside(await this.load(), steps);
+  },
+  async show_on_map({ steps }) {
+    console.info("show_on_map", steps);
+  },
   async open(what) {
     console.info("open", what);
   },
@@ -170,6 +176,9 @@ export const clear = (findings, { finishedAt }) =>
 export const progress = () => call("progress");
 export const cancel = () => call("cancel");
 export const show = (path) => call("show", { path });
+/** What's in a drive or folder. `steps` are the drive's place in the report and then each folder's own step. */
+export const lookInside = (steps, { finishedAt }) => call("look_inside", { steps, finishedAt });
+export const showOnMap = (steps, { finishedAt }) => call("show_on_map", { steps, finishedAt });
 export const open = (page) => call("open", { page });
 /** Opens the browser a finding belongs to. */
 export const openBrowser = ({ id }, { finishedAt }) => call("open_browser", { id, finishedAt });

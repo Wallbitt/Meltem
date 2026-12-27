@@ -146,6 +146,19 @@ export default {
     nothing: "Rien n'a beaucoup grossi.",
   },
 
+  map: {
+    name: "Carte de l'espace",
+    title: "Tout ce qu'il y a sur {drive}",
+    lead: "Plus un bloc est grand, plus il prend de place. Choisissez-en un pour regarder dedans.",
+    before: "Faites une analyse complète pour voir tout le contenu de vos disques sur une carte à explorer.",
+    open: "Regarder dedans",
+    trail: "Où vous êtes",
+    files: { one: "{n} fichier", other: "{n} fichiers" },
+    partOf: "Fait partie de : {name}",
+    rest: { name: "Tout ce qui est plus petit", why: "Trop petit pour être montré séparément." },
+    unseen: { name: "Invisible pour Meltem", why: "Windows garde certains de ses dossiers fermés et y range des copies pour la restauration du système." },
+  },
+
   headline: {
     tidy: "Votre PC a l'air bien rangé.",
     nothing: "Meltem n'a rien trouvé de volumineux à supprimer.",

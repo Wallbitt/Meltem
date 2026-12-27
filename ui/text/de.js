@@ -145,6 +145,19 @@ export default {
     nothing: "Nichts ist viel größer geworden.",
   },
 
+  map: {
+    name: "Speicherkarte",
+    title: "Alles auf {drive}",
+    lead: "Je größer ein Block, desto mehr Platz braucht er. Wählen Sie einen aus, um hineinzusehen.",
+    before: "Machen Sie eine volle Prüfung, dann sehen Sie alles auf Ihren Laufwerken als Karte zum Hineinsehen.",
+    open: "Hineinsehen",
+    trail: "Wo Sie gerade sind",
+    files: { one: "{n} Datei", other: "{n} Dateien" },
+    partOf: "Teil von: {name}",
+    rest: { name: "Alles Kleinere", why: "Zu klein, um es einzeln zu zeigen." },
+    unseen: { name: "Für Meltem nicht sichtbar", why: "Windows hält manche seiner Ordner geschlossen und legt dort Kopien für die Systemwiederherstellung ab." },
+  },
+
   headline: {
     tidy: "Ihr PC sieht aufgeräumt aus.",
     nothing: "Meltem hat nichts Großes zum Löschen gefunden.",

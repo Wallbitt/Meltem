@@ -7,6 +7,7 @@ mod update;
 use cleanup_core::clear::{Cleared, OldAfter, Refused, Trouble};
 use cleanup_core::games::Launcher;
 use cleanup_core::known::browser_program;
+use cleanup_core::map::{Map, Place};
 use cleanup_core::pc::{Drive, Pc};
 use cleanup_core::places::program;
 use cleanup_core::rules::Kind;
@@ -27,6 +28,8 @@ struct App {
     job: Mutex<Option<Arc<Progress>>>,
     /// The latest report. The screens can only act on what's in here.
     report: Mutex<Option<Report>>,
+    /// Every big folder the latest full check saw.
+    map: Arc<Mutex<Option<Map>>>,
     /// The newer version that was found, if any.
     update: Mutex<Option<Update>>,
 }
@@ -168,33 +171,41 @@ fn drives() -> Result<Vec<Drive>, Problem> {
 /// Temporary things count as old after `temp_days`, and never before a week.
 #[tauri::command]
 async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, App>) -> Result<Option<Report>, Problem> {
-    let report = run(&app, if quick { "quick check" } else { "full check" }, move |progress| {
+    let done = run(&app, if quick { "quick check" } else { "full check" }, move |progress| {
         let mut pc = this_pc()?;
         pc.old_after = OldAfter::days(temp_days);
         if !quick {
             pc.drives.retain(|d| !skip.contains(&d.path));
         }
-        Ok(if quick { cleanup_core::quick_check(&pc, progress) } else { cleanup_core::check(&pc, progress) })
+        Ok(if quick {
+            cleanup_core::quick_check(&pc, progress).map(|report| (report, None))
+        } else {
+            cleanup_core::check_and_map(&pc, progress).map(|(report, map)| (report, Some(map)))
+        })
     })
     .await?;
-    if let Some(found) = &report {
-        errors::never_write(names_in(found));
-        lock(&app.report).clone_from(&report);
-    }
-    Ok(report)
+    Ok(done.map(|(report, map)| {
+        errors::never_write(names_in(&report));
+        *lock(&app.report) = Some(report.clone());
+        *lock(&app.map) = map;
+        report
+    }))
 }
 
 /// Clears findings, or pieces of them, by their number in the report that was finished at `finished_at`.
 #[tauri::command]
 async fn clear(chosen: Vec<Chosen>, finished_at: i64, app: State<'_, App>) -> Result<Outcome, Problem> {
     let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let map = app.map.clone();
     let outcome = run(&app, "clearing", move |progress| {
         let mut pc = this_pc()?;
         pc.old_after = OldAfter::days(report.temp_days);
+        let places = places_of(&report, |id| chosen.iter().any(|c| c.id == id));
         let results = report.clear(&pc, &chosen, progress);
         for result in &results {
             write_down(result);
         }
+        look_again_at(&map, &places);
         Ok(Outcome { results, report })
     })
     .await?;
@@ -275,6 +286,37 @@ fn show(path: PathBuf, app: State<'_, App>) -> Result<(), Problem> {
     if !listed {
         return Err(Problem::NotListed);
     }
+    select(&path)
+}
+
+/// Looks into a drive or folder on the map. `steps` are places in the lists the screens got before.
+#[tauri::command(async)]
+fn look_inside(steps: Vec<usize>, finished_at: i64, app: State<'_, App>) -> Result<Place, Problem> {
+    on_map(&app, finished_at, |map, report| map.place(report, &steps))
+}
+
+/// Opens the folder something on the map is in, with it selected.
+#[tauri::command(async)]
+fn show_on_map(steps: Vec<usize>, finished_at: i64, app: State<'_, App>) -> Result<(), Problem> {
+    select(&on_map(&app, finished_at, |map, report| map.path(report, &steps))?)
+}
+
+fn on_map<T>(app: &App, finished_at: i64, find: impl FnOnce(&Map, &Report) -> Option<T>) -> Result<T, Problem> {
+    let report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    lock(&app.map).as_ref().and_then(|map| find(map, &report)).ok_or(Problem::NotListed)
+}
+
+fn places_of(report: &Report, is_chosen: impl Fn(usize) -> bool) -> Vec<PathBuf> {
+    report.findings.iter().filter(|f| is_chosen(f.id)).flat_map(|f| f.paths.clone()).collect()
+}
+
+fn look_again_at(map: &Mutex<Option<Map>>, places: &[PathBuf]) {
+    if let Some(map) = lock(map).as_mut() {
+        map.look_again(places);
+    }
+}
+
+fn select(path: &Path) -> Result<(), Problem> {
     if !path.exists() {
         return Err(Problem::Gone);
     }
@@ -299,8 +341,11 @@ async fn look_again(id: usize, finished_at: i64, app: State<'_, App>) -> Result<
     if !report.findings.iter().any(|f| f.id == id) {
         return Err(Problem::NotListed);
     }
+    let map = app.map.clone();
     let again = run(&app, "looking again", move |_| {
+        let places = places_of(&report, |other| other == id);
         let freed = report.look_again(&this_pc()?, id).ok_or(Problem::Failed)?;
+        look_again_at(&map, &places);
         Ok(Again { freed, report })
     })
     .await?;
@@ -466,6 +511,8 @@ fn main() {
             progress,
             cancel,
             show,
+            look_inside,
+            show_on_map,
             open,
             open_browser,
             look_again,

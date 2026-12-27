@@ -346,6 +346,35 @@ try {
   await checkGames();
   step("names what grew since an earlier check, and only that");
 
+  // The map: into the folders by mouse, back up by the trail, and right after something was cleared.
+  const shaders = put(`${local}/NVIDIA/DXCache/map-test.bin`, 300);
+  await checkGames();
+  await js("document.querySelector('#nav-map').click()");
+  await until("document.querySelector('.block.opens')", "the map");
+  await shot("4-map");
+  await js("[...document.querySelectorAll('.block.opens')].find(e => /Users/.test(e.textContent)).click()");
+  await until("document.querySelector('.trail') && document.querySelector('h1').innerText === 'Sam'", "straight through to the only folder");
+  assert.match(await js("return document.querySelector('.block[title^=AppData]').innerHTML"), /plot safe" title="NVIDIA/, "the cache shows through");
+  await js("document.querySelector('.trail button').click()");
+  await until("!document.querySelector('.trail')", "the whole drive again");
+  const seen = (await invoke("check", { quick: false, skip: [], tempDays: 7 })).ok;
+  const lookIn = async (steps) => (await invoke("look_inside", { steps, finishedAt: seen.finishedAt }));
+  const walk = async (...names) => {
+    const steps = [seen.drives.findIndex((d) => /C$/.test(d.path))];
+    for (const name of names) steps.push((await lookIn(steps)).ok.items.find((i) => i.name === name).step);
+    return { steps, size: (await lookIn(steps)).ok.size };
+  };
+  const full = await walk("Users", "Sam", "AppData", "Local");
+  assert.equal((await invoke("show_on_map", { steps: full.steps, finishedAt: seen.finishedAt })).ok, null);
+  for (const steps of [[], [99], [...full.steps, 99]]) assert.equal((await lookIn(steps)).error, "notListed");
+  assert.equal((await invoke("look_inside", { steps: [0], finishedAt: seen.finishedAt - 1 })).error, "notListed");
+  const cache = seen.findings.find((f) => f.kind === "shaderCache" && f.paths.some((p) => /DXCache/.test(p)));
+  await invoke("clear", { chosen: [{ id: cache.id, pieces: null }], finishedAt: seen.finishedAt });
+  assert(!existsSync(shaders));
+  assert.equal(full.size - (await walk("Users", "Sam", "AppData", "Local")).size, cache.size, "the map knows what was cleared");
+  await checkGames();
+  step("shows a map to look into, and keeps it right after clearing");
+
   // Hiding something is remembered after a restart of the page.
   await js("document.querySelector('#nav-check').click(); [...document.querySelectorAll('#page details button')].at(-1).click()");
   assert.equal(await js("return !!document.querySelector('.kept')"), true);

@@ -145,6 +145,19 @@ export default {
     nothing: "Nulla è cresciuto di molto.",
   },
 
+  map: {
+    name: "Mappa dello spazio",
+    title: "Tutto quello che c'è su {drive}",
+    lead: "Più un blocco è grande, più spazio occupa. Scegline uno per guardare dentro.",
+    before: "Fai un controllo completo per vedere tutto quello che c'è nelle tue unità come una mappa da esplorare.",
+    open: "Guarda dentro",
+    trail: "Dove sei",
+    files: { one: "{n} file", other: "{n} file" },
+    partOf: "Parte di: {name}",
+    rest: { name: "Tutto ciò che è più piccolo", why: "Troppo piccolo per mostrarlo singolarmente." },
+    unseen: { name: "Non visibile a Meltem", why: "Windows tiene chiuse alcune sue cartelle e vi salva copie per il ripristino del sistema." },
+  },
+
   headline: {
     tidy: "Il tuo PC sembra in ordine.",
     nothing: "Meltem non ha trovato nulla di grande da eliminare.",

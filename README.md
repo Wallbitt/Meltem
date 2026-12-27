@@ -14,6 +14,8 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   leftovers first, then games you haven't played for a year. What only you can judge is never picked for you.
 - **Smaller games:** makes a game take up less space without deleting it, after trying a small sample to see what it would
   give. You can go on playing it, and make it big again at any time.
+- **Space map:** everything on a drive as blocks, true to size, to look into. The colours show what Meltem knows about each
+  thing: safe to clear, worth a look, a game, or better left alone.
 - **What grew:** names the games, folders and files that took up more space since an earlier check, by how much, and gives you
   a button for each. It also says how much it can't name.
 - Point at any underlined word for a short explanation. Tab and Esc work too.
@@ -91,6 +93,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `crates/core/src/rules.rs` | Decides what each thing is and how careful to be |
 | `crates/core/src/known.rs` | The only folders that can be cleared, and how |
 | `crates/core/src/clear.rs` | Clears them |
+| `crates/core/src/map.rs` | What a check saw, folder by folder, for the space map |
 | `crates/core/src/shrink.rs` | Makes games smaller and big again |
 | `crates/core/src/games.rs` | Finds games from the launchers' own records |
 | `src-tauri` | The desktop window |
@@ -101,6 +104,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `ui/app.js` | The list of pages and switching between them. Each page has its own file: `overview.js`, `clean.js`, `lists.js`, `settings-page.js` |
 | `ui/room.js`, `ui/plan.js` | "Make room": the page, and what it picks |
 | `ui/grew.js`, `ui/grown.js`, `ui/history.js` | "What grew": the page, how two checks are compared, and what's remembered about them |
+| `ui/map.js` | "Space map": the page and its picture |
 | `ui/shrinking.js` | The window for making a game smaller |
 | `ui/clearing.js` | The window that asks, clears and says what happened |
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |

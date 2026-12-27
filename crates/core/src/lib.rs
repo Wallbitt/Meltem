@@ -7,6 +7,7 @@
 pub mod clear;
 pub mod games;
 pub mod known;
+pub mod map;
 pub mod names;
 pub mod pc;
 pub mod places;
@@ -19,6 +20,7 @@ pub mod twins;
 use clear::{Cleared, Refused};
 use games::Game;
 use known::How;
+use map::Map;
 use pc::{Drive, Pc};
 use rules::{Finding, Verdict};
 use scan::{Dir, Progress};
@@ -129,14 +131,20 @@ impl Report {
 /// Scans every drive at the same time and explains what was found.
 /// Returns `None` if it was cancelled.
 pub fn check(pc: &Pc, progress: &Progress) -> Option<Report> {
-    look(pc, pc.drives.iter().map(|d| d.path.clone()).collect(), progress, |trees| {
+    check_and_map(pc, progress).map(|(report, _)| report)
+}
+
+/// The same, with a map of all drives to look around in.
+pub fn check_and_map(pc: &Pc, progress: &Progress) -> Option<(Report, Map)> {
+    let (report, trees) = look(pc, pc.drives.iter().map(|d| d.path.clone()).collect(), progress, |trees| {
         let games = games::find_games(trees, pc);
         let mut found = rules::find(&rules::Context { trees, pc, games: &games, now: now() });
         for finding in found.iter_mut().filter(|f| was_moved(f)) {
             (finding.verdict, finding.how) = (Verdict::Check, None);
         }
         (found, games)
-    })
+    })?;
+    Some((report, Map::new(trees)))
 }
 
 /// Looks only at what can be cleared, which takes a moment instead of a full check.
@@ -155,6 +163,7 @@ pub fn quick_check(pc: &Pc, progress: &Progress) -> Option<Report> {
         found.retain(|f| !was_moved(f));
         (found, Vec::new())
     })
+    .map(|(report, _)| report)
 }
 
 /// Whether someone moved this cache and left a link behind. Clearing never goes through links.
@@ -167,7 +176,7 @@ fn look(
     roots: Vec<PathBuf>,
     progress: &Progress,
     explain: impl FnOnce(&[Tree]) -> (Vec<Finding>, Vec<Game>) + Send,
-) -> Option<Report> {
+) -> Option<(Report, Vec<Tree>)> {
     let started = Instant::now();
     let trees: Vec<Tree> = std::thread::scope(|s| {
         let running: Vec<_> = roots
@@ -183,7 +192,7 @@ fn look(
     if progress.cancelled() {
         return None;
     }
-    Some(Report {
+    let report = Report {
         drives: pc.drives_now(),
         findings,
         games,
@@ -193,5 +202,6 @@ fn look(
         seconds: started.elapsed().as_secs_f64(),
         finished_at: now(),
         temp_days: pc.old_after.in_days(),
-    })
+    };
+    Some((report, trees))
 }
