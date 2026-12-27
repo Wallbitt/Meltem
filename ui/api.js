@@ -8,7 +8,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const isNewsShown = new URLSearchParams(location.search).has("news");
 const SAMPLE_ERRORS = isNewsShown
   ? `2026-12-27 07:45 UTC
-Meltem 0.2.0, Windows 11 (26100), WebView2 143.0.3650.96
+Meltem 0.3.0, Windows 11 (26100), WebView2 143.0.3650.96
 While: full check
 Crash: could not open [path] (os error 5)
 at scan.rs:120`
@@ -171,7 +171,7 @@ const preview = {
   },
   async look_for_update() {
     await wait(300);
-    return isNewsShown ? { version: "0.3.0", notes: "Checks twice as fast.\nFinds the caches of ten more programs." } : null;
+    return isNewsShown ? { version: "0.4.0", notes: "Checks twice as fast.\nFinds the caches of ten more programs." } : null;
   },
   async install_update() {
     return this.work(2500, 0, 4e6);
