@@ -63,7 +63,7 @@ how much space came back.
   pictures, videos, music, saves, code and zip files, whatever was opened from an archive, and installed programs.
 - Each temporary thing gets a second look right before it goes, and folders are held in place while they're emptied.
 - Some files have a second name in another folder (a hard link) and stay there. What came back is counted without them, and
-  Meltem says so. The size shown before clearing still includes them.
+  Meltem says so. The size shown before clearing still includes them. Two names for one file are never called copies.
 - It never asks for administrator rights. What needs them is left to Windows' own cleanup page.
 - The first page adds up how much you got back so far. Only totals are kept, never names, and they stay on your PC.
 - Cleared files skip the Recycle Bin, so this can't be undone. The app says that before you confirm.

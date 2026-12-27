@@ -139,6 +139,14 @@ struct Job<'a> {
     app: &'a App,
 }
 
+impl Job<'_> {
+    async fn run<T: Send + 'static>(&self, work: impl FnOnce(&Progress) -> Result<T, Problem> + Send + 'static) -> Result<T, Problem> {
+        let progress = self.progress.clone();
+        // If it breaks off, that has been written down already.
+        tauri::async_runtime::spawn_blocking(move || work(&progress)).await.unwrap_or(Err(Problem::Failed))
+    }
+}
+
 impl Drop for Job<'_> {
     fn drop(&mut self) {
         *lock(&self.app.job) = None;
@@ -166,10 +174,27 @@ async fn run<T: Send + 'static>(
     what: &'static str,
     work: impl FnOnce(&Progress) -> Result<T, Problem> + Send + 'static,
 ) -> Result<T, Problem> {
+    start(app, what)?.run(work).await
+}
+
+/// The same for work that changes the report that was finished at `finished_at`. The new report is kept before
+/// anything else can start, so an older one never comes back.
+async fn change<T: Send + 'static>(
+    app: &App,
+    what: &'static str,
+    finished_at: i64,
+    work: impl FnOnce(&Progress, &mut Report) -> Result<T, Problem> + Send + 'static,
+) -> Result<(T, Report), Problem> {
     let job = start(app, what)?;
-    let progress = job.progress.clone();
-    // If it breaks off, that has been written down already.
-    tauri::async_runtime::spawn_blocking(move || work(&progress)).await.unwrap_or(Err(Problem::Failed))
+    let mut report = listed(app, finished_at)?;
+    let done = job.run(move |progress| work(progress, &mut report).map(|result| (result, report))).await?;
+    *lock(&app.report) = Some(done.1.clone());
+    Ok(done)
+}
+
+/// The latest report, if that's still the one the screens show.
+fn listed(app: &App, finished_at: i64) -> Result<Report, Problem> {
+    lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)
 }
 
 #[tauri::command(async)]
@@ -181,7 +206,8 @@ fn drives() -> Result<Vec<Drive>, Problem> {
 /// Temporary things count as old after `temp_days`, and never before a week.
 #[tauri::command]
 async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, App>) -> Result<Option<Report>, Problem> {
-    let done = run(&app, if quick { "quick check" } else { "full check" }, move |progress| {
+    let job = start(&app, if quick { "quick check" } else { "full check" })?;
+    let done = job.run(move |progress| {
         let mut pc = this_pc()?;
         pc.old_after = OldAfter::days(temp_days);
         if !quick {
@@ -205,28 +231,26 @@ async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, A
 /// Clears findings, or pieces of them, by their number in the report that was finished at `finished_at`.
 #[tauri::command]
 async fn clear(chosen: Vec<Chosen>, finished_at: i64, app: State<'_, App>) -> Result<Outcome, Problem> {
-    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
     let map = app.map.clone();
-    let outcome = run(&app, "clearing", move |progress| {
+    let (results, report) = change(&app, "clearing", finished_at, move |progress, report| {
         let mut pc = this_pc()?;
         pc.old_after = OldAfter::days(report.temp_days);
-        let places = places_of(&report, |id| chosen.iter().any(|c| c.id == id));
+        let places = places_of(report, |id| chosen.iter().any(|c| c.id == id));
         let results = report.clear(&pc, &chosen, progress);
         for result in &results {
             write_down(result);
         }
         look_again_at(&map, &places);
-        Ok(Outcome { results, report })
+        Ok(results)
     })
     .await?;
-    *lock(&app.report) = Some(outcome.report.clone());
-    Ok(outcome)
+    Ok(Outcome { results, report })
 }
 
 /// The icons of the games and programs in the report. It only reads, so other work can go on meanwhile.
 #[tauri::command]
 async fn icons(finished_at: i64, app: State<'_, App>) -> Result<Icons, Problem> {
-    let report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let report = listed(&app, finished_at)?;
     let read = move || {
         let found = find_icons(&this_pc()?, &report);
         let as_text = |all: Vec<(usize, Vec<u8>)>| all.into_iter().map(|(id, icon)| (id, STANDARD.encode(icon))).collect();
@@ -253,7 +277,7 @@ fn write_troubles(work: &str, troubles: &BTreeMap<Trouble, u64>) {
 /// Looks how much smaller a game could get. `game` is its number in the report. Only reads.
 #[tauri::command]
 async fn look_at_game(game: usize, finished_at: i64, app: State<'_, App>) -> Result<Look, Problem> {
-    let report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let report = listed(&app, finished_at)?;
     let game = report.games.into_iter().find(|g| g.id == game).ok_or(Problem::NotListed)?;
     run(&app, "looking at a game", move |progress| Ok(shrink::look(&this_pc()?, &game, progress))).await
 }
@@ -261,16 +285,14 @@ async fn look_at_game(game: usize, finished_at: i64, app: State<'_, App>) -> Res
 /// Makes a game smaller without deleting anything, or big again.
 #[tauri::command]
 async fn resize_game(game: usize, smaller: bool, finished_at: i64, app: State<'_, App>) -> Result<ResizeOutcome, Problem> {
-    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
     let what = if smaller { "making a game smaller" } else { "making a game big again" };
-    let outcome = run(&app, what, move |progress| {
+    let (result, report) = change(&app, what, finished_at, move |progress, report| {
         let result = report.resize(&this_pc()?, game, smaller, progress).ok_or(Problem::NotListed)?;
         write_troubles("Games", &result.troubles);
-        Ok(ResizeOutcome { result, report })
+        Ok(result)
     })
     .await?;
-    *lock(&app.report) = Some(outcome.report.clone());
-    Ok(outcome)
+    Ok(ResizeOutcome { result, report })
 }
 
 /// What the files, folders, games and drives in a report are called.
@@ -336,7 +358,7 @@ fn show_on_map(steps: Vec<usize>, finished_at: i64, app: State<'_, App>) -> Resu
 }
 
 fn on_map<T>(app: &App, finished_at: i64, find: impl FnOnce(&Map, &Report) -> Option<T>) -> Result<T, Problem> {
-    let report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let report = listed(app, finished_at)?;
     lock(&app.map).as_ref().and_then(|map| find(map, &report)).ok_or(Problem::NotListed)
 }
 
@@ -371,56 +393,50 @@ fn open_browser(id: usize, finished_at: i64, app: State<'_, App>) -> Result<(), 
 /// Looks how big something is now, after it was cleared in the program itself.
 #[tauri::command]
 async fn look_again(id: usize, finished_at: i64, app: State<'_, App>) -> Result<Again, Problem> {
-    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
-    if !report.findings.iter().any(|f| f.id == id) {
-        return Err(Problem::NotListed);
-    }
     let map = app.map.clone();
-    let again = run(&app, "looking again", move |_| {
-        let places = places_of(&report, |other| other == id);
+    let (freed, report) = change(&app, "looking again", finished_at, move |_, report| {
+        let places = places_of(report, |other| other == id);
+        if places.is_empty() {
+            return Err(Problem::NotListed);
+        }
         let freed = report.look_again(&this_pc()?, id).ok_or(Problem::Failed)?;
         look_again_at(&map, &places);
-        Ok(Again { freed, report })
+        Ok(freed)
     })
     .await?;
-    *lock(&app.report) = Some(again.report.clone());
-    Ok(again)
+    Ok(Again { freed, report })
 }
 
 /// Looks whether a game is gone, after it was uninstalled in Steam or Windows.
 #[tauri::command]
 async fn look_again_at_game(game: usize, finished_at: i64, app: State<'_, App>) -> Result<Again, Problem> {
-    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
-    let path = report.games.iter().find(|g| g.id == game).ok_or(Problem::NotListed)?.path.clone();
     let map = app.map.clone();
-    let again = run(&app, "looking again at a game", move |_| {
+    let (freed, report) = change(&app, "looking again at a game", finished_at, move |_, report| {
+        let path = report.games.iter().find(|g| g.id == game).ok_or(Problem::NotListed)?.path.clone();
         let freed = report.look_again_at_game(&this_pc()?, game).ok_or(Problem::Failed)?;
         if freed > 0 {
             look_again_at(&map, &[path]);
         }
-        Ok(Again { freed, report })
+        Ok(freed)
     })
     .await?;
-    *lock(&app.report) = Some(again.report.clone());
-    Ok(again)
+    Ok(Again { freed, report })
 }
 
 /// The same for an app that isn't a game.
 #[tauri::command]
 async fn look_again_at_app(id: usize, finished_at: i64, app: State<'_, App>) -> Result<Again, Problem> {
-    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
-    let path = report.apps.iter().find(|a| a.id == id).ok_or(Problem::NotListed)?.path.clone();
     let map = app.map.clone();
-    let again = run(&app, "looking again at an app", move |_| {
+    let (freed, report) = change(&app, "looking again at an app", finished_at, move |_, report| {
+        let path = report.apps.iter().find(|a| a.id == id).ok_or(Problem::NotListed)?.path.clone();
         let freed = report.look_again_at_app(&this_pc()?, id).ok_or(Problem::Failed)?;
         if freed > 0 {
             look_again_at(&map, &[path]);
         }
-        Ok(Again { freed, report })
+        Ok(freed)
     })
     .await?;
-    *lock(&app.report) = Some(again.report.clone());
-    Ok(again)
+    Ok(Again { freed, report })
 }
 
 #[tauri::command]

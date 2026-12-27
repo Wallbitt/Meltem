@@ -100,7 +100,7 @@ impl Report {
             results.push(cleared);
         }
         self.findings.retain(|f| f.size >= rules::MIN_CACHE || !results.iter().any(|c| c.id == f.id));
-        self.drives = pc.drives_now();
+        self.refresh_drives(pc);
         results
     }
 
@@ -111,7 +111,7 @@ impl Report {
         let resized = shrink::resize(pc, game, smaller, progress);
         game.size = (game.size + game.saved).saturating_sub(resized.saved);
         game.saved = resized.saved;
-        self.drives = pc.drives_now();
+        self.refresh_drives(pc);
         Some(resized)
     }
 
@@ -131,7 +131,7 @@ impl Report {
         }
         let freed = before.saturating_sub(finding.size);
         self.findings.retain(|f| f.size >= rules::MIN_CACHE || f.id != id);
-        self.drives = pc.drives_now();
+        self.refresh_drives(pc);
         Some(freed)
     }
 
@@ -150,7 +150,7 @@ impl Report {
         let freed = before.saturating_sub(game.size);
         // Launchers often leave a few settings behind.
         self.games.retain(|g| g.id != id || g.size >= rules::MIN_CACHE);
-        self.drives = pc.drives_now();
+        self.refresh_drives(pc);
         Some(freed)
     }
 
@@ -161,8 +161,21 @@ impl Report {
         app.size = if is_still_there(pc, &app.path)? { before.min(scan::deep(|| scan::measure(&app.path)).size) } else { 0 };
         let freed = before - app.size;
         self.apps.retain(|a| a.id != id || a.size >= rules::MIN_CACHE);
-        self.drives = pc.drives_now();
+        self.refresh_drives(pc);
         Some(freed)
+    }
+
+    /// Looks how much is free now. Every drive keeps its place in the list, because the map counts by it. One that
+    /// was plugged in since comes last, and nobody has looked at it yet.
+    fn refresh_drives(&mut self, pc: &Pc) {
+        for now in pc.drives_now() {
+            if let Some(drive) = self.drives.iter_mut().find(|d| d.path == now.path) {
+                *drive = now;
+            } else {
+                self.skipped.push(now.path.clone());
+                self.drives.push(now);
+            }
+        }
     }
 }
 

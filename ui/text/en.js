@@ -108,7 +108,7 @@ export default {
     updates: "Updates",
     about: "About",
     version: "Version {version}",
-    never: "Meltem never touches your documents, photos, videos, games or passwords, and it never runs in the background.",
+    never: "Meltem never deletes your documents, photos, videos, games or passwords, and it never runs in the background.",
     summaryLater: "Check your PC first, then you can copy a summary.",
   },
 

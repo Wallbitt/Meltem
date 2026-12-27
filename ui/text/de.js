@@ -105,7 +105,7 @@ export default {
     updates: "Updates",
     about: "Info",
     version: "Version {version}",
-    never: "Meltem rührt Ihre Dokumente, Fotos, Videos, Spiele und Passwörter nie an und läuft nie im Hintergrund.",
+    never: "Meltem löscht Ihre Dokumente, Fotos, Videos, Spiele und Passwörter nie und läuft nie im Hintergrund.",
     summaryLater: "Prüfen Sie zuerst Ihren PC, dann können Sie eine Zusammenfassung kopieren.",
   },
 

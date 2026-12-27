@@ -105,7 +105,7 @@ export default {
     updates: "Aggiornamenti",
     about: "Informazioni",
     version: "Versione {version}",
-    never: "Meltem non tocca mai i tuoi documenti, foto, video, giochi o password e non resta mai attivo in background.",
+    never: "Meltem non elimina mai i tuoi documenti, foto, video, giochi o password e non resta mai attivo in background.",
     summaryLater: "Prima controlla il tuo PC, poi potrai copiare un riepilogo.",
   },
 

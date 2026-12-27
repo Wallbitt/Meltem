@@ -397,6 +397,31 @@ fn a_check_says_which_drives_it_left_out() {
     assert_eq!(report.skipped, [left_out]);
 }
 
+/// The map counts by a drive's place in the list, so plugging one in or out mustn't move the others.
+#[test]
+fn drives_keep_their_place_until_the_next_check() {
+    let made = MadeUp::new();
+    let cache = format!("{LOCAL}/NVIDIA/DXCache/data");
+    for path in [cache.as_str(), "E/Films/a.bin", "F/Songs/b.bin"] {
+        made.put(path, 60 * MB);
+    }
+    let pc = made.pc();
+    let mut report = look(&pc);
+    let before: Vec<PathBuf> = report.drives.iter().map(|d| d.path.clone()).collect();
+    fs::rename(made.at("E"), made.folder.path().with_extension("away")).unwrap();
+    let new = made.put("D/New/c.bin", MB);
+
+    let chosen = [Chosen { id: find(&report, Kind::ShaderCache).id, pieces: None }];
+    let free = report.drives[0].free;
+    report.clear(&pc, &chosen, &Progress::default());
+    let after: Vec<PathBuf> = report.drives.iter().map(|d| d.path.clone()).collect();
+    assert_eq!(after[..3], before);
+    assert_eq!((after.len(), report.drives[0].free), (4, free + 60 * MB));
+    assert!(new.starts_with(made.at("D")) && after[3].ends_with("D"));
+    assert_eq!(report.skipped, after[3..]);
+    fs::remove_dir_all(made.folder.path().with_extension("away")).unwrap();
+}
+
 /// A file can have a second name somewhere else. Then it's still there, and so is the space it takes.
 #[test]
 fn files_kept_by_another_name_do_not_count_as_freed() {

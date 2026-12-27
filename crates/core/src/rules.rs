@@ -115,6 +115,9 @@ pub struct Finding {
     /// What can be cleared separately, biggest first. If there's anything in here,
     /// only what's in here can be cleared.
     pub pieces: Vec<Piece>,
+    /// How big each of `paths` was during the check, if there's more than one.
+    #[serde(skip)]
+    sizes: Vec<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -145,7 +148,10 @@ impl Finding {
             let each = self.size / (self.paths.len() as u64 - 1).max(1);
             return self.paths.iter().skip(1).map(|p| (p.as_path(), each)).collect();
         }
-        vec![(&self.paths[0], self.size)]
+        if self.sizes.is_empty() {
+            return vec![(&self.paths[0], self.size)];
+        }
+        self.paths.iter().map(PathBuf::as_path).zip(self.sizes.iter().copied()).collect()
     }
 }
 
@@ -601,6 +607,7 @@ impl<'a> Finder<'a> {
             how: how.filter(|h| verdict == Verdict::Safe || *h == How::Windows),
             inside: if verdict == Verdict::Check { self.biggest_inside(parts) } else { Vec::new() },
             cautions,
+            sizes: if parts.len() > 1 { parts.iter().map(|(_, d)| d.size).collect() } else { Vec::new() },
             ..blank(kind, name, parts.iter().map(|(p, _)| tidy(p)).collect())
         });
     }
@@ -699,6 +706,7 @@ fn blank(kind: Kind, name: &str, paths: Vec<PathBuf>) -> Finding {
         stays: 0,
         inside: Vec::new(),
         pieces: Vec::new(),
+        sizes: Vec::new(),
     }
 }
 
@@ -1072,6 +1080,15 @@ mod tests {
         let size = |kind| found.iter().find(|f| f.kind == kind).unwrap().size / MB;
         assert_eq!((size(Kind::Programs), size(Kind::Windows), size(Kind::TempFiles)), (1500, 9000, 700));
         assert_eq!(found.iter().find(|f| f.kind == Kind::TempFiles).unwrap().how, Some(How::Windows));
+    }
+
+    #[test]
+    fn a_finding_in_several_places_counts_in_each_of_them() {
+        let driver = with(dir("NVIDIA Corporation", 0, 5), vec![with(dir("NVIDIA App", 0, 5), vec![with(dir("UpdateFramework", 0, 5), vec![dir("ota-artifacts", 2000, 5)])])]);
+        let root = with(dir("/c", 0, 900), vec![with(dir("ProgramData", 1000, 5), vec![driver]), dir("NVIDIA", 3000, 5)]);
+        let found = run("/c", root, &[], &[]);
+        let sizes: Vec<_> = found.iter().map(|f| (f.kind, f.size / MB)).collect();
+        assert_eq!(sizes, [(Kind::DriverFiles, 5000), (Kind::Programs, 1000)]);
     }
 
     #[test]
