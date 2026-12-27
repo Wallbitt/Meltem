@@ -4,6 +4,9 @@
 //! These also run with that folder on drives in exFAT and FAT32, so they don't need links or rights.
 #![cfg(feature = "pretend")]
 
+#[cfg(windows)]
+#[allow(dead_code)]
+mod made_up;
 mod waiting;
 
 use cleanup_core::clear::{clear, Cleared};
@@ -511,6 +514,23 @@ fn files_kept_by_another_name_do_not_count_as_freed() {
 
 /// Clearing is needed most when there's no room for anything any more. This fills the whole drive,
 /// so it asks for a small one of its own.
+/// Things keep their old dates when they're moved. Not every kind of drive says that they were.
+#[cfg(windows)]
+#[test]
+fn what_was_moved_to_temp_lately_stays_on_every_kind_of_drive() {
+    let made = MadeUp::new();
+    let work = made.put("C/Work/backup/app.dat", 60 * MB);
+    made_up::age_but_moved_now(work.parent().unwrap(), 400);
+    fs::create_dir_all(made.at(LOCAL).join("Temp")).unwrap();
+    let moved = made.at(LOCAL).join("Temp/backup");
+    fs::rename(work.parent().unwrap(), &moved).unwrap();
+
+    let mut report = look(&made.pc());
+    let all: Vec<Chosen> = report.findings.iter().map(|f| Chosen { id: f.id, pieces: None }).collect();
+    let cleared = report.clear(&made.pc(), &all, &Progress::default());
+    assert!(moved.join("app.dat").exists(), "{cleared:?}");
+}
+
 #[test]
 fn a_completely_full_drive_can_be_cleared() {
     if std::env::var_os("FILL_THIS_DRIVE").is_none() {

@@ -836,10 +836,12 @@ impl Guard {
     /// Whether Windows deletes a file like this anyway, which would say nothing about Meltem.
     fn does_nothing(near: &Path) -> bool {
         let folder = tempfile::tempdir_in(near.parent().unwrap()).unwrap();
-        let file = folder.path().join("probe");
+        let file = folder.path().join("cache2/entries/probe");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(&file, "").unwrap();
         let guard = Guard(folder.path().to_path_buf());
         guard.icacls(&["/deny", "*S-1-1-0:(OI)(CI)(DE,DC)"]);
+        println!("{}", String::from_utf8_lossy(&Command::new("icacls").arg(&file).output().unwrap().stdout));
         let went = fs::remove_file(&file).is_ok();
         drop(guard);
         went

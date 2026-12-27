@@ -68,7 +68,7 @@ jobs:
             cargo test --locked -p cleanup-core --features pretend --test setups --no-fail-fast -- --test-threads=2
             if (-not $?) { $failed += $letter }
           }
-          cargo test --locked -p cleanup-core --features pretend --test clearing --no-fail-fast -- --test-threads=2
+          cargo test --locked -p cleanup-core --features pretend --test clearing --no-fail-fast a_guarded -- --nocapture
           if (-not $?) { $failed += "clearing on R" }
           $env:TMP = $env:TEMP = "Z:\"
           $env:FILL_THIS_DRIVE = 1

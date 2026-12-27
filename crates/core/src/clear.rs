@@ -286,7 +286,8 @@ fn is_left_alone(name: &str) -> bool {
 }
 
 /// When this was last moved, renamed or changed in any other way. Far in the future if
-/// Windows won't say, so it counts as new.
+/// Windows won't say, so it counts as new. Drives in other formats than NTFS don't all write that
+/// down, or give another date instead, so nothing on them counts as old.
 #[cfg(windows)]
 fn arrived(path: &Path) -> i64 {
     use std::os::windows::fs::OpenOptionsExt;
@@ -308,10 +309,24 @@ fn arrived(path: &Path) -> i64 {
         let size = size_of::<FILE_BASIC_INFO>() as u32;
         GetFileInformationByHandleEx(file.as_raw_handle(), FileBasicInfo, (&raw mut info).cast(), size)
     };
-    if worked == 0 || info.ChangeTime == 0 {
+    if worked == 0 || info.ChangeTime == 0 || !is_ntfs(&file) {
         return i64::MAX;
     }
     info.ChangeTime / PER_SECOND - UNIX_START
+}
+
+#[cfg(windows)]
+fn is_ntfs(file: &File) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationByHandleW;
+    let mut format = [0u16; 32];
+    // SAFETY: the file is open, `format` has the length given, and Windows leaves out what's null.
+    let worked = unsafe {
+        let handle = file.as_raw_handle();
+        GetVolumeInformationByHandleW(handle, null_mut(), 0, null_mut(), null_mut(), null_mut(), format.as_mut_ptr(), format.len() as u32)
+    };
+    worked != 0 && format.starts_with(&"NTFS\0".encode_utf16().collect::<Vec<_>>())
 }
 
 #[cfg(not(windows))]
