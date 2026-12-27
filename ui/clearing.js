@@ -3,6 +3,7 @@
 import { amount } from "./amount.js";
 import * as api from "./api.js";
 import { button, h, icon } from "./dom.js";
+import * as freedSoFar from "./freed.js";
 import * as history from "./history.js";
 import { has, size, t } from "./i18n.js";
 import { driveName } from "./drives.js";
@@ -98,6 +99,7 @@ function askAndClear(report, findings) {
 
   function finished({ results, report: after }, chosen, stopped) {
     const freed = results.reduce((sum, r) => sum + r.freed, 0);
+    freedSoFar.add("cleared", freed);
     const stayed = results.flatMap((r) => {
       const f = chosen.find((c) => c.id === r.id);
       const name = fullNameOf(f);

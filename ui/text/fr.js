@@ -6,7 +6,6 @@ export default {
 
   app: {
     name: "Meltem",
-    title: "Voyez ce qui remplit votre PC",
     quick: "Nettoyage rapide",
     quickText: "Supprime les [fichiers temporaires|temp] et les [caches|cache]. Les programmes les recréent en cas de besoin.",
     full: "Analyser mon PC",
@@ -36,6 +35,9 @@ export default {
   },
 
   home: {
+    ask: "De combien d'espace avez-vous besoin ?",
+    need: "Besoin de place pour quelque chose ?",
+    or: "Ou regardez d'abord :",
     safe: "peuvent être supprimés sans risque",
     check: "Vous seul pouvez décider",
     biggest: "Le plus gros : {name}, {size}",
@@ -122,6 +124,15 @@ export default {
     },
     table: "Afficher sous forme de tableau",
     drive: "Disque",
+  },
+
+  freed: {
+    title: "Vous avez récupéré {size}",
+    cleared: "{size} nettoyés",
+    uninstalled: "{size} grâce aux jeux désinstallés",
+    smaller: "{size} grâce aux jeux réduits",
+    since: "Compté depuis le {date}.",
+    back: "Une partie reviendra quand les programmes rempliront de nouveau leurs caches.",
   },
 
   grew: {
@@ -224,6 +235,7 @@ export default {
     fits: "{drive} a {free} libres, donc ça tient déjà.",
     reaches: "{drive} aurait {free} libres.",
     short: "{drive} aurait {free} libres. Pour les derniers {missing}, regardez ce que vous seul pouvez décider.",
+    elsewhere: "Si cela peut aller sur {drive}, il y a déjà la place : {free} y sont libres.",
     stays: "restent",
     free: "libres maintenant",
     again: "Vous avez fait quelque chose dans Windows ou Steam ? Vérifiez à nouveau pour le voir ici.",

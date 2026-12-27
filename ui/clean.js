@@ -5,6 +5,7 @@ import { fullCheck, quickClean } from "./checking.js";
 import { clearThem, fullNameOf, nameOf } from "./clearing.js";
 import { about, act, details, inTheApp, whatIsPlain, whatItemIs, windowsOnly } from "./details.js";
 import { button, h, icon } from "./dom.js";
+import { add } from "./freed.js";
 import * as history from "./history.js";
 import { size, t, when } from "./i18n.js";
 import { firstFew, row } from "./lists.js";
@@ -117,6 +118,7 @@ function inBrowser(f) {
     try {
       const { freed, report } = await api.lookAgain(f, state.report);
       setReport(report);
+      add("cleared", freed);
       if (freed && state.full) history.remember(report, { cleared: true });
       if (freed) outcome.textContent = t("protected.gaveBack", { name: f.name, size: size(freed) });
       else if (asked) outcome.textContent = t("protected.nothingYet", { name: f.name });

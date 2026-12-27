@@ -180,7 +180,8 @@ try {
   step("full check finds the same things");
 
   // The plan for more room only looks. What Meltem may clear is in it, and the rest is left to the owner.
-  await js("document.querySelector('#nav-room').click(); const need = document.querySelector('#need'); need.value = 99999; need.dispatchEvent(new Event('input'))");
+  await js("document.querySelector('#nav-overview').click(); document.querySelector('#ask').value = 99999; document.querySelector('#to-room').click()");
+  assert.equal(await js("return document.querySelector('#need').value"), "99999", "the first page's question leads here");
   const planned = await js("return [...document.querySelectorAll('.room-plan .group')].map(g => [...g.querySelectorAll('.row-name')].map(e => e.textContent))");
   assert.equal(planned.length, 2, JSON.stringify(planned));
   assert(["NVIDIA", "Google Chrome", "discord"].every((name) => planned[0].includes(name)), JSON.stringify(planned));

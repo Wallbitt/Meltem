@@ -4,9 +4,11 @@ import { amount } from "./amount.js";
 import { fullCheck, progress, quickClean } from "./checking.js";
 import { button, h, icon } from "./dom.js";
 import { plainDrives, splitDrives } from "./drives.js";
+import { freedShort } from "./freed.js";
 import { count, rich, seconds, size, t } from "./i18n.js";
 import { grewShort } from "./grew.js";
 import { problemLine, showReport } from "./problems.js";
+import { askForRoom } from "./room.js";
 import { scene } from "./scene.js";
 import { app, lists, state, total } from "./store.js";
 import { updateNote } from "./updates.js";
@@ -14,28 +16,29 @@ import { updateNote } from "./updates.js";
 function hero(all) {
   const ready = state.drives.length > 0;
   const buttons = h("div", { className: "hero-buttons" },
-    button(t("app.quick"), quickClean, { className: "primary", id: "quick", disabled: !ready }),
-    button(t(state.full ? "app.again" : "app.full"), fullCheck, { id: "full", disabled: !ready }),
-    state.full && button(t("room.name"), () => app.go("room"), { id: "to-room" }));
+    button(t("app.quick"), quickClean, { className: state.report ? "primary" : "", id: "quick", disabled: !ready }),
+    button(t(state.full ? "app.again" : "app.full"), fullCheck, { id: "full", disabled: !ready }));
+  const need = () => h("div", { className: "need" }, h("h2", {}, t("home.need")), askForRoom({ isMain: false }));
   const safe = total(all.clean);
   const words = () => {
     if (state.job) return [h("h1", { tabIndex: -1 }, t(state.job.quick ? "app.lookingQuick" : "app.looking")), progress()];
     if (safe) {
       return [
         h("h1", { tabIndex: -1, "aria-label": `${size(safe)} ${t("home.safe")}` }, amount(safe, { grow: state.fresh }), " ", h("span", { className: "safe-words" }, t("home.safe"))),
-        h("p", {}, t("app.promise")), buttons];
+        h("p", {}, t("app.promise")), buttons, need()];
     }
     if (state.full) {
       const looksTidy = all.check.length === 0;
-      return [h("h1", { tabIndex: -1 }, t(looksTidy ? "headline.tidy" : "headline.nothing")), looksTidy && h("p", {}, t("headline.nothing")), buttons];
+      return [h("h1", { tabIndex: -1 }, t(looksTidy ? "headline.tidy" : "headline.nothing")), looksTidy && h("p", {}, t("headline.nothing")), buttons, need()];
     }
-    return [h("h1", { tabIndex: -1 }, t("app.title")), h("p", {}, t("app.promise")), buttons];
+    return [h("h1", { tabIndex: -1 }, t("home.ask")), h("p", {}, t("app.promise")), askForRoom({ isMain: true }), h("p", {}, t("home.or")), buttons];
   };
   return h("section", { className: `hero ${state.job ? "working" : ""}` }, scene(), h("div", { className: "hero-words" }, words()));
 }
 
 function ways() {
   return h("dl", { className: "ways" },
+    h("div", {}, h("dt", {}, t("room.name")), h("dd", {}, t("room.before"))),
     ["quick", "full"].map((way) => h("div", {}, h("dt", {}, t(`app.${way}`)), h("dd", {}, rich(`app.${way}Text`)))));
 }
 
@@ -75,6 +78,7 @@ export function overview() {
       !r && !state.job && ways(),
       tiles(all),
       grewShort(),
+      freedShort(),
       state.full && h("p", { className: "muted" }, t("app.footnote", { files: count(r.scannedFiles), time: seconds(r.seconds) }),
         r.unreadable > 0 && ` ${t("app.unreadable", { folders: count(r.unreadable) })}`)),
   ];

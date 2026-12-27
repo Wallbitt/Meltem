@@ -22,11 +22,33 @@ const CLIFF = 0.16;
 const MOST_SEA = 0.45;
 const LEAST_SEA = 0.1;
 
-/** What was asked for. It stays while the app is open. */
-const asked = { drive: null, need: null, kept: new Set(), added: new Set() };
+/** What was asked for. It stays while the app is open. `isOwn` once somebody named an amount. */
+const asked = { drive: null, need: null, isOwn: false, kept: new Set(), added: new Set() };
 
 /** Some only make sense together with what they are, such as the Recycle Bin of "C:". */
 const nameOfItem = ({ game, finding: f }) => game?.name ?? (["recycleBin", "tempFiles", "crashReports"].includes(f.kind) ? t(`kinds.${f.kind}.name`) : nameOf(f));
+
+const exampleButtons = (choose) => h("div", { className: "examples" }, Object.entries(EXAMPLES).map(([name, gb]) =>
+  button(`${t(`room.examples.${name}`)}, ${size(gb * GB)}`, () => choose(gb), { id: `example-${name}` })));
+
+/** The question on the first page. It leads to the plan, and checks the PC on the way there if nobody did. */
+export function askForRoom({ isMain }) {
+  const input = h("input", { type: "number", id: "ask", min: 1, max: 99999, value: asked.isOwn ? asked.need : 100, inputMode: "numeric", "aria-label": t("room.need") });
+  const start = (gb) => {
+    Object.assign(asked, { drive: null, need: gb || null, isOwn: gb > 0 });
+    app.go("room");
+    if (!state.full) fullCheck();
+  };
+  return h("form", { className: "ask", noValidate: true, onsubmit: (event) => {
+    event.preventDefault();
+    start(amountIn(input));
+  } },
+  h("span", { className: "ask-amount" }, input, h("span", { "aria-hidden": "true" }, "GB")),
+  button(t("room.name"), null, { type: "submit", id: "to-room", className: isMain ? "primary" : "", disabled: !state.drives.length }),
+  exampleButtons(start));
+}
+
+const amountIn = (input) => Math.min(99999, Math.max(0, Math.round(input.valueAsNumber) || 0));
 
 export function room() {
   const head = (...rest) => h("header", { className: "page-head" }, h("div", {}, ...rest));
@@ -49,13 +71,14 @@ export function room() {
 
   const [before, after] = t("room.title", { amount: "\n" }).split("\n");
   const input = h("input", { type: "number", id: "need", min: 1, max: 99999, value: asked.need, inputMode: "numeric", "aria-label": t("room.need"),
-    oninput: () => { asked.need = Math.max(0, Math.round(input.valueAsNumber) || 0); update(); } });
+    oninput: () => { Object.assign(asked, { need: amountIn(input), isOwn: true }); update(); } });
   const setNeed = (gb) => {
-    asked.need = gb;
+    Object.assign(asked, { need: gb, isOwn: true });
     input.value = gb;
     update();
   };
   const outcome = h("p", { className: "room-outcome", role: "status" });
+  const elsewhere = h("p", { className: "muted" });
   const go = button("", async () => {
     await clearThem(plan().filter((i) => i.by === "meltem").map((i) => ({ ...i.finding, whole: i.finding.pieces.length })));
     app.redraw("clear");
@@ -73,6 +96,9 @@ export function room() {
     outcome.textContent = !chosen.length && missing <= 0 ? t("room.fits", { drive: name, free: size(drive.free) })
       : missing > 0 ? t("room.short", { drive: name, free: freeThen, missing: size(missing) })
         : t("room.reaches", { drive: name, free: freeThen });
+    const other = missing > 0 || chosen.length ? drives.filter((d) => d !== drive && d.free >= asked.need * GB).sort((a, b) => b.free - a.free)[0] : null;
+    elsewhere.textContent = asked.isOwn && other ? t("room.elsewhere", { drive: driveName(other), free: size(other.free) }) : "";
+    elsewhere.hidden = !elsewhere.textContent;
     const own = total(chosen.filter((i) => i.by === "meltem"));
     go.textContent = t("clear.yes", { size: size(own) });
     go.hidden = !own;
@@ -84,12 +110,11 @@ export function room() {
     h("header", { className: "page-head" },
       h("div", {},
         h("h1", { tabIndex: -1 }, before, input, after),
-        h("div", { className: "examples" }, Object.entries(EXAMPLES).map(([name, gb]) =>
-          button(`${t(`room.examples.${name}`)}, ${size(gb * GB)}`, () => setNeed(gb), { id: `example-${name}` })))),
-      h("div", { className: "room-go" }, outcome, go)),
+        exampleButtons(setNeed)),
+      h("div", { className: "room-go" }, outcome, elsewhere, go)),
     drives.length > 1 && h("fieldset", { className: "segments" }, h("legend", {}, t("drives.drive")), drives.map((d) =>
       h("label", {}, h("input", { type: "radio", name: "room-drive", id: `room-${driveName(d)}`, checked: d === drive, onchange: () => {
-        Object.assign(asked, { drive: d.path, need: null });
+        Object.assign(asked, { drive: d.path, need: asked.isOwn ? asked.need : null });
         app.redraw(`room-${driveName(d)}`);
       } }), h("span", {}, driveName(d))))),
     problemLine(state.problem),

@@ -3,6 +3,7 @@
 import * as api from "./api.js";
 import { button, h } from "./dom.js";
 import { WORTH_IT } from "./estimates.js";
+import { add } from "./freed.js";
 import * as history from "./history.js";
 import { size, t } from "./i18n.js";
 import { problemText, reportFor } from "./problems.js";
@@ -99,6 +100,7 @@ function askAndResize(game, number) {
       const outcome = await api.resizeGame(number, smaller, report);
       setReport(outcome.report);
       history.remember(outcome.report, { cleared: true });
+      add("smaller", outcome.result.saved - outcome.result.before);
       finished(outcome.result, smaller);
     } catch (problem) {
       failed(problem);

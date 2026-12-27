@@ -3,6 +3,7 @@
 import * as api from "./api.js";
 import { act } from "./details.js";
 import { h } from "./dom.js";
+import { add } from "./freed.js";
 import * as history from "./history.js";
 import { size, t } from "./i18n.js";
 import { app, setReport, state } from "./store.js";
@@ -52,6 +53,7 @@ async function look() {
         waiting.games.delete(id);
         history.remember(again.report, { cleared: true });
         goneNote();
+        add("uninstalled", again.freed);
         gone.games.push({ name: game.name, freed: again.freed });
         found = true;
       }

@@ -5,7 +5,6 @@ export default {
 
   app: {
     name: "Meltem",
-    title: "Scopri cosa sta riempiendo il tuo PC",
     quick: "Pulizia rapida",
     quickText: "Elimina i [file temporanei|temp] e le [cache|cache]. I programmi li ricreano quando servono.",
     full: "Controlla il mio PC",
@@ -35,6 +34,9 @@ export default {
   },
 
   home: {
+    ask: "Di quanto spazio hai bisogno?",
+    need: "Ti serve spazio per qualcosa?",
+    or: "Oppure dai prima un'occhiata:",
     safe: "si possono eliminare senza problemi",
     check: "Solo tu puoi decidere",
     biggest: "Il più grande: {name}, {size}",
@@ -121,6 +123,15 @@ export default {
     },
     table: "Mostra come tabella",
     drive: "Unità",
+  },
+
+  freed: {
+    title: "Hai recuperato {size}",
+    cleared: "{size} puliti",
+    uninstalled: "{size} da giochi disinstallati",
+    smaller: "{size} da giochi più piccoli",
+    since: "Contato dal {date}.",
+    back: "Una parte torna quando i programmi riempiono di nuovo le loro cache.",
   },
 
   grew: {
@@ -223,6 +234,7 @@ export default {
     fits: "{drive} ha {free} liberi, quindi ci sta già.",
     reaches: "{drive} avrebbe {free} liberi.",
     short: "{drive} avrebbe {free} liberi. Per gli ultimi {missing}, guarda ciò che puoi decidere solo tu.",
+    elsewhere: "Se può andare su {drive}, ci sta già: lì sono liberi {free}.",
     stays: "restano",
     free: "liberi ora",
     again: "Hai fatto qualcosa in Windows o in Steam? Controlla di nuovo per vederlo qui.",

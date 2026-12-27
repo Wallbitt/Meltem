@@ -10,7 +10,7 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from old programs. It warns you about game saves or documents inside. Meltem never deletes these.
   - **Games:** from Steam, Epic, Riot, EA, GOG and folders called "Games", with a button to uninstall.
   - **What must stay:** Windows and your installed programs.
-- **Make room:** say how much space you need, and it shows what could go for it, starting with what you'd miss least:
+- **Make room:** the first page asks how much space you need. Name an amount, and it shows what could go for it, starting with what you'd miss least:
   leftovers first, then games that could get smaller and stay installed, then games you haven't played for a year. What only
   you can judge is never picked for you. Once you've uninstalled a game, it notices without a new check.
 - **Smaller games:** makes a game take up less space without deleting it, after trying a small sample to see what it would
@@ -56,6 +56,7 @@ how much space came back.
 - Each temporary thing gets a second look right before it goes, and folders are held in place while they're emptied.
 - Known limit: a file that exists under two names (a hard link) is counted as freed space even if the other name keeps it.
 - It never asks for administrator rights. What needs them is left to Windows' own cleanup page.
+- The first page adds up how much you got back so far. Only totals are kept, never names, and they stay on your PC.
 - Cleared files skip the Recycle Bin, so this can't be undone. The app says that before you confirm.
 
 ## How making games smaller stays safe
@@ -105,6 +106,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `ui/app.js` | The list of pages and switching between them. Each page has its own file: `overview.js`, `clean.js`, `lists.js`, `settings-page.js` |
 | `ui/room.js`, `ui/plan.js` | "Make room": the page, and what it picks |
 | `ui/grew.js`, `ui/grown.js`, `ui/history.js` | "What grew": the page, how two checks are compared, and what's remembered about them |
+| `ui/freed.js` | Adds up what came back so far |
 | `ui/map.js` | "Space map": the page and its picture |
 | `ui/shrinking.js`, `ui/estimates.js` | The window for making a game smaller, and samples of how much that would give |
 | `ui/uninstalling.js` | Notices when a game was uninstalled |

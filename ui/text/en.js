@@ -8,7 +8,6 @@ export default {
 
   app: {
     name: "Meltem",
-    title: "See what's filling up your PC",
     quick: "Quick clean",
     quickText: "Clears [temporary files|temp] and [caches|cache]. Programs make them again when they need them.",
     full: "Check my PC",
@@ -38,6 +37,9 @@ export default {
   },
 
   home: {
+    ask: "How much space do you need?",
+    need: "Need room for something?",
+    or: "Or have a look first:",
     safe: "is safe to clear",
     check: "Only you can decide about these",
     biggest: "Biggest: {name}, {size}",
@@ -124,6 +126,15 @@ export default {
     },
     table: "Show as a table",
     drive: "Drive",
+  },
+
+  freed: {
+    title: "You've got back {size}",
+    cleared: "{size} cleared",
+    uninstalled: "{size} from uninstalled games",
+    smaller: "{size} from smaller games",
+    since: "Counted since {date}.",
+    back: "Some of it comes back as programs fill their caches again.",
   },
 
   grew: {
@@ -226,6 +237,7 @@ export default {
     fits: "{drive} has {free} free, so that fits already.",
     reaches: "{drive} would have {free} free.",
     short: "{drive} would have {free} free. For the last {missing}, see what only you can decide.",
+    elsewhere: "If it can go on {drive}, it fits already: {free} are free there.",
     stays: "stay",
     free: "free now",
     again: "Did something in Windows or Steam? Check again to see it here.",
