@@ -6,13 +6,14 @@ mod update;
 
 use cleanup_core::clear::{Cleared, OldAfter, Refused, Trouble};
 use cleanup_core::games::Launcher;
+use cleanup_core::known::browser_program;
 use cleanup_core::pc::{Drive, Pc};
+use cleanup_core::places::program;
+use cleanup_core::rules::Kind;
 use cleanup_core::{scan::Progress, Chosen, Report};
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
-#[cfg(feature = "pretend")]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tauri::{AppHandle, Manager, State, Window, WindowEvent};
@@ -40,6 +41,13 @@ struct Outcome {
     report: Report,
 }
 
+/// What looking at one thing again showed, and the report from then on.
+#[derive(Serialize)]
+struct Again {
+    freed: u64,
+    report: Report,
+}
+
 /// What went wrong. The screens have the words for it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,6 +56,7 @@ enum Problem {
     Failed,
     NotListed,
     Gone,
+    NoProgram,
     Offline,
     BadUpdate,
 }
@@ -232,6 +241,32 @@ fn show(path: PathBuf, app: State<'_, App>) -> Result<(), Problem> {
     explorer(&format!("/select,\"{}\"", path.display()))
 }
 
+/// Opens the browser a cache belongs to, so it can be cleared there.
+#[tauri::command]
+fn open_browser(id: usize, finished_at: i64, app: State<'_, App>) -> Result<(), Problem> {
+    let report = lock(&app.report);
+    let report = report.as_ref().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let found = report.findings.iter().find(|f| f.id == id && f.kind == Kind::BrowserCache).ok_or(Problem::NotListed)?;
+    let program = browser_program(&found.name).and_then(program).ok_or(Problem::NoProgram)?;
+    launch(&program)
+}
+
+/// Looks how big something is now, after it was cleared in the program itself.
+#[tauri::command]
+async fn look_again(id: usize, finished_at: i64, app: State<'_, App>) -> Result<Again, Problem> {
+    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    if !report.findings.iter().any(|f| f.id == id) {
+        return Err(Problem::NotListed);
+    }
+    let again = run(&app, "looking again", move |_| {
+        let freed = report.look_again(&this_pc()?, id).ok_or(Problem::Failed)?;
+        Ok(Again { freed, report })
+    })
+    .await?;
+    *lock(&app.report) = Some(again.report.clone());
+    Ok(again)
+}
+
 #[tauri::command]
 fn open(page: Page) -> Result<(), Problem> {
     explorer(match page {
@@ -260,6 +295,20 @@ fn uninstall(path: PathBuf, app: State<'_, App>) -> Result<(), Problem> {
         }
         _ => open(Page::Apps),
     }
+}
+
+#[cfg(not(feature = "pretend"))]
+fn launch(program: &Path) -> Result<(), Problem> {
+    let mut start = std::process::Command::new(program);
+    // From its own folder, or this app's folder would stay in use for as long as it's open.
+    program.parent().map(|folder| start.current_dir(folder));
+    start.spawn().map(drop).map_err(failed)
+}
+
+#[cfg(feature = "pretend")]
+fn launch(program: &Path) -> Result<(), Problem> {
+    println!("launch: {}", program.display());
+    Ok(())
 }
 
 #[cfg(all(windows, not(feature = "pretend")))]
@@ -377,6 +426,8 @@ fn main() {
             cancel,
             show,
             open,
+            open_browser,
+            look_again,
             uninstall,
             minimise,
             toggle_maximise,

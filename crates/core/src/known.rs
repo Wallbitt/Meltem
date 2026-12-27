@@ -48,6 +48,21 @@ const SHARED_FOLDERS: [&str; 8] = [
     "Programs", "Packages", "Microsoft", "Electronic Arts", "NVIDIA Corporation", "Epic Games", "Opera Software", "Paradox Interactive",
 ];
 
+/// Browsers built on Chromium: the name, where it keeps its things, and its program.
+const CHROMIUM: [(&str, &str, &str); 4] = [
+    ("Google Chrome", "Google/Chrome/User Data", "chrome.exe"),
+    ("Microsoft Edge", "Microsoft/Edge/User Data", "msedge.exe"),
+    ("Brave", "BraveSoftware/Brave-Browser/User Data", "brave.exe"),
+    ("Vivaldi", "Vivaldi/User Data", "vivaldi.exe"),
+];
+const FIREFOX: (&str, &str) = ("Firefox", "firefox.exe");
+
+/// The program of a browser, by the name its cache has in a report.
+pub fn browser_program(name: &str) -> Option<&'static str> {
+    let mut all = CHROMIUM.iter().map(|(name, _, program)| (*name, *program)).chain([FIREFOX]);
+    all.find(|(known, _)| *known == name).map(|(_, program)| program)
+}
+
 pub fn table(pc: &Pc) -> Vec<Known> {
     use Kind::*;
     let p = &pc.places;
@@ -110,12 +125,7 @@ pub fn table(pc: &Pc) -> Vec<Known> {
         add(RecycleBin, &drive_name(&drive.path), None, &[], &[drive.path.join("$Recycle.Bin")]);
     }
 
-    for (name, data) in [
-        ("Google Chrome", "Google/Chrome/User Data"),
-        ("Microsoft Edge", "Microsoft/Edge/User Data"),
-        ("Brave", "BraveSoftware/Brave-Browser/User Data"),
-        ("Vivaldi", "Vivaldi/User Data"),
-    ] {
+    for (name, data, _) in CHROMIUM {
         out.extend(browser(name, &p.local.join(data)));
     }
     let profiles: Vec<(String, Vec<PathBuf>)> = folders(&p.local.join("Mozilla/Firefox/Profiles"))
@@ -125,10 +135,10 @@ pub fn table(pc: &Pc) -> Vec<Known> {
         .collect();
     out.push(Known {
         kind: BrowserCache,
-        name: "Firefox".into(),
+        name: FIREFOX.0.into(),
         paths: profiles.iter().flat_map(|(_, paths)| paths.clone()).collect(),
         how: clear,
-        owner: Owner { programs: &["firefox.exe"], files: Vec::new() },
+        owner: Owner { programs: &[FIREFOX.1], files: Vec::new() },
         profiles,
     });
     out

@@ -245,6 +245,35 @@ try {
   assert(stays.every(existsSync));
   step("refuses anything that isn't in the report");
 
+  // A browser that's kept away from other programs, like some antiviruses do.
+  const firefox = `${local}/Mozilla/Firefox/Profiles/ab12.default-release`;
+  const firefoxCache = put(`${firefox}/cache2/entries/A1`, 90);
+  const rights = (...what) => execFileSync("icacls", [join(pc, firefox), ...what], { stdio: "ignore" });
+  rights("/deny", "*S-1-1-0:(OI)(CI)(DE,DC)");
+  try {
+    await js("document.querySelector('#nav-overview').click(); document.querySelector('#full').click()");
+    await until("!document.querySelector('#stop')", "the full check");
+    await js("document.querySelector('#nav-clean').click()");
+    const row = "[...document.querySelectorAll('.kind')].find(e => /Firefox/.test(e.textContent))";
+    output = "";
+    await js(`${row}.querySelector('.kind-head button').click()`);
+    await until(`!${row}.querySelector('.steps').hidden`, "what to press");
+    await js(`${row}.querySelector('.steps button').click()`);
+    await until(`/Nothing has changed/.test(${row}.innerText)`, "the first look");
+    assert(existsSync(firefoxCache));
+    await wait(300);
+    // GitHub's PCs have Firefox. Without it, the screen says it wasn't found.
+    if (process.env.GITHUB_ACTIONS) assert.match(output, /launch: .*firefox\.exe/i);
+    await shot("4-in-browser");
+  } finally {
+    rights("/remove:d", "*S-1-1-0");
+  }
+  rmSync(firefoxCache);
+  await js("[...document.querySelectorAll('.kind')].find(e => /Firefox/.test(e.textContent)).querySelector('.steps button').click()");
+  await until("/Firefox gave back 90 MB/.test(document.querySelector('#page').innerText)", "what came back");
+  assert(stays.every(existsSync));
+  step("opens a protected browser and says what clearing there gave back");
+
   // Hiding something is remembered after a restart of the page.
   await js("document.querySelector('#nav-check').click(); [...document.querySelectorAll('#page details button')].at(-1).click()");
   assert.equal(await js("return !!document.querySelector('.kept')"), true);

@@ -180,6 +180,8 @@ export default {
     stays: "{size} non verranno eliminati: sono più recenti o potrebbero servirti.",
     byWindows: "Solo Windows può eliminare questi dati.",
     inTheApp: "È protetto, quindi solo {name} può eliminarlo.",
+    clearIn: "Elimina in {name}",
+    lookAgain: "Controlla di nuovo",
     openCleanup: "Apri la pulizia di Windows",
     openBin: "Apri il Cestino",
     openApps: "Apri l'elenco delle app",
@@ -515,8 +517,10 @@ export default {
   },
   protected: {
     why: "Windows o il tuo antivirus permette solo a {name} di toccare questi file. Così tiene anche i programmi dannosi lontani dalle tue password, quindi lascialo attivo.",
-    browser: "Apri {name} e premi Ctrl + Maiusc + Canc. Scegli tutto il periodo e seleziona solo i file nella cache. Deseleziona tutto il resto, altrimenti perdi la cronologia e devi accedere di nuovo.",
+    browser: "In {name}, premi Ctrl + Maiusc + Canc. Scegli tutto il periodo e seleziona solo i file nella cache. Deseleziona tutto il resto, altrimenti perdi la cronologia e devi accedere di nuovo.",
     other: "Apri {name} e cerca nelle sue impostazioni come svuotare la cache.",
+    gaveBack: "{name} ha liberato {size}.",
+    nothingYet: "Non è ancora cambiato nulla. {name} può metterci un momento.",
   },
   gameHelp: {
     what: "Un gioco che hai installato.",
@@ -581,6 +585,7 @@ export default {
     failed: "Qualcosa è andato storto e Meltem si è dovuto fermare. Riprova.",
     notListed: "Non è presente nell'ultimo controllo. Prima controlla di nuovo.",
     gone: "Non c'è più. Potrebbe essere stato spostato o eliminato dopo il controllo.",
+    noProgram: "Meltem non ha trovato quel programma. Aprilo tu e segui i passaggi.",
     offline: "La pagina con le nuove versioni non ha risposto. Controlla la connessione a internet e riprova.",
     badUpdate: "Questo aggiornamento non è quello che dovrebbe essere, quindi Meltem non lo ha installato. Riprova più tardi.",
     noDrives: "Windows non ha mostrato nessuna unità. Chiudi Meltem e riaprilo.",

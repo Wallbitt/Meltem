@@ -93,6 +93,24 @@ fn onedrive_folders() -> Vec<PathBuf> {
     accounts.enum_keys().flatten().filter_map(folder).filter(|f| !f.is_empty()).map(|f| as_on_drive(f.into())).collect()
 }
 
+/// Where a program such as `firefox.exe` is, as its installer told Windows.
+#[cfg(windows)]
+pub fn program(name: &str) -> Option<PathBuf> {
+    use winreg::{enums::*, RegKey};
+    let entry = format!("Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\{name}");
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].into_iter().find_map(|hive| {
+        let path: String = RegKey::predef(hive).open_subkey(&entry).ok()?.get_value("").ok()?;
+        let path = PathBuf::from(path.trim().trim_matches('"'));
+        let is_it = path.is_absolute() && path.file_name().is_some_and(|f| f.eq_ignore_ascii_case(name)) && path.is_file();
+        is_it.then_some(path)
+    })
+}
+
+#[cfg(not(windows))]
+pub fn program(_name: &str) -> Option<PathBuf> {
+    None
+}
+
 /// A folder from another program's records, spelled the way the drive has it. They can hold
 /// short names, such as `C:\PROGRA~1`, and folders are only recognised by their full ones.
 pub fn as_on_drive(path: PathBuf) -> PathBuf {

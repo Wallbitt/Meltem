@@ -90,6 +90,26 @@ impl Report {
         self.drives = pc.drives_now();
         results
     }
+
+    /// Sizes up one finding again, after somebody cleared it in the program itself. Only looks.
+    /// Returns how much smaller it got, or `None` if that can't be told.
+    pub fn look_again(&mut self, pc: &Pc, id: usize) -> Option<u64> {
+        let finding = self.findings.iter_mut().find(|f| f.id == id)?;
+        // A folder that's gone is empty. One that can't be opened isn't.
+        if finding.paths.iter().any(|p| std::fs::read_dir(p).is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound)) {
+            return None;
+        }
+        let before = finding.size;
+        if finding.pieces.is_empty() {
+            finding.size = scan::deep(|| finding.paths.iter().map(|p| scan::measure(p).size).sum());
+        } else {
+            clear::size_up_again(finding);
+        }
+        let freed = before.saturating_sub(finding.size);
+        self.findings.retain(|f| f.size >= rules::MIN_CACHE || f.id != id);
+        self.drives = pc.drives_now();
+        Some(freed)
+    }
 }
 
 /// Scans every drive at the same time and explains what was found.

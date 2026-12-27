@@ -181,6 +181,8 @@ export default {
     stays: "Meltem garde {size} de fichiers plus récents ou peut-être importants pour vous.",
     byWindows: "Seul Windows peut supprimer ceci.",
     inTheApp: "C'est protégé : seul {name} peut le supprimer.",
+    clearIn: "Supprimer dans {name}",
+    lookAgain: "Regarder à nouveau",
     openCleanup: "Ouvrir le nettoyage de Windows",
     openBin: "Ouvrir la Corbeille",
     openApps: "Ouvrir la liste des applications",
@@ -516,8 +518,10 @@ export default {
   },
   protected: {
     why: "Windows ou votre antivirus ne laisse que {name} toucher ces fichiers. Cela tient aussi les programmes malveillants loin de vos mots de passe, alors laissez-le activé.",
-    browser: "Ouvrez {name} et appuyez sur Ctrl + Maj + Suppr. Choisissez toute la période et cochez seulement les fichiers en cache. Décochez tout le reste, sinon vous perdez votre historique et devrez vous reconnecter.",
+    browser: "Dans {name}, appuyez sur Ctrl + Maj + Suppr. Choisissez toute la période et cochez seulement les fichiers en cache. Décochez tout le reste, sinon vous perdez votre historique et devrez vous reconnecter.",
     other: "Ouvrez {name} et cherchez dans ses paramètres comment vider le cache.",
+    gaveBack: "{name} a libéré {size}.",
+    nothingYet: "Rien n'a encore changé. {name} a peut-être besoin d'un moment.",
   },
   gameHelp: {
     what: "Un jeu que vous avez installé.",
@@ -582,6 +586,7 @@ export default {
     failed: "Un problème est survenu et Meltem a dû s'arrêter. Réessayez.",
     notListed: "Cet élément n'est pas dans la dernière analyse. Relancez-la d'abord.",
     gone: "Cet élément n'est plus là. Il a peut-être été déplacé ou supprimé depuis l'analyse.",
+    noProgram: "Meltem n'a pas trouvé ce programme. Ouvrez-le vous-même et suivez les étapes.",
     offline: "La page des nouvelles versions n'a pas répondu. Vérifiez votre connexion internet et réessayez.",
     badUpdate: "Cette mise à jour n'est pas celle attendue, alors Meltem ne l'a pas installée. Réessayez plus tard.",
     noDrives: "Windows n'a indiqué aucun disque. Fermez Meltem et ouvrez-le à nouveau.",

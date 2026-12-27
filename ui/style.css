@@ -1326,6 +1326,12 @@ td {
   flex: 1 1 14rem;
 }
 
+.steps {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0 0.4rem 0.9rem 5.55rem;
+}
+
 .inside-group {
   display: grid;
   gap: 0.9rem;
@@ -1773,6 +1779,10 @@ details h3 {
   }
 
   .for-windows {
+    padding-left: 0.4rem;
+  }
+
+  .steps {
     padding-left: 0.4rem;
   }
 }

@@ -115,7 +115,7 @@ export function act(label, action, longer) {
   const el = button(label, async () => {
     el.parentElement.querySelector(".problem")?.remove();
     try {
-      await action();
+      await action(el);
     } catch (problem) {
       el.after(problemLine(problem));
     }

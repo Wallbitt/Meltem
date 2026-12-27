@@ -6,7 +6,7 @@ import { t } from "./i18n.js";
 import { say, state } from "./store.js";
 import { openWindow } from "./window.js";
 
-const KNOWN = ["busy", "failed", "notListed", "gone", "offline", "badUpdate"];
+const KNOWN = ["busy", "failed", "notListed", "gone", "noProgram", "offline", "badUpdate"];
 /** These end up in the error report. */
 const WRITTEN_DOWN = ["failed", "badUpdate"];
 /** One mistake can come back with every movement of the mouse. */

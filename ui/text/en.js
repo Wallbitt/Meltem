@@ -183,6 +183,8 @@ export default {
     stays: "{size} is newer or may matter to you, so it stays.",
     byWindows: "Only Windows can clear this.",
     inTheApp: "This is protected, so only {name} itself can clear it.",
+    clearIn: "Clear it in {name}",
+    lookAgain: "Look again",
     openCleanup: "Open Windows cleanup",
     openBin: "Open the Recycle Bin",
     openApps: "Open the list of apps",
@@ -518,8 +520,10 @@ export default {
   },
   protected: {
     why: "Windows or your antivirus lets only {name} touch these files. That also keeps harmful programs away from your passwords, so leave it on.",
-    browser: "Open {name} and press Ctrl + Shift + Delete. Choose all time and tick only the cached files. Untick everything else, or you lose your history and have to sign in again.",
+    browser: "In {name}, press Ctrl + Shift + Delete. Choose all time and tick only the cached files. Untick everything else, or you lose your history and have to sign in again.",
     other: "Open {name} and look in its settings for a way to clear the cache.",
+    gaveBack: "{name} gave back {size}.",
+    nothingYet: "Nothing has changed yet. {name} may need a moment.",
   },
   gameHelp: {
     what: "A game you installed.",
@@ -584,6 +588,7 @@ export default {
     failed: "Something went wrong and Meltem had to stop. Try again.",
     notListed: "That isn't in the latest check. Check again first.",
     gone: "It isn't there any more. It may have been moved or deleted since the check.",
+    noProgram: "Meltem couldn't find that program. Open it yourself and follow the steps.",
     offline: "The page with new versions didn't answer. Check your internet connection and try again.",
     badUpdate: "This update isn't what it should be, so Meltem didn't install it. Try again later.",
     noDrives: "Windows didn't list any drives. Close Meltem and open it again.",

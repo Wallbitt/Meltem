@@ -180,6 +180,8 @@ export default {
     stays: "{size} bleiben, weil sie neuer sind oder Ihnen wichtig sein könnten.",
     byWindows: "Das kann nur Windows löschen.",
     inTheApp: "Das ist geschützt, also kann es nur {name} selbst löschen.",
+    clearIn: "In {name} löschen",
+    lookAgain: "Noch einmal nachsehen",
     openCleanup: "Windows-Bereinigung öffnen",
     openBin: "Papierkorb öffnen",
     openApps: "App-Liste öffnen",
@@ -515,8 +517,10 @@ export default {
   },
   protected: {
     why: "Windows oder Ihr Virenschutz lässt nur {name} an diese Dateien. Das hält auch schädliche Programme von Ihren Passwörtern fern. Lassen Sie es deshalb eingeschaltet.",
-    browser: "Öffnen Sie {name} und drücken Sie Strg + Umschalt + Entf. Wählen Sie den gesamten Zeitraum und nur die Dateien im Cache aus. Alles andere wählen Sie ab, sonst verlieren Sie Ihren Verlauf und müssen sich neu anmelden.",
+    browser: "Drücken Sie in {name} Strg + Umschalt + Entf. Wählen Sie den gesamten Zeitraum und nur die Dateien im Cache aus. Alles andere wählen Sie ab, sonst verlieren Sie Ihren Verlauf und müssen sich neu anmelden.",
     other: "Öffnen Sie {name} und suchen Sie in den Einstellungen, wie man den Cache leert.",
+    gaveBack: "{name} hat {size} freigegeben.",
+    nothingYet: "Noch hat sich nichts geändert. {name} braucht vielleicht einen Moment.",
   },
   gameHelp: {
     what: "Ein Spiel, das Sie installiert haben.",
@@ -581,6 +585,7 @@ export default {
     failed: "Etwas ist schiefgegangen und Meltem musste aufhören. Versuchen Sie es noch einmal.",
     notListed: "Das kam in der letzten Prüfung nicht vor. Bitte zuerst erneut prüfen.",
     gone: "Das ist nicht mehr da. Vielleicht wurde es seit der Prüfung verschoben oder gelöscht.",
+    noProgram: "Meltem hat das Programm nicht gefunden. Öffnen Sie es selbst und folgen Sie den Schritten.",
     offline: "Die Seite mit den neuen Versionen hat nicht geantwortet. Prüfen Sie Ihre Internetverbindung und versuchen Sie es noch einmal.",
     badUpdate: "Dieses Update ist nicht das, was es sein sollte. Deshalb hat Meltem es nicht installiert. Versuchen Sie es später noch einmal.",
     noDrives: "Windows hat keine Laufwerke gemeldet. Schließen Sie Meltem und öffnen Sie es wieder.",

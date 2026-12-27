@@ -906,6 +906,48 @@ fn a_guarded_browser_says_so_and_loses_nothing() {
 }
 
 #[test]
+fn looking_again_counts_what_the_browser_cleared_itself() {
+    let pc = MadeUp::new();
+    let cache = format!("{LOCAL}/Mozilla/Firefox/Profiles/ab12.default-release/cache2");
+    let first = pc.put(&format!("{cache}/entries/A1"), 60 * MB);
+    let second = pc.put(&format!("{cache}/entries/A2"), 70 * MB);
+    let mut report = pc.check();
+    let id = report.findings.iter().find(|f| f.kind == Kind::BrowserCache).unwrap().id;
+    let others = report.findings.len() - 1;
+
+    let all = pc.everything();
+    assert_eq!(report.look_again(&pc.pc, id), Some(0));
+    assert_eq!(report.look_again(&pc.pc, 999), None, "not in the report");
+    assert_eq!(pc.everything(), all, "it only looks");
+
+    fs::remove_file(first).unwrap();
+    assert_eq!(report.look_again(&pc.pc, id), Some(60 * MB));
+    assert_eq!(report.findings.iter().find(|f| f.id == id).unwrap().size, 70 * MB);
+
+    // Firefox removes the whole folder.
+    fs::remove_file(second).unwrap();
+    fs::remove_dir_all(pc.at(&cache)).unwrap();
+    assert_eq!(report.look_again(&pc.pc, id), Some(70 * MB));
+    assert_eq!(report.findings.len(), others, "nothing left to list");
+}
+
+#[test]
+fn every_browser_has_a_program_to_open() {
+    use cleanup_core::{known::browser_program, places::program};
+    for name in ["Google Chrome", "Microsoft Edge", "Brave", "Vivaldi", "Firefox"] {
+        assert!(browser_program(name).is_some(), "{name}");
+    }
+    assert_eq!(browser_program("cmd"), None);
+    assert_eq!(program("no-such-program.exe"), None);
+    // GitHub's PCs have these. Others may not.
+    if cfg!(windows) && std::env::var_os("GITHUB_ACTIONS").is_some() {
+        for name in ["msedge.exe", "chrome.exe", "firefox.exe"] {
+            assert!(program(name).is_some_and(|p| p.is_file()), "{name}");
+        }
+    }
+}
+
+#[test]
 fn a_file_that_is_refused_stays_with_its_true_reason() {
     let pc = MadeUp::new();
     let entries = format!("{LOCAL}/Mozilla/Firefox/Profiles/ab12.default-release/cache2/entries");

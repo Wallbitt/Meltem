@@ -80,6 +80,18 @@ const preview = {
   async open(what) {
     console.info("open", what);
   },
+  async open_browser({ id }) {
+    console.info("open_browser", id);
+  },
+  async look_again({ id }) {
+    // The first look comes too early, to see what that says.
+    this.looks = (this.looks ?? 0) + 1;
+    const report = await this.load();
+    const freed = this.looks > 1 ? (report.findings.find((f) => f.id === id)?.size ?? 0) : 0;
+    if (freed) report.findings = report.findings.filter((f) => f.id !== id);
+    report.drives[0].free += freed;
+    return { freed, report: structuredClone(report) };
+  },
   async uninstall(what) {
     console.info("uninstall", what);
   },
@@ -136,6 +148,10 @@ export const progress = () => call("progress");
 export const cancel = () => call("cancel");
 export const show = (path) => call("show", { path });
 export const open = (page) => call("open", { page });
+/** Opens the browser a finding belongs to. */
+export const openBrowser = ({ id }, { finishedAt }) => call("open_browser", { id, finishedAt });
+/** Sizes up one finding again. Resolves to how much smaller it got and the new report. */
+export const lookAgain = ({ id }, { finishedAt }) => call("look_again", { id, finishedAt });
 export const uninstall = (path) => call("uninstall", { path });
 /** Everything in the error report, as text. Empty if nothing went wrong. */
 export const errorReport = () => call("error_report");

@@ -107,9 +107,48 @@ const byWindows = (f) => h("li", { className: "kind" }, h("div", { className: "k
   h("details", {}, h("summary", { "aria-label": `${t("list.details")}: ${t(`kinds.${f.kind}.name`)}` }, t("list.details")),
     about(f.kind, "safe"), h("div", { className: "answers" }, windowsOnly(f.kind))));
 
+/** What to press in the browser, and what that gave back. It also looks when somebody comes back from there. */
+function inBrowser(f) {
+  const outcome = h("p", { role: "status" });
+  let looking = false;
+  const look = async (asked) => {
+    if (looking || state.job) return;
+    looking = true;
+    try {
+      const { freed, report } = await api.lookAgain(f, state.report);
+      setReport(report);
+      if (freed && state.full) history.remember(report, { cleared: true });
+      if (freed) outcome.textContent = t("protected.gaveBack", { name: f.name, size: size(freed) });
+      else if (asked) outcome.textContent = t("protected.nothingYet", { name: f.name });
+      const isDone = !report.findings.some((other) => other.id === f.id);
+      again.hidden = isDone;
+      if (isDone) steps.closest("li").querySelector(".kind-head button").hidden = true;
+    } finally {
+      looking = false;
+    }
+  };
+  const again = act(t("list.lookAgain"), () => look(true));
+  const steps = h("div", { className: "steps", hidden: !state.open.has(`steps-${f.id}`) }, h("p", {}, t("protected.browser", { name: f.name })), outcome, h("div", {}, again));
+  const back = () => {
+    if (!steps.isConnected) window.removeEventListener("focus", back);
+    // Coming back too early isn't worth a complaint.
+    else if (!steps.hidden && !again.hidden) look(false).catch(() => {});
+  };
+  window.addEventListener("focus", back);
+  return steps;
+}
+
 /** What Windows or an antivirus protects, and how to clear it in the program itself. */
 const byItself = (f) => h("li", { className: "kind" }, h("div", { className: "kind-head for-windows" }, icon(f.kind),
-  h("div", {}, h("span", { className: "row-name" }, fullNameOf(f)), h("p", { className: "muted" }, `${size(f.size)}. ${t("list.inTheApp", { name: f.name })}`))),
+  h("div", {}, h("span", { className: "row-name" }, fullNameOf(f)), h("p", { className: "muted" }, `${size(f.size)}. ${t("list.inTheApp", { name: f.name })}`)),
+  f.kind === "browserCache" && act(t("list.clearIn", { name: f.name }), (el) => {
+    state.open.add(`steps-${f.id}`);
+    const steps = el.closest("li").querySelector(".steps");
+    steps.hidden = false;
+    say(steps.innerText);
+    return api.openBrowser(f, state.report);
+  })),
+  f.kind === "browserCache" && inBrowser(f),
   h("details", {}, h("summary", { "aria-label": `${t("list.details")}: ${fullNameOf(f)}` }, t("list.details")),
     about(f.kind, "safe"), h("div", { className: "answers" }, inTheApp(f))));
 

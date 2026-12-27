@@ -180,6 +180,8 @@ export default {
     stays: "{size} no se borrarán: son más recientes o podrían importarte.",
     byWindows: "Solo Windows puede borrar esto.",
     inTheApp: "Está protegido, así que solo {name} puede borrarlo.",
+    clearIn: "Borrarlo en {name}",
+    lookAgain: "Volver a mirar",
     openCleanup: "Abrir la limpieza de Windows",
     openBin: "Abrir la Papelera de reciclaje",
     openApps: "Abrir la lista de aplicaciones",
@@ -515,8 +517,10 @@ export default {
   },
   protected: {
     why: "Windows o tu antivirus solo deja que {name} toque estos archivos. Así también mantiene los programas dañinos lejos de tus contraseñas, por eso déjalo activado.",
-    browser: "Abre {name} y pulsa Ctrl + Mayús + Supr. Elige todo el tiempo y marca solo los archivos en caché. Desmarca todo lo demás, o perderás tu historial y tendrás que volver a iniciar sesión.",
+    browser: "En {name}, pulsa Ctrl + Mayús + Supr. Elige todo el tiempo y marca solo los archivos en caché. Desmarca todo lo demás, o perderás tu historial y tendrás que volver a iniciar sesión.",
     other: "Abre {name} y busca en su configuración cómo borrar la caché.",
+    gaveBack: "{name} liberó {size}.",
+    nothingYet: "Todavía no ha cambiado nada. {name} puede tardar un momento.",
   },
   gameHelp: {
     what: "Un juego que instalaste.",
@@ -581,6 +585,7 @@ export default {
     failed: "Algo salió mal y Meltem tuvo que detenerse. Vuelve a intentarlo.",
     notListed: "Eso no está en la última revisión. Primero revisa de nuevo.",
     gone: "Ya no está ahí. Puede que se haya movido o borrado después de la revisión.",
+    noProgram: "Meltem no encontró ese programa. Ábrelo tú y sigue los pasos.",
     offline: "La página con las versiones nuevas no respondió. Comprueba tu conexión a internet y vuelve a intentarlo.",
     badUpdate: "Esta actualización no es la que debería ser, así que Meltem no la instaló. Vuelve a intentarlo más tarde.",
     noDrives: "Windows no mostró ninguna unidad. Cierra Meltem y vuelve a abrirlo.",
