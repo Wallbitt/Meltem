@@ -1,62 +1,74 @@
 # Meltem
 
-A Windows app that shows what's filling up your drives, says in plain words whether you need it, and clears what comes back by itself. It's made for people who don't know their way around a PC.
+Shows what's filling up your Windows PC, says in plain words whether you need it, and clears what comes back by itself.
+It's made for people who don't know their way around a PC.
 
-## What it does
+![Meltem's first page: 14 GB is safe to clear, and two drives with what takes up their space](docs/pictures/first-page.webp)
 
-- **Quick clean** finds temporary files, crash reports and caches in a moment. Choose whole kinds of things or single programs, and it asks once more before clearing. Graphics caches and programming downloads are on the list too, but not ticked.
+*All pictures show a made-up PC.*
+
+## Download
+
+There's no finished version to download yet. When there is, it will be on the [releases page](../../releases).
+
+- **Windows 11, 64-bit.** Windows 10 should work too, but nobody has tried it yet.
+- It's small, needs no administrator rights, and never runs in the background.
+- It speaks English, Greek, Spanish, Italian, German and French.
+
+## What makes it different
+
+### Say how much room you need
+
+You name an amount, and Meltem shows what could go for it, starting with what you'd miss least: leftovers first, then games
+that can get smaller and stay installed, then games you haven't played for a year. Things only you can judge are never
+picked for you.
+
+![Make room: the things on a drive as white houses by the sea, and a handle to choose how much should be free](docs/pictures/make-room.webp)
+
+### Make games smaller without deleting them
+
+Meltem tries a small sample first and says how much it would give. You can go on playing the game, and make it big again at
+any time.
+
+![The question before a game is made smaller: about 22 GB less, going by a sample](docs/pictures/smaller-game.webp)
+
+### See what ate your space
+
+Meltem names the games, apps, folders and files that grew since an earlier check, and by how much. If a drive fills up
+steadily, it says when it will be full.
+
+![What grew: a game with 3 GB more, a cache with 922 MB more, and new big folders and files](docs/pictures/what-grew.webp)
+
+### Look around
+
+The space map shows everything on a drive as blocks, true to size. The colours show what Meltem knows about each thing: safe
+to clear, worth a look, a game, or better left alone. Ctrl+F finds big folders and files by name.
+
+![The space map of a drive, with coloured blocks for its folders](docs/pictures/space-map.webp)
+
+## What else it does
+
+- **Quick clean** finds temporary files, crash reports and caches in a moment. You choose what goes, and it asks once more
+  before clearing. Graphics caches and programming downloads are on the list too, but not ticked.
 - **Check my PC** looks through every drive and sorts what it finds:
-  - **Clean:** files that come back by themselves, ready to choose from.
-  - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from old programs. It warns you about game saves or documents inside. Meltem never deletes these.
+  - **Clean:** files that come back by themselves.
+  - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from
+    old programs. It warns you about game saves or documents inside. Meltem never deletes these.
   - **Games:** from Steam, Epic, Riot, EA, GOG, Ubisoft Connect, Battle.net, Rockstar, Xbox, Amazon Games, itch.io and
     folders called "Games", with a button to uninstall.
   - **Apps:** your biggest programs, with the space each one really takes and a button that leads to uninstalling it in
     Windows. Apps from the Microsoft Store aren't listed, because Windows keeps their folders closed.
   - **What must stay:** Windows and your installed programs.
-- **Make room:** the first page asks how much space you need. Name an amount, and it shows what could go for it, starting with what you'd miss least:
-  leftovers first, then games that could get smaller and stay installed, then games you haven't played for a year. What only
-  you can judge, big programs for example, is never picked for you. Once you've uninstalled a game or app, it notices without a new check.
-- **Smaller games:** makes a game take up less space without deleting it, after trying a small sample to see what it would
-  give. You can go on playing it, and make it big again at any time.
-- **Space map:** everything on a drive as blocks, true to size, to look into. The colours show what Meltem knows about each
-  thing: safe to clear, worth a look, a game, or better left alone. Ctrl+F finds big folders and files by name, on all drives.
-- **What grew:** names the games, apps, folders and files that took up more space since an earlier check, by how much, and gives you
-  a button for each. It also names big new things no list has, such as a film in Downloads, says when a Steam game that grew
-  was updated, and how much it can't name.
-- **Free space over time:** a line for each drive. If one fills up steadily, Meltem says when it will be full, months or weeks
-  before. One big game doesn't count as steadily.
-- Games, browsers and apps show their own icons, read from their own files. Nothing is run or downloaded for that.
+- **Easy to read:** bigger text, light, dark and high contrast backgrounds, colours for red-green and blue-yellow colour
+  blindness or patterns without colours, and animations on or off. It's made to work with the keyboard and screen readers.
 - Point at any underlined word for a short explanation. Tab and Esc work too.
-- It speaks English, Greek, Spanish, Italian, German and French.
-- **Settings** has bigger text, light, dark and high contrast backgrounds, colours for red-green and blue-yellow colour
-  blindness or patterns without colours, animations on or off, what starts ticked, and which drives to check.
-- It opens where you closed it: same place, same size.
 
-## What leaves your PC
-
-- Meltem never sends anything about your files or your PC.
-- **What grew:** to compare checks, Meltem remembers up to eight of them on your PC: names, places and sizes of the big things it
-  listed. It also writes down how much was free on each day you opened it. That never leaves your PC, and goes away if you
-  remove Meltem together with its data.
-- **Error report:** if something goes wrong, Meltem writes it down in a small file on your PC, without file names, folders or
-  account names. You can read, copy or delete it under Settings, About. It never goes anywhere by itself.
-- **Updates:** this isn't switched on yet. Once it is, Meltem asks its download page for the newest version number when it
-  opens. Like any website, that page sees your internet address. You can switch it off in Settings, and nothing is
-  installed until you press Update.
-
-## If a browser's cache can't be cleared
-
-Some antivirus programs, ESET for example, let only the browser itself touch its files, even while it's closed. Meltem
-then says so and clears nothing there. That lock also helps keep harmful programs away from your passwords, so leave it
-on. Meltem never tries to get around it.
-
-Press "Clear it in Firefox" (or whichever browser it is) instead. Meltem opens the browser, shows what to press, and says
-how much space came back.
+**What it doesn't do:** it doesn't clean the registry, promise more speed, or delete things without asking.
 
 ## How clearing stays safe
 
 - If the app isn't sure, it says "Worth a look", never "Safe".
-- Only the folders written down in `crates/core/src/known.rs` can be cleared. The screens send numbers, never paths.
+- Only the folders written down in [`known.rs`](crates/core/src/known.rs) can be cleared. The screens send numbers, never paths.
 - Each folder is looked up again right before clearing, and links are never followed.
 - Files a program is using stay. If the program itself has to be closed first, the app says so.
 - In the temporary folder, only things untouched for a week go, or for 14 or 30 days if you choose that. Anything a person could have made stays: documents,
@@ -67,6 +79,15 @@ how much space came back.
 - It never asks for administrator rights. What needs them is left to Windows' own cleanup page.
 - The first page adds up how much you got back so far. Only totals are kept, never names, and they stay on your PC.
 - Cleared files skip the Recycle Bin, so this can't be undone. The app says that before you confirm.
+
+## If a browser's cache can't be cleared
+
+Some antivirus programs, ESET for example, let only the browser itself touch its files, even while it's closed. Meltem
+then says so and clears nothing there. That lock also helps keep harmful programs away from your passwords, so leave it
+on. Meltem never tries to get around it.
+
+Press "Clear it in Firefox" (or whichever browser it is) instead. Meltem opens the browser, shows what to press, and says
+how much space came back.
 
 ## How making games smaller stays safe
 
@@ -81,105 +102,25 @@ unpacks it whenever the game reads it.
 - It doesn't start while the game is running, and stops if you open it. Files a program is writing to are skipped.
 - It keeps 1 GB free, and never asks for administrator rights. A game in a folder that needs them stays as it is.
 
-## Build and run
+## What leaves your PC
 
-Needs [Rust](https://rustup.rs) and the Visual Studio C++ build tools.
+- Meltem never sends anything about your files or your PC.
+- **What grew:** to compare checks, Meltem remembers up to eight of them on your PC: names, places and sizes of the big things it
+  listed. It also writes down how much was free on each day you opened it. That never leaves your PC, and goes away if you
+  remove Meltem together with its data.
+- **Error report:** if something goes wrong, Meltem writes it down in a small file on your PC, without file names, folders or
+  account names. You can read, copy or delete it under Settings, About. It never goes anywhere by itself.
+- **Updates:** this isn't switched on yet. Once it is, Meltem asks its download page for the newest version number when it
+  opens. Like any website, that page sees your internet address. You can switch it off in Settings, and nothing is
+  installed until you press Update.
 
-```powershell
-cargo build --release -p spare-room
-```
+## For developers
 
-The app is then at `target\release\spare-room.exe`.
+Meltem is written in Rust with [Tauri](https://tauri.app), and plain HTML, CSS and JavaScript for the screens.
+[How to build and test it](docs/building.md) also says where things are.
+[Platform support](docs/platform-support.md) lists which PCs the tests cover and which they don't.
 
-The installer is made with [Tauri's command-line tool](https://v2.tauri.app/distribute/windows-installer/), run in this
-folder: `tauri build`. It ends up in `target\release\bundle\nsis`. It isn't signed, so Windows warns about it.
+## Licence
 
-Version 0.1 was called "Spare Room". The installer removes it and keeps its settings (`src-tauri/installer/hooks.nsh`).
-
-## Where things are
-
-| Path | What it does |
-|---|---|
-| `crates/core/src/scan.rs` | Reads the drives and adds up sizes |
-| `crates/core/src/rules.rs` | Decides what each thing is and how careful to be |
-| `crates/core/src/known.rs` | The only folders that can be cleared, and how |
-| `crates/core/src/clear.rs` | Clears them |
-| `crates/core/src/map.rs` | What a check saw, folder by folder, for the space map |
-| `crates/core/src/shrink.rs` | Makes games smaller and big again |
-| `crates/core/src/icons.rs`, `ui/icons.js` | Reads the icons of games and programs from their own files, and shows them |
-| `crates/core/src/launchers.rs` | Reads the launchers' own records of what they installed |
-| `crates/core/src/games.rs` | Finds the games those name, and the ones in folders called "Games" |
-| `crates/core/src/apps.rs` | Finds the other programs, and how much space each one takes by itself |
-| `src-tauri` | The desktop window |
-| `src-tauri/src/errors.rs` | The error report, and what's taken out of it |
-| `src-tauri/src/place.rs` | Remembers where the window was |
-| `src-tauri/src/update.rs` | Looks for updates and installs them |
-| `ui` | The screens. `ui/text` has every word, one file per language |
-| `ui/app.js` | The list of pages and switching between them. Each page has its own file: `overview.js`, `clean.js`, `lists.js`, `settings-page.js` |
-| `ui/room.js`, `ui/plan.js` | "Make room": the page, and what it picks |
-| `ui/grew.js`, `ui/grown.js`, `ui/history.js` | "What grew": the page, how two checks are compared, and what's remembered about them |
-| `ui/free-space.js`, `ui/trend.js` | Free space over time: the chart, and how it's worked out when a drive is full |
-| `ui/freed.js` | Adds up what came back so far |
-| `ui/map.js` | "Space map": the page, its picture, and finding things by name |
-| `ui/shrinking.js`, `ui/estimates.js` | The window for making a game smaller, and samples of how much that would give |
-| `ui/uninstalling.js` | Notices when a game or app was uninstalled |
-| `ui/clearing.js` | The window that asks, clears and says what happened |
-| `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
-| `dev` | Design preview, tests for the screens, sample data and the icon script |
-| `src-tauri/installer` | What the installer adds: its picture, Greek, and removing version 0.1 |
-| `docs/platform-support.md` | Other versions of Windows, Linux, and measurements |
-
-## Test
-
-**Never test clearing on real files.** The tests make up a PC in a temporary folder.
-
-```powershell
-cargo test --workspace --features cleanup-core/pretend
-```
-
-Check that every language has the same entries (needs [Node.js](https://nodejs.org)):
-
-```powershell
-node dev/test-text.mjs
-```
-
-Try the plan behind "Make room" on made-up lists:
-
-```powershell
-node dev/test-plan.mjs
-```
-
-Try "What grew" on made-up checks:
-
-```powershell
-node dev/test-grown.mjs
-```
-
-Try free space over time on made-up days:
-
-```powershell
-node dev/test-trend.mjs
-```
-
-Try the real window on a made-up PC, in every language and three sizes:
-
-```powershell
-cargo build -p spare-room --features pretend
-```
-
-```powershell
-node dev/test-app.mjs
-```
-
-GitHub runs all of this on every push, on clean Windows PCs. It also installs the real app over version 0.1 and removes it
-again (`dev/test-installer.mjs`). That changes what's installed, so it refuses to run anywhere else.
-
-These two only read, so they're fine on a real PC. The first lists what the app finds, the second times it:
-
-```powershell
-cargo run --release -p cleanup-core --example report
-```
-
-```powershell
-cargo run --release -p cleanup-core --example speed
-```
+Copyright © 2026 Wallbitt. You may use, change and share Meltem under the [GNU General Public License, version 3](LICENSE).
+Whoever passes on a changed version has to share its code under the same licence. It comes without any warranty.
