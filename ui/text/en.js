@@ -190,6 +190,42 @@ export default {
     openApps: "Open the list of apps",
   },
 
+  room: {
+    name: "Make room",
+    before: "Say how much space you need, and Meltem shows what could go for it, starting with what you'd miss least. It has to look at your PC first.",
+    title: "Make room for {amount} GB",
+    need: "How many gigabytes you need",
+    plan: "What could go, starting with what you'd miss least",
+    fits: "{drive} has {free} free, so that fits already.",
+    reaches: "{drive} would have {free} free.",
+    short: "{drive} would have {free} free. For the last {missing}, see what only you can decide.",
+    stays: "stay",
+    free: "free now",
+    again: "Did something in Windows or Steam? Check again to see it here.",
+    notIn: "Not counted",
+    keep: "Keep it",
+    putBack: "Put it back",
+    add: "Count it in",
+    leaveOut: "Leave it out",
+    examples: {
+      update: "A Windows update",
+      videos: "Holiday videos",
+      game: "A big new game",
+    },
+    leftovers: {
+      name: "You won't notice",
+      why: "Leftovers that come back by themselves if a program needs them.",
+    },
+    unplayed: {
+      name: "Download again when you want it",
+      why: "You haven't played these for over a year. Uninstall them, and you can install them again any time.",
+    },
+    yours: {
+      name: "Only you can decide",
+      why: "Meltem never picks or deletes these. Look at them, and count in what you can do without.",
+    },
+  },
+
   games: {
     sort: "Order",
     biggest: "Biggest first",

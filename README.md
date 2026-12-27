@@ -10,6 +10,8 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from old programs. It warns you about game saves or documents inside. Meltem never deletes these.
   - **Games:** from Steam, Epic, Riot, EA, GOG and folders called "Games", with a button to uninstall.
   - **What must stay:** Windows and your installed programs.
+- **Make room:** say how much space you need, and it shows what could go for it, starting with what you'd miss least:
+  leftovers first, then games you haven't played for a year. What only you can judge is never picked for you.
 - It shows what grew since the last check.
 - Point at any underlined word for a short explanation. Tab and Esc work too.
 - It speaks English, Greek, Spanish, Italian, German and French.
@@ -78,6 +80,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `src-tauri/src/update.rs` | Looks for updates and installs them |
 | `ui` | The screens. `ui/text` has every word, one file per language |
 | `ui/app.js` | The list of pages and switching between them. Each page has its own file: `overview.js`, `clean.js`, `lists.js`, `settings-page.js` |
+| `ui/room.js`, `ui/plan.js` | "Make room": the page, and what it picks |
 | `ui/clearing.js` | The window that asks, clears and says what happened |
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
 | `dev` | Design preview, tests for the screens, sample data and the icon script |
@@ -96,6 +99,12 @@ Check that every language has the same entries (needs [Node.js](https://nodejs.o
 
 ```powershell
 node dev/test-text.mjs
+```
+
+Try the plan behind "Make room" on made-up lists:
+
+```powershell
+node dev/test-plan.mjs
 ```
 
 Try the real window on a made-up PC, in every language and three sizes:

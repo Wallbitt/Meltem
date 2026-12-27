@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { fullCheck, quickClean } from "./checking.js";
-import { askAndClear, fullNameOf, nameOf } from "./clearing.js";
+import { clearThem, fullNameOf, nameOf } from "./clearing.js";
 import { about, act, details, inTheApp, whatIsPlain, whatItemIs, windowsOnly } from "./details.js";
 import { button, h, icon } from "./dom.js";
 import * as history from "./history.js";
@@ -173,11 +173,7 @@ export function clean() {
     .sort((a, b) => settings.startsTicked(b.kind) - settings.startsTicked(a.kind) || total(b.items) - total(a.items));
   const sum = h("strong", { className: "chosen" });
   const go = button("", async () => {
-    const report = await askAndClear(state.report, chosen());
-    if (report) {
-      setReport(report);
-      if (state.full) history.remember(report, { cleared: true });
-    }
+    await clearThem(chosen());
     app.redraw("clear");
     if (!document.getElementById("clear")) document.querySelector("#page h1").focus();
   }, { className: "primary", id: "clear" });

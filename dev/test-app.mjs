@@ -179,6 +179,16 @@ try {
   assert.deepEqual(await js("return [...document.querySelectorAll('.for-windows .row-name')].map(e => e.textContent)"), ["Temporary files"], "Windows' own can't be ticked");
   step("full check finds the same things");
 
+  // The plan for more room only looks. What Meltem may clear is in it, and the rest is left to the owner.
+  await js("document.querySelector('#nav-room').click(); const need = document.querySelector('#need'); need.value = 99999; need.dispatchEvent(new Event('input'))");
+  const planned = await js("return [...document.querySelectorAll('.room-plan .group')].map(g => [...g.querySelectorAll('.row-name')].map(e => e.textContent))");
+  assert.equal(planned.length, 2, JSON.stringify(planned));
+  assert(["NVIDIA", "Google Chrome", "discord"].every((name) => planned[0].includes(name)), JSON.stringify(planned));
+  assert(planned[1].includes("OldFarmGame") && !planned[0].includes("OldFarmGame"), JSON.stringify(planned));
+  await shot("2-room");
+  await js("document.querySelector('#nav-clean').click(); document.querySelectorAll('.opener[aria-expanded=false]').forEach(b => b.click())");
+  step("plans more room without deciding for the owner");
+
   // Explanations: Tab opens them, Esc closes them, and they work on top of a window.
   await js("document.querySelector('.answers .term').focus()");
   await key("Shift", 16); // a key press makes the focus count as keyboard focus
@@ -294,7 +304,7 @@ try {
     for (const [width, height, size] of sizes) {
       await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
       await js(`document.querySelector('#nav-settings').click(); const s = document.querySelector('#language'); s.value = '${language}'; s.dispatchEvent(new Event('change')); localStorage.setItem('size', '"${size}"'); document.documentElement.dataset.size = '${size}'`);
-      for (const tab of ["overview", "clean", "check", "games", "keep", "settings"]) {
+      for (const tab of ["overview", "room", "clean", "check", "games", "keep", "settings"]) {
         const problems = await js(`document.querySelector('#nav-${tab}').click(); document.querySelectorAll('.opener[aria-expanded=false]').forEach(b => b.click());
           document.querySelectorAll('details').forEach(d => d.open = true);
           const wide = document.documentElement.clientWidth;

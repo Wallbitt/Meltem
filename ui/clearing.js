@@ -3,11 +3,12 @@
 import { amount } from "./amount.js";
 import * as api from "./api.js";
 import { button, h, icon } from "./dom.js";
+import * as history from "./history.js";
 import { has, size, t } from "./i18n.js";
 import { driveName } from "./drives.js";
 import { problemText, reportFor } from "./problems.js";
 import { logo } from "./scene.js";
-import { state, total } from "./store.js";
+import { setReport, state, total } from "./store.js";
 import { openWindow } from "./window.js";
 
 const REPORT_FROM = 2 ** 20;
@@ -28,8 +29,16 @@ const namesOf = (items, most = 4) => {
   return [...names.slice(0, most), names.length > most && "…"].filter(Boolean).join(", ");
 };
 
+/** Asks, clears, and remembers what the drives look like now. */
+export async function clearThem(findings) {
+  const report = await askAndClear(state.report, findings);
+  if (!report) return;
+  setReport(report);
+  if (state.full) history.remember(report, { cleared: true });
+}
+
 /** Asks about `findings` from `report`. Resolves to the new report, or null if nothing was cleared. */
-export function askAndClear(report, findings) {
+function askAndClear(report, findings) {
   let result = null;
   let working = false;
   const { fill, title, close: closeWith, closed } = openWindow({ mayClose: () => !working });

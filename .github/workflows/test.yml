@@ -39,6 +39,9 @@ jobs:
           key: engine-${{ matrix.windows }}-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
       - name: All languages have the same entries
         run: node dev/test-text.mjs
+      - name: The plan for more room
+        if: ${{ !cancelled() }}
+        run: node dev/test-plan.mjs
       - name: Engine and safety tests
         if: ${{ !cancelled() }}
         run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast

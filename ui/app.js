@@ -8,6 +8,7 @@ import { size, t } from "./i18n.js";
 import { list } from "./lists.js";
 import { overview } from "./overview.js";
 import { setUpProblems } from "./problems.js";
+import { room } from "./room.js";
 import { logo } from "./scene.js";
 import * as settings from "./settings.js";
 import { settingsPage } from "./settings-page.js";
@@ -16,12 +17,12 @@ import { close as closeTip, setUpTips } from "./tips.js";
 import { drawTitlebar, overPicture, setUpTitlebar } from "./titlebar.js";
 import { setUpUpdates } from "./updates.js";
 
-const PAGES = { overview, clean, check: () => list("check"), games: () => list("games"), keep: () => list("keep"), settings: settingsPage };
+const PAGES = { overview, room, clean, check: () => list("check"), games: () => list("games"), keep: () => list("keep"), settings: settingsPage };
 const root = document.getElementById("app");
 const side = h("nav", { className: "side", "data-tauri-drag-region": "" });
 const main = h("main", { id: "page" });
 
-const pageName = (page) => t({ overview: "pages.overview", clean: "pages.clean", settings: "settings.title" }[page] ?? `tabs.${page}.name`);
+const pageName = (page) => t({ overview: "pages.overview", clean: "pages.clean", room: "room.name", settings: "settings.title" }[page] ?? `tabs.${page}.name`);
 
 function drawSide() {
   const all = lists();

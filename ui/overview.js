@@ -14,7 +14,8 @@ function hero(all) {
   const ready = state.drives.length > 0;
   const buttons = h("div", { className: "hero-buttons" },
     button(t("app.quick"), quickClean, { className: "primary", id: "quick", disabled: !ready }),
-    button(t(state.full ? "app.again" : "app.full"), fullCheck, { id: "full", disabled: !ready }));
+    button(t(state.full ? "app.again" : "app.full"), fullCheck, { id: "full", disabled: !ready }),
+    state.full && button(t("room.name"), () => app.go("room"), { id: "to-room" }));
   const safe = total(all.clean);
   const words = () => {
     if (state.job) return [h("h1", { tabIndex: -1 }, t(state.job.quick ? "app.lookingQuick" : "app.looking")), progress()];

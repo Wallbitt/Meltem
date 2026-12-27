@@ -188,6 +188,42 @@ export default {
     openApps: "Ouvrir la liste des applications",
   },
 
+  room: {
+    name: "Faire de la place",
+    before: "Dites de combien d'espace vous avez besoin, et Meltem montre ce qui pourrait partir, en commençant par ce qui vous manquerait le moins. Il doit d'abord analyser votre PC.",
+    title: "Faire de la place pour {amount} Go",
+    need: "De combien de gigaoctets vous avez besoin",
+    plan: "Ce qui pourrait partir, en commençant par ce qui vous manquerait le moins",
+    fits: "{drive} a {free} libres, donc ça tient déjà.",
+    reaches: "{drive} aurait {free} libres.",
+    short: "{drive} aurait {free} libres. Pour les derniers {missing}, regardez ce que vous seul pouvez décider.",
+    stays: "restent",
+    free: "libres maintenant",
+    again: "Vous avez fait quelque chose dans Windows ou Steam ? Vérifiez à nouveau pour le voir ici.",
+    notIn: "Pas compté",
+    keep: "Garder",
+    putBack: "Remettre",
+    add: "Compter aussi",
+    leaveOut: "Ne pas compter",
+    examples: {
+      update: "Une mise à jour de Windows",
+      videos: "Des vidéos de vacances",
+      game: "Un nouveau jeu volumineux",
+    },
+    leftovers: {
+      name: "Vous ne remarquerez rien",
+      why: "Des restes qui reviennent tout seuls si un programme en a besoin.",
+    },
+    unplayed: {
+      name: "À retélécharger quand vous voulez",
+      why: "Vous n'y avez pas joué depuis plus d'un an. Désinstallez-les, vous pourrez les réinstaller à tout moment.",
+    },
+    yours: {
+      name: "À vous de décider",
+      why: "Meltem ne choisit et ne supprime jamais ceci. Regardez, et comptez ce dont vous pouvez vous passer.",
+    },
+  },
+
   games: {
     sort: "Ordre",
     biggest: "Les plus gros d'abord",
