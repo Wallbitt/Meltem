@@ -218,7 +218,7 @@ export default {
     open: "{name} : fermez d'abord le programme, puis réessayez. Il est peut-être encore ouvert à côté de l'horloge.",
     changed: "{name} : quelque chose a changé depuis l'analyse. Relancez-la d'abord.",
     notAllowed: "{name} : Meltem ne peut pas supprimer ceci.",
-    protected: "{name} : Windows ou votre antivirus tient les autres programmes à l'écart. Supprimez-le dans le programme lui-même. La page « Nettoyer » explique comment.",
+    protected: "Impossible de supprimer {name}. Votre antivirus le protège peut-être, et mieux vaut le laisser activé.",
     inUse: "{name} : un programme ouvert utilise {size}.",
     denied: "{name} : Windows ou votre antivirus protège {size}.",
     failed: "{name} : Windows n'a pas pu supprimer {size}. Le rapport d'erreurs dans les Paramètres dit pourquoi.",

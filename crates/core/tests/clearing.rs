@@ -891,14 +891,11 @@ fn a_guarded_browser_says_so_and_loses_nothing() {
     let _guard = Guard::on(&pc.at(&profile));
     let all = pc.everything();
     let mut report = pc.check();
+    // It's listed like on any other PC. Only trying shows that something is in the way.
     let found = report.findings.iter().find(|f| f.kind == Kind::BrowserCache).unwrap();
-    assert_eq!((found.how, found.size), (Some(How::InTheApp), before.size));
-    let quick = quick_check(&pc.pc, &Progress::default()).unwrap();
-    assert_eq!(quick.findings.iter().map(|f| f.how).collect::<Vec<_>>(), [Some(How::InTheApp)]);
+    assert_eq!((found.how, found.size), (before.how, before.size));
 
-    // Also with a report from before it was guarded.
     let id = found.id;
-    report.findings[id].how = before.how;
     let cleared = report.clear(&pc.pc, &[all_of(id)], &Progress::default());
     assert_eq!((cleared[0].refused, cleared[0].freed, cleared[0].left), (Some(Refused::Protected), 0, before.size));
     assert_eq!(report.findings[id].how, Some(How::InTheApp));

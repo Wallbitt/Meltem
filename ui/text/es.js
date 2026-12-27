@@ -217,7 +217,7 @@ export default {
     open: "{name}: cierra primero el programa y vuelve a intentarlo. Puede que siga abierto junto al reloj.",
     changed: "{name}: algo cambió desde la revisión. Primero revisa de nuevo.",
     notAllowed: "{name}: Meltem no puede borrar esto.",
-    protected: "{name}: Windows o tu antivirus no deja entrar a otros programas. Bórralo desde el propio programa. En «Limpiar» verás cómo.",
+    protected: "No se pudo borrar {name}. Quizá lo protege tu antivirus, y es mejor dejarlo activado.",
     inUse: "{name}: un programa abierto está usando {size}.",
     denied: "{name}: Windows o tu antivirus está protegiendo {size}.",
     failed: "{name}: Windows no pudo borrar {size}. El informe de errores en Configuración dice por qué.",

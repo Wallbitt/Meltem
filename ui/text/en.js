@@ -220,7 +220,7 @@ export default {
     open: "{name}: close it first, then try again. It may still be running next to the clock.",
     changed: "{name}: something changed since the check. Check again first.",
     notAllowed: "{name}: Meltem can't clear this.",
-    protected: "{name}: Windows or your antivirus keeps other programs out. Clear it in the program itself. Clean says how.",
+    protected: "{name} couldn't be cleared. Your antivirus may be protecting it, and it's best to leave that on.",
     inUse: "{name}: {size} is being used by an open program.",
     denied: "{name}: Windows or your antivirus is protecting {size}.",
     failed: "{name}: Windows couldn't delete {size}. The error report in Settings says why.",

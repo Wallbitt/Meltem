@@ -23,7 +23,7 @@ pub enum How {
     OldThings,
     /// It takes administrator rights, so that's left to Windows itself.
     Windows,
-    /// Windows or an antivirus lets only the program it belongs to touch it.
+    /// Clearing it was refused: Windows or an antivirus lets only the program it belongs to touch it.
     InTheApp,
 }
 

@@ -217,7 +217,7 @@ export default {
     open: "{name}: chiudi prima il programma, poi riprova. Potrebbe essere ancora aperto vicino all'orologio.",
     changed: "{name}: qualcosa è cambiato dopo il controllo. Prima controlla di nuovo.",
     notAllowed: "{name}: Meltem non può eliminare questi dati.",
-    protected: "{name}: Windows o il tuo antivirus tiene fuori gli altri programmi. Elimina i dati dal programma stesso. In «Pulizia» trovi come fare.",
+    protected: "Non è stato possibile eliminare {name}. Forse lo protegge il tuo antivirus, ed è meglio lasciarlo attivo.",
     inUse: "{name}: un programma aperto sta usando {size}.",
     denied: "{name}: Windows o il tuo antivirus sta proteggendo {size}.",
     failed: "{name}: Windows non è riuscito a eliminare {size}. La segnalazione di errori nelle Impostazioni dice perché.",

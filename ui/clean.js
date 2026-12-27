@@ -201,6 +201,7 @@ export function clean() {
         pick("recommended", settings.chooseRecommended),
         pick("all", () => settings.choose(items, true)),
         pick("none", () => settings.choose(items, false)))),
+    problemLine(state.problem),
     h("ul", { className: "kinds" }, groups.map((g) => g.el), others.map(byOthers)),
     h("div", { className: "clear-bar" }, h("div", {}, sum, h("p", { className: "muted" }, t("clean.once"))), go));
 }

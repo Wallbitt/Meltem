@@ -217,7 +217,7 @@ export default {
     open: "{name}: Bitte zuerst schließen, dann noch einmal versuchen. Vielleicht läuft das Programm noch unten neben der Uhr.",
     changed: "{name}: Seit der Prüfung hat sich etwas geändert. Bitte zuerst erneut prüfen.",
     notAllowed: "{name}: Das kann Meltem nicht löschen.",
-    protected: "{name}: Windows oder Ihr Virenschutz lässt keine anderen Programme heran. Löschen Sie es im Programm selbst. Unter „Aufräumen“ steht, wie das geht.",
+    protected: "{name} konnte nicht gelöscht werden. Vielleicht schützt es Ihr Virenschutz, und den lassen Sie besser eingeschaltet.",
     inUse: "{name}: Ein offenes Programm benutzt gerade {size}.",
     denied: "{name}: Windows oder Ihr Virenschutz schützt {size}.",
     failed: "{name}: Windows konnte {size} nicht löschen. Warum, steht im Fehlerbericht in den Einstellungen.",

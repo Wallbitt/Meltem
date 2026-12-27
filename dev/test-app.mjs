@@ -254,9 +254,16 @@ try {
     await js("document.querySelector('#nav-overview').click(); document.querySelector('#full').click()");
     await until("!document.querySelector('#stop')", "the full check");
     await js("document.querySelector('#nav-clean').click()");
-    const row = "[...document.querySelectorAll('.kind')].find(e => /Firefox/.test(e.textContent))";
+    const row = "[...document.querySelectorAll('.kind')].find(e => e.querySelector('.steps'))";
     output = "";
-    await js(`${row}.querySelector('.kind-head button').click()`);
+    await js("document.querySelector('#pick-none').click(); document.querySelector('#kind-browserCache').click(); document.querySelector('#clear').click()");
+    await until("document.querySelector('dialog .primary')", "the question");
+    await js("document.querySelector('dialog .primary').click()");
+    await until("document.querySelector('dialog .stayed')", "the result");
+    assert.match(await js("return document.querySelector('dialog .stayed').innerText"), /Firefox.*antivirus/);
+    await shot("4-antivirus");
+    assert(existsSync(firefoxCache));
+    await js("[...document.querySelectorAll('dialog button')].find(e => /in Firefox/.test(e.textContent)).click()");
     await until(`!${row}.querySelector('.steps').hidden`, "what to press");
     await js(`${row}.querySelector('.steps button').click()`);
     await until(`/Nothing has changed/.test(${row}.innerText)`, "the first look");
@@ -269,7 +276,7 @@ try {
     rights("/remove:d", "*S-1-1-0");
   }
   rmSync(firefoxCache);
-  await js("[...document.querySelectorAll('.kind')].find(e => /Firefox/.test(e.textContent)).querySelector('.steps button').click()");
+  await js("[...document.querySelectorAll('.kind')].find(e => e.querySelector('.steps')).querySelector('.steps button').click()");
   await until("/Firefox gave back 90 MB/.test(document.querySelector('#page').innerText)", "what came back");
   assert(stays.every(existsSync));
   step("opens a protected browser and says what clearing there gave back");

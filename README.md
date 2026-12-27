@@ -26,6 +26,15 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   opens. Like any website, that page sees your internet address. You can switch it off in Settings, and nothing is
   installed until you press Update.
 
+## If a browser's cache can't be cleared
+
+Some antivirus programs, ESET for example, let only the browser itself touch its files, even while it's closed. Meltem
+then says so and clears nothing there. That lock also helps keep harmful programs away from your passwords, so leave it
+on. Meltem never tries to get around it.
+
+Press "Clear it in Firefox" (or whichever browser it is) instead. Meltem opens the browser, shows what to press, and says
+how much space came back.
+
 ## How clearing stays safe
 
 - If the app isn't sure, it says "Worth a look", never "Safe".

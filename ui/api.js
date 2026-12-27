@@ -51,6 +51,7 @@ const preview = {
     await this.work(1500, 100, chosen.reduce((n, f) => n + f.size, 0));
     const results = chosen.map((f, i) => {
       const base = { id: f.id, freed: f.size, left: 0, inUse: 0, denied: 0, failed: 0, refused: null };
+      if (f.name === "Firefox") return { ...base, freed: 0, left: f.size, refused: "protected" };
       if (f.kind === "browserCache") return { ...base, freed: 0, left: f.size, refused: "open" };
       if (i === 0) return { ...base, freed: f.size * 0.9, left: f.size * 0.1, inUse: f.size * 0.1 };
       return base;
@@ -59,6 +60,7 @@ const preview = {
       const f = report.findings.find((x) => x.id === r.id);
       const stay = chosen.find((x) => x.id === r.id).stay;
       if (!r.refused && stay) f.pieces = stay;
+      if (r.refused === "protected") f.how = "inTheApp";
       f.size = r.refused ? f.size : stay ? stay.reduce((n, p) => n + p.size, 0) : r.left;
       report.drives.find((d) => f.paths[0].startsWith(d.path)).free += r.freed;
     }

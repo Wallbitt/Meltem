@@ -7,7 +7,7 @@ import { has, size, t } from "./i18n.js";
 import { driveName } from "./drives.js";
 import { problemText, reportFor } from "./problems.js";
 import { logo } from "./scene.js";
-import { total } from "./store.js";
+import { state, total } from "./store.js";
 import { openWindow } from "./window.js";
 
 const REPORT_FROM = 2 ** 20;
@@ -95,6 +95,8 @@ export function askAndClear(report, findings) {
       if (r.refused) return [t(`clear.${r.refused}`, { name })];
       return ["inUse", "denied", "failed"].filter((why) => r[why] >= REPORT_FROM).map((why) => t(`clear.${why}`, { name, size: size(r[why]) }));
     });
+    // Browsers can do it themselves. Clean shows what to press there.
+    const inBrowser = chosen.filter((f) => f.kind === "browserCache" && results.some((r) => r.id === f.id && r.refused === "protected"));
     const drives = after.drives.filter((d) => chosen.some((f) => f.paths[0].startsWith(d.path)));
     const words = freed < REPORT_FROM ? "clear.doneNone" : stopped ? "clear.stopped" : "clear.done";
     // The size counts up inside the sentence, wherever the language puts it.
@@ -107,7 +109,13 @@ export function askAndClear(report, findings) {
       freed >= REPORT_FROM && drives.map((d) => h("p", {}, t("clear.freeNow", { drive: driveName(d), free: size(d.free) }))),
       stayed.length > 0 && h("div", {}, h("h3", {}, t("clear.stayed")), h("ul", { className: "stayed" }, stayed.map((s) => h("li", {}, s)))),
       freed >= REPORT_FROM && h("p", { className: "muted" }, t("clear.comesBack")),
-      h("div", { className: "buttons" }, button(t("app.close"), close, { className: "primary" })),
+      h("div", { className: "buttons" },
+        inBrowser.map((f) => button(t("list.clearIn", { name: f.name }), async () => {
+          state.open.add(`steps-${f.id}`);
+          state.problem = await api.openBrowser(f, after).then(() => null, (problem) => problem);
+          close();
+        })),
+        button(t("app.close"), close, { className: "primary" })),
     );
     heading.focus();
   }

@@ -121,7 +121,6 @@ pub fn check(pc: &Pc, progress: &Progress) -> Option<Report> {
         for finding in found.iter_mut().filter(|f| was_moved(f)) {
             (finding.verdict, finding.how) = (Verdict::Check, None);
         }
-        leave_guarded(&mut found);
         (found, games)
     })
 }
@@ -140,7 +139,6 @@ pub fn quick_check(pc: &Pc, progress: &Progress) -> Option<Report> {
     look(pc, roots, progress, |trees| {
         let mut found = rules::find_clearable(&rules::Context { trees, pc, games: &[], now: now() });
         found.retain(|f| !was_moved(f));
-        leave_guarded(&mut found);
         (found, Vec::new())
     })
 }
@@ -148,13 +146,6 @@ pub fn quick_check(pc: &Pc, progress: &Progress) -> Option<Report> {
 /// Whether someone moved this cache and left a link behind. Clearing never goes through links.
 fn was_moved(finding: &Finding) -> bool {
     matches!(finding.how, Some(How::Everything | How::OldThings)) && !finding.paths.iter().all(|p| clear::is_direct(p))
-}
-
-/// Says so in advance when clearing something would be refused.
-fn leave_guarded(found: &mut [Finding]) {
-    for finding in found.iter_mut().filter(|f| f.how == Some(How::Everything) && clear::is_guarded(&f.paths)) {
-        finding.how = Some(How::InTheApp);
-    }
 }
 
 fn look(
