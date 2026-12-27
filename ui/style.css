@@ -1027,7 +1027,7 @@ select {
   fill: #0d4a9f;
 }
 
-[data-colors="none"] :is(.hero, .logo, .small-window) {
+[data-colors="none"] :is(.hero, .logo, .small-window, .picture) {
   filter: grayscale(1);
 }
 
@@ -2003,6 +2003,29 @@ details > .answers {
   gap: 0.1rem;
 }
 
+/* With the program's own icon next to its name. */
+.pictured {
+  position: relative;
+  min-height: 2rem;
+  padding-left: 2.75rem;
+}
+
+.picture {
+  position: absolute;
+  top: 0.1rem;
+  left: 0;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+}
+
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .row-name label {
   display: block;
   cursor: pointer;
@@ -2343,6 +2366,21 @@ details h3 {
 }
 
 @container (max-width: 34em) {
+  .pictured {
+    min-height: 1.5rem;
+    padding-left: 2rem;
+  }
+
+  .picture {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  /* Below the icon, so there's room for long words. */
+  .pictured .tags {
+    margin-left: -2rem;
+  }
+
   .side {
     position: fixed;
     z-index: 4;

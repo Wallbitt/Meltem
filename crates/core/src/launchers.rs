@@ -298,7 +298,8 @@ mod registry {
         let apps = subkeys(hive, path).into_iter().filter_map(|(key, k)| {
             let folder = text(&k, "InstallLocation").map(|p| p.trim_matches('"').into());
             let uninstall = text(&k, "UninstallString").unwrap_or_default();
-            Some(App { key, uninstall, ..App::new(text(&k, "DisplayName")?, text(&k, "Publisher").unwrap_or_default(), folder) })
+            let icon = text(&k, "DisplayIcon").unwrap_or_default();
+            Some(App { key, icon, uninstall, ..App::new(text(&k, "DisplayName")?, text(&k, "Publisher").unwrap_or_default(), folder) })
         });
         apps.collect()
     }

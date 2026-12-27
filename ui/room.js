@@ -7,6 +7,7 @@ import { button, h, s } from "./dom.js";
 import { driveName } from "./drives.js";
 import { estimates, findOut, isMissing } from "./estimates.js";
 import { pair, size, t, when } from "./i18n.js";
+import { picture } from "./icons.js";
 import { rowAction, row } from "./lists.js";
 import { candidates, GROUPS, pick, tiles } from "./plan.js";
 import { problemLine } from "./problems.js";
@@ -170,7 +171,7 @@ function itemRow(item, update) {
     change.focus();
   }, { id: `change-${item.key}` });
   const el = row({
-    name, amount: item.size, notes: notes.filter((n) => n && n !== name), tags: f?.cautions.map((c) => pair(`cautions.${c}`)),
+    picture: picture(item), name, amount: item.size, notes: notes.filter((n) => n && n !== name), tags: f?.cautions.map((c) => pair(`cautions.${c}`)),
     action: [isSmaller && resizeButton(g), g ? uninstallButton(g) : rowAction(f, name), change].filter(Boolean),
     details: g ? gameDetails(g, isSteam(g)) : details(f, name),
   });

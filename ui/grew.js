@@ -9,6 +9,7 @@ import { freeSpace } from "./free-space.js";
 import { driveName } from "./drives.js";
 import * as history from "./history.js";
 import { date, size, t } from "./i18n.js";
+import { picture } from "./icons.js";
 import { firstFew, rowAction } from "./lists.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
@@ -58,12 +59,14 @@ function changeRow(change, biggest) {
   more.style.flexGrow = change.by;
   const bar = h("div", { className: "growth", "aria-hidden": "true" }, was, more);
   bar.style.width = `${(change.size / biggest) * 100}%`;
-  const action = actionFor({
+  const item = {
     game: state.report.games.find((g) => g.path.toLowerCase() === change.path),
     finding: state.report.findings.find((f) => f.paths[0].toLowerCase() === change.path),
-  }, name);
+  };
+  const action = actionFor(item, name);
   return h("li", {},
-    h("div", { className: "row-main" },
+    h("div", { className: "row-main pictured" },
+      picture(item),
       h("strong", { className: "row-name" }, name),
       h("span", { className: "muted" }, notes.map((n) => h("span", { className: "note" }, n))),
       change.inside.length > 0 && h("span", { className: "muted" }, t("grew.inside", { names: change.inside.join(", ") }))),

@@ -4,8 +4,10 @@ mod errors;
 mod place;
 mod update;
 
+use base64::{engine::general_purpose::STANDARD, Engine};
 use cleanup_core::clear::{Cleared, OldAfter, Refused, Trouble};
 use cleanup_core::games::{Game, Launcher};
+use cleanup_core::icons::find_icons;
 use cleanup_core::known::browser_program;
 use cleanup_core::map::{Map, Place, Search};
 use cleanup_core::pc::{Drive, Pc};
@@ -59,6 +61,13 @@ struct Again {
 struct ResizeOutcome {
     result: Resized,
     report: Report,
+}
+
+/// Icons as text, by the number of their game or finding.
+#[derive(Serialize)]
+struct Icons {
+    games: Vec<(usize, String)>,
+    findings: Vec<(usize, String)>,
 }
 
 /// What went wrong. The screens have the words for it.
@@ -211,6 +220,18 @@ async fn clear(chosen: Vec<Chosen>, finished_at: i64, app: State<'_, App>) -> Re
     .await?;
     *lock(&app.report) = Some(outcome.report.clone());
     Ok(outcome)
+}
+
+/// The icons of the games and programs in the report. It only reads, so other work can go on meanwhile.
+#[tauri::command]
+async fn icons(finished_at: i64, app: State<'_, App>) -> Result<Icons, Problem> {
+    let report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let read = move || {
+        let found = find_icons(&this_pc()?, &report);
+        let as_text = |all: Vec<(usize, Vec<u8>)>| all.into_iter().map(|(id, icon)| (id, STANDARD.encode(icon))).collect();
+        Ok(Icons { games: as_text(found.games), findings: as_text(found.findings) })
+    };
+    tauri::async_runtime::spawn_blocking(read).await.unwrap_or(Err(Problem::Failed))
 }
 
 /// Puts what went wrong while clearing in the error report, without saying where.
@@ -533,6 +554,7 @@ fn main() {
             drives,
             check,
             clear,
+            icons,
             progress,
             cancel,
             show,

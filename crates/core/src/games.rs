@@ -57,6 +57,8 @@ pub struct App {
     pub name: String,
     pub publisher: String,
     pub folder: Option<PathBuf>,
+    /// Where Windows takes its icon from, as its installer wrote it down.
+    pub icon: String,
     /// The command that uninstalls it.
     pub uninstall: String,
 }

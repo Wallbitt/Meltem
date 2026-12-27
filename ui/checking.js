@@ -4,6 +4,7 @@ import * as api from "./api.js";
 import { button, h } from "./dom.js";
 import * as history from "./history.js";
 import { count, size, t } from "./i18n.js";
+import * as icons from "./icons.js";
 import * as settings from "./settings.js";
 import { app, setReport, state, total } from "./store.js";
 
@@ -48,6 +49,7 @@ async function look(quick) {
     const report = await api.check(quick, settings.skippedDrives(), Number(settings.get("tempDays")));
     if (!report) return false;
     setReport(report);
+    icons.load(report);
     state.full = !quick;
     state.open.clear();
     return true;

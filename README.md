@@ -22,6 +22,7 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   a button for each. It also says how much it can't name.
 - **Free space over time:** a line for each drive. If one fills up steadily, Meltem says when it will be full, months or weeks
   before. One big game doesn't count as steadily.
+- Games, browsers and apps show their own icons, read from their own files. Nothing is run or downloaded for that.
 - Point at any underlined word for a short explanation. Tab and Esc work too.
 - It speaks English, Greek, Spanish, Italian, German and French.
 - **Settings** has bigger text, light, dark and high contrast backgrounds, colours for red-green and blue-yellow colour
@@ -101,6 +102,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `crates/core/src/clear.rs` | Clears them |
 | `crates/core/src/map.rs` | What a check saw, folder by folder, for the space map |
 | `crates/core/src/shrink.rs` | Makes games smaller and big again |
+| `crates/core/src/icons.rs`, `ui/icons.js` | Reads the icons of games and programs from their own files, and shows them |
 | `crates/core/src/launchers.rs` | Reads the launchers' own records of what they installed |
 | `crates/core/src/games.rs` | Finds the games those name, and the ones in folders called "Games" |
 | `src-tauri` | The desktop window |

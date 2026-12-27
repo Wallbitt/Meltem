@@ -68,6 +68,23 @@ const preview = {
     this.report = report;
     return { results, report: structuredClone(report) };
   },
+  /** Made-up ones: the first letter on a colour. */
+  async icons() {
+    await wait(200);
+    const { games, findings } = await this.load();
+    const draw = ({ id, name }, at) => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 48, height: 48 });
+      const pen = canvas.getContext("2d");
+      pen.fillStyle = `hsl(${(at * 67 + 20) % 360} 55% 42%)`;
+      pen.roundRect(1, 1, 46, 46, 10);
+      pen.fill();
+      Object.assign(pen, { fillStyle: "#fff", font: "bold 28px sans-serif", textAlign: "center", textBaseline: "middle" });
+      pen.fillText(name[0], 24, 26);
+      return [id, canvas.toDataURL().split(",")[1]];
+    };
+    // Not every game has one.
+    return { games: games.slice(0, -1).map(draw), findings: findings.filter((f) => ["browserCache", "appCache", "installer"].includes(f.kind)).map(draw) };
+  },
   async progress() {
     if (!this.job) return null;
     const part = Math.min(1, (Date.now() - this.job.started) / this.job.length);
@@ -221,6 +238,8 @@ export const check = (quick, skip, tempDays) => job("check", { quick, skip, temp
 /** Clears findings of a report, or only some pieces of them, by their numbers. Resolves to what happened and the new report. */
 export const clear = (findings, { finishedAt }) =>
   job("clear", { chosen: findings.map(({ id, pieces }) => ({ id, pieces: pieces.length ? pieces.map((p) => p.id) : null })), finishedAt });
+/** The icons of games and programs, as [number in the report, .ico file as base64]. */
+export const icons = ({ finishedAt }) => call("icons", { finishedAt });
 export const progress = () => call("progress");
 export const cancel = () => call("cancel");
 export const show = (path) => call("show", { path });

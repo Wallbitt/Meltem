@@ -6,6 +6,7 @@ import { nameOf } from "./clearing.js";
 import { act, details, gameDetails, whatIs, whatItemIs } from "./details.js";
 import { button, h, icon } from "./dom.js";
 import { compare, count, pair, size, t, when } from "./i18n.js";
+import { mayHaveOne, picture } from "./icons.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { resizeButton, savedNote } from "./shrinking.js";
@@ -69,7 +70,7 @@ function findingRow(f) {
     f.verdict === "check" && f.touched > 0 && t("list.changed", { when: when(f.touched, now) }),
   ].filter(Boolean);
   const what = whatItemIs(f);
-  return row({ name: what ? explained(name, what) : name, amount: f.size, notes, tags: f.cautions.map((c) => pair(`cautions.${c}`)),
+  return row({ picture: mayHaveOne(f) && picture({ finding: f }), name: what ? explained(name, what) : name, amount: f.size, notes, tags: f.cautions.map((c) => pair(`cautions.${c}`)),
     action: rowAction(f, name), details: details(f, name) });
 }
 
@@ -104,6 +105,7 @@ function games(items) {
   const rows = sorted.map((g) => {
     const steam = isSteam(g);
     return row({
+      picture: picture({ game: g }),
       name: g.name,
       amount: g.size,
       notes: [t(`launchers.${g.launcher}`), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown"), savedNote(g)].filter(Boolean),
@@ -115,10 +117,11 @@ function games(items) {
   return [items.length > 1 && order, h("article", { className: "group" }, firstFew("games", rows, 10))];
 }
 
-export function row({ box, name, amount, notes, tags = [], action, details: more }) {
+export function row({ box, picture: image, name, amount, notes, tags = [], action, details: more }) {
   return h("li", { className: box ? "with-box" : "" },
     box,
-    h("div", { className: "row-main" },
+    h("div", { className: `row-main ${image ? "pictured" : ""}` },
+      image,
       h("strong", { className: "row-name" }, name),
       notes.length > 0 && h("span", { className: "muted" }, notes.map((n) => h("span", { className: "note" }, n))),
       tags.length > 0 && h("div", { className: "tags" }, tags.map(([text, why]) => explained(text, why, "tag")))),

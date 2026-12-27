@@ -337,7 +337,7 @@ pub(crate) fn dates(meta: &Metadata) -> (i64, i64) {
 
 /// OneDrive files that haven't been downloaded report a size but use no space.
 #[cfg(windows)]
-fn only_in_cloud(meta: &Metadata) -> bool {
+pub(crate) fn only_in_cloud(meta: &Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
     const OFFLINE: u32 = 0x1000;
     const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
@@ -345,7 +345,7 @@ fn only_in_cloud(meta: &Metadata) -> bool {
 }
 
 #[cfg(not(windows))]
-fn only_in_cloud(_: &Metadata) -> bool {
+pub(crate) fn only_in_cloud(_: &Metadata) -> bool {
     false
 }
 

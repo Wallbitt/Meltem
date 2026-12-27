@@ -113,6 +113,7 @@ Not recommended for now: the audience is mostly on Windows, and BleachBit alread
 |---|---|---|
 | `places.rs` | Known Folders API; `detect()` returns nothing elsewhere | XDG folders: `~/.cache`, `~/.config`, `~/.local/share` |
 | `known.rs` | Every cache path and `.exe` name | A new table, with each entry researched. Not everything in `~/.cache` is certain to be disposable |
+| `icons.rs` | Reads .exe and .ico files, and where Windows' list of apps says an icon is | `.desktop` files and the icon folders they name; games keep their .exe under Proton |
 | `launchers.rs` | Registry; the records of all launchers | Steam's Linux folders and Proton prefixes, Flatpak Steam, Heroic, Lutris. Proton prefixes can hold the only copy of game saves |
 | `pc.rs` | Drive letters, installed programs from the registry | Mount points without virtual or network drives; apt, dnf, pacman, Flatpak and Snap |
 | `running.rs` | Exclusive opening, `.exe` names | See "Safe deleting" |

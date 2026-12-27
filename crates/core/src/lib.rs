@@ -6,6 +6,7 @@
 
 pub mod clear;
 pub mod games;
+pub mod icons;
 pub mod known;
 pub mod launchers;
 pub mod map;

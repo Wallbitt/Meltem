@@ -8,6 +8,7 @@ import { button, h, icon } from "./dom.js";
 import { add } from "./freed.js";
 import * as history from "./history.js";
 import { size, t, when } from "./i18n.js";
+import { mayHaveOne, picture } from "./icons.js";
 import { firstFew, row } from "./lists.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
@@ -56,6 +57,7 @@ function group({ kind, items }, changed) {
     const more = f.pieces.length > 1 ? pieces(f, `${name}, ${nameOf(f)}`, changed) : null;
     const el = row({
       box: !single && box,
+      picture: mayHaveOne(f) && picture({ finding: f }),
       name: !single ? words : what ? explained(nameOf(f), what) : nameOf(f),
       amount: f.size,
       notes: f.stays > 0 ? [t("list.stays", { size: size(f.stays) })] : [],

@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -355,18 +355,23 @@ try {
 
   // Epic's games aren't always in Windows' list of apps, so its own launcher has to open.
   const islands = dirname(put("D/Epic/SkyIslands/data.pak", 60));
+  // A real program with a real icon.
+  copyFileSync(process.execPath, join(islands, "SkyIslands.exe"));
   const records = dirname(put(`${local}/com.epicgames.eglv2/installations.jsonl`, 0));
   writeFileSync(join(records, "installations.jsonl"), `{"version":1}\n${JSON.stringify({ installationId: "A", complete: true, dir: islands })}\n`);
   await checkGames();
   await js("document.querySelector('#nav-games').click()");
   assert.match(await js("return document.querySelector('#page').innerText"), /SkyIslands[^]*Epic Games/);
+  const image = "[...document.querySelectorAll('.rows > li')].find(e => /SkyIslands/.test(e.innerText)).querySelector('.picture img')";
+  await until(`${image}?.naturalWidth >= 32`, "the game's own icon");
+  await shot("4-icons");
   output = "";
   await js("[...document.querySelectorAll('.row-action button')].find(e => e.getAttribute('aria-label') === 'Uninstall SkyIslands').click()");
   await wait(300);
   assert.match(output, /open: com\.epicgames\.launcher:\/\/store\/library/);
   rmSync(islands, { recursive: true });
   rmSync(records, { recursive: true });
-  step("finds a game by the new Epic launcher's records, and leads there to uninstall it");
+  step("finds a game by the new Epic launcher's records, shows its own icon, and leads there to uninstall it");
 
   // A fresh check becomes one from two days ago, and then something big turns up.
   await js("localStorage.removeItem('checks')");

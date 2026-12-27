@@ -2864,6 +2864,7 @@ dependencies = [
 name = "spare-room"
 version = "0.2.0"
 dependencies = [
+ "base64 0.23.1",
  "cleanup-core",
  "serde",
  "serde_json",
