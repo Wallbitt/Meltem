@@ -607,8 +607,9 @@ fn remove_if_unused(path: &Path) -> io::Result<bool> {
     use std::os::windows::fs::OpenOptionsExt;
     let mut options = OpenOptions::new();
     let file = alone(options.access_mode(DELETE).custom_flags(OPEN_REPARSE_POINT)).open(path)?;
-    goes_when_closed(&file, true)?;
-    Ok(other_names(&file) == 0)
+    // Drives don't agree on how to count a name that's on its way out, so this comes first.
+    let was_last = other_names(&file) == 0;
+    goes_when_closed(&file, true).map(|()| was_last)
 }
 
 /// Marks an open file so that closing it deletes it, or takes that back. Windows refuses for a file
@@ -637,7 +638,7 @@ fn goes_when_closed(file: &File, goes: bool) -> io::Result<()> {
     Err(io::Error::from_raw_os_error(code as i32))
 }
 
-/// How many other names a file has that's about to go. 0 if Windows won't say, as on drives without them.
+/// How many other names a file has. 0 if Windows won't say, as on drives without them.
 #[cfg(windows)]
 fn other_names(file: &File) -> u32 {
     use std::os::windows::io::AsRawHandle;
@@ -648,9 +649,7 @@ fn other_names(file: &File) -> u32 {
         let size = size_of::<FILE_STANDARD_INFO>() as u32;
         GetFileInformationByHandleEx(file.as_raw_handle(), FileStandardInfo, (&raw mut info).cast(), size)
     };
-    // Windows leaves out a name that's already on its way out.
-    let own = u32::from(!info.DeletePending);
-    if worked == 0 { 0 } else { info.NumberOfLinks.saturating_sub(own) }
+    if worked == 0 { 0 } else { info.NumberOfLinks.saturating_sub(1) }
 }
 
 #[cfg(not(windows))]
