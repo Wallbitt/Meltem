@@ -11,6 +11,7 @@ mod made_up;
 
 use cleanup_core::games::App;
 use cleanup_core::pc::Pc;
+use cleanup_core::places::{as_on_drive, straight};
 use cleanup_core::rules::Verdict;
 use cleanup_core::scan::Progress;
 use cleanup_core::{check, quick_check, Chosen, Report};
@@ -257,7 +258,7 @@ impl MadeUp {
             let inside = [&format!("{LOCAL}/Temp"), &format!("{LOCAL}/D3DSCache"), &format!("{LOCAL}/CrashDumps")][self.dice.below(3)].clone();
             let mine = format!("{inside}/Mine");
             self.big(&format!("{mine}/render.bin"));
-            let mine = self.at(&mine);
+            let mine = as_on_drive(self.at(&mine));
             if self.dice.often(50) {
                 self.pc.places.personal[1].1 = mine;
             } else {
@@ -285,6 +286,10 @@ impl MadeUp {
                 is_disposable = false;
             }
             if self.dice.often(10) {
+                // Some programs leave their entry in Windows' list when they go.
+                if self.dice.often(50) {
+                    self.write(&format!("{thing}/tool/run.dll"));
+                }
                 self.pc.apps.push(App::new("Tool".into(), "Maker".into(), Some(self.at(&format!("{thing}/tool")))));
                 is_disposable = false;
             }
@@ -400,7 +405,7 @@ impl MadeUp {
 
     /// A path the way `everything` lists it.
     fn short(&self, path: &Path) -> String {
-        let root = cleanup_core::places::straight(self.folder.path()).unwrap();
+        let root = straight(self.folder.path()).unwrap();
         let below = path.strip_prefix(&root).or(path.strip_prefix(self.folder.path())).unwrap();
         below.to_string_lossy().replace('\\', "/").to_lowercase()
     }

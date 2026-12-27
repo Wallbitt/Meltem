@@ -119,7 +119,13 @@ pub fn as_on_drive(path: PathBuf) -> PathBuf {
     if path.to_string_lossy().starts_with(r"\\") {
         return path;
     }
-    straight(&path).filter(|real| !real.to_string_lossy().starts_with(r"\\")).unwrap_or(path)
+    // If the end of it is gone, the part that's still there says where it was.
+    let there = path.ancestors().find_map(|part| Some((part, straight(part)?)));
+    let Some((part, real)) = there.filter(|(_, real)| !real.to_string_lossy().starts_with(r"\\")) else { return path };
+    match path.strip_prefix(part) {
+        Ok(gone) if gone != Path::new("") => real.join(gone),
+        _ => real,
+    }
 }
 
 /// Where a path really leads, with every link along the way resolved.
@@ -128,4 +134,20 @@ pub fn straight(path: &Path) -> Option<PathBuf> {
     // Windows answers in its long form, which starts with \\?\.
     let short = real.to_str().and_then(|r| r.strip_prefix(r"\\?\")).map(PathBuf::from);
     Some(short.unwrap_or(real))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_that_is_gone_is_still_known_by_where_it_was() {
+        let t = tempfile::tempdir().unwrap();
+        let root = straight(t.path()).unwrap();
+        std::fs::create_dir(root.join("real")).unwrap();
+        std::os::unix::fs::symlink(root.join("real"), root.join("other")).unwrap();
+        assert_eq!(as_on_drive(root.join("other")), root.join("real"));
+        assert_eq!(as_on_drive(root.join("other/tool/bin")), root.join("real/tool/bin"));
+        assert_eq!(as_on_drive("no/such/place".into()), PathBuf::from("no/such/place"));
+    }
 }
