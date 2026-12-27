@@ -68,7 +68,11 @@ jobs:
             cargo test --locked -p cleanup-core --features pretend --test setups --no-fail-fast -- --test-threads=2
             if (-not $?) { $failed += $letter }
           }
-          cargo test --locked -p cleanup-core --features pretend --test clearing --no-fail-fast a_guarded -- --nocapture
+          # Not all of them in ReFS: nothing temporary counts as old there, and Windows itself deletes files there that
+          # nobody has the right to delete, so a folder can't be locked for a test.
+          $tests = "clears_a_cache", "clears_read_only", "leaves_files", "never_follows", "refuses_a", "refuses_when", "a_browser", "app_caches",
+            "stop_really", "a_folder_swapped", "your_own", "a_download", "a_cache_that", "crash_reports", "a_crash", "looking_again", "a_bottomless"
+          cargo test --locked -p cleanup-core --features pretend --test clearing --no-fail-fast -- $tests
           if (-not $?) { $failed += "clearing on R" }
           $env:TMP = $env:TEMP = "Z:\"
           $env:FILL_THIS_DRIVE = 1

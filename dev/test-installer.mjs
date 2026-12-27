@@ -22,6 +22,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The programs Windows says are using a file. The installer asks the same way before it closes the app. */
 function whoUses(file) {
   const code = `
+    $ProgressPreference = "SilentlyContinue"
     Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices;
       public static class Rm {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)] public struct Info {
@@ -90,7 +91,7 @@ try {
   install(after);
 } catch (error) {
   console.log(whoUses(join(local, "Spare Room", "spare-room.exe")));
-  // Windows on Arm does close the app, but tells the installer it didn't.
+  // On GitHub's Windows 11 on Arm the app is closed by now, but the installer was told it isn't. Nobody knows why yet.
   if (process.arch !== "arm64") throw error;
   await wait(1000);
   install(after);

@@ -34,15 +34,17 @@ A desktop app, not a website. It finds what fills up a PC's drives, explains it 
 
 | System | Status |
 |---|---|
-| Windows 11, 64-bit | Works. The only system it has been used on. The tests also run on Windows Server 2022 |
+| Windows 11, 64-bit | Works. The only system it has been used on. The tests also run on Windows Server 2022 and 2025 |
 | Windows 10, 64-bit | Should work, untested |
 | Windows 7, 8, 8.1 | No. Normal Rust builds and current WebView2 don't support them |
-| 32-bit Windows, Windows on Arm | No separate builds made, untested |
+| Windows 11 on Arm | The normal version runs there: the engine's tests, the window and the installer were tried at GitHub. No separate build |
+| 32-bit Windows | No separate build made, untested |
 | Linux | No. The engine depends on Windows |
 
 ## Which PCs the tests cover
 
-All of it on made-up PCs, on GitHub's newest Windows and on Windows Server 2022. `crates/core/tests/setups.rs` has the unusual ones.
+All of it on made-up PCs, on Windows Server 2022 and 2025 and on Windows 11 on Arm, which is the only one of the three
+that people have at home. `crates/core/tests/setups.rs` has the unusual ones.
 
 **Covered**
 
@@ -54,6 +56,9 @@ All of it on made-up PCs, on GitHub's newest Windows and on Windows Server 2022.
 - Programs from Windows' list of apps, also without a folder written down, several in one folder, and one inside another
 - OneDrive files that are only online, files with a second name in another folder, and a drive that goes away after a check
 - Drives in exFAT and FAT32, the formats of many external drives. Clearing has to work there
+- Drives in ReFS, the format of a "Dev Drive". Caches can be cleared there. Nothing in a temporary folder counts as old,
+  because older versions don't write down when something was moved there. The same goes for exFAT and FAT32
+- A drive locked by BitLocker, and a drive unplugged in the middle of a check
 - A drive without a single free byte while clearing
 - An account without administrator rights
 - PCs made up at random, with cache folders in the wrong places, documents and links hidden in caches, and changes between the check and clearing (`crates/core/tests/anything.rs`). Afterwards only what may go is gone
@@ -66,10 +71,15 @@ All of it on made-up PCs, on GitHub's newest Windows and on Windows Server 2022.
 3. **Real antivirus programs.** The locked folder only imitates one
 4. **Playing a game that was made smaller**, and how much slower it loads, above all from a hard disk
 5. **Slow PCs:** hard disks and 4 GB of memory. Many files, programs and games were only tried on a made-up PC
-6. **Windows on Arm**, and drives in ReFS (a "Dev Drive")
-7. **A drive locked by BitLocker**, or unplugged in the middle of a check
-8. **Two screens with different scaling.** The window is tried at the size a small laptop has left at 150 percent
-9. **Windows in another language.** Folders are asked from Windows itself, so it should work
+6. **Two screens with different scaling.** The window is tried at the size a small laptop has left at 150 percent
+7. **Windows in another language.** Folders are asked from Windows itself, so it should work
+
+**Known and not solved**
+
+- On Windows 11 on Arm, installing over the app while it's open closes it, but says it didn't. It works on the second try.
+  The reason isn't known. Solve this before updates are turned on, because they're installed the same way
+- On a drive in ReFS on Windows Server 2022, a cache file goes even if a program only has it in memory. In NTFS, and in
+  ReFS on newer versions, it stays. Browsers and apps that are open are skipped either way
 
 Games from other launchers, such as Wargaming or Minecraft, and itch games outside of its usual folder, count as programs or
 folders. They're never cleared, but Meltem doesn't call them games.
