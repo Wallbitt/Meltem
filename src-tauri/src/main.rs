@@ -7,7 +7,7 @@ mod update;
 use cleanup_core::clear::{Cleared, OldAfter, Refused, Trouble};
 use cleanup_core::games::Launcher;
 use cleanup_core::known::browser_program;
-use cleanup_core::map::{Map, Place};
+use cleanup_core::map::{Map, Place, Search};
 use cleanup_core::pc::{Drive, Pc};
 use cleanup_core::places::program;
 use cleanup_core::rules::Kind;
@@ -295,6 +295,12 @@ fn look_inside(steps: Vec<usize>, finished_at: i64, app: State<'_, App>) -> Resu
     on_map(&app, finished_at, |map, report| map.place(report, &steps))
 }
 
+/// Finds what's on the map by name. Some things go by other names on the screens, so those come as numbers.
+#[tauri::command(async)]
+fn find_on_map(words: String, findings: Vec<usize>, games: Vec<usize>, finished_at: i64, app: State<'_, App>) -> Result<Search, Problem> {
+    on_map(&app, finished_at, |map, report| Some(map.find(report, &words, &findings, &games)))
+}
+
 /// Opens the folder something on the map is in, with it selected.
 #[tauri::command(async)]
 fn show_on_map(steps: Vec<usize>, finished_at: i64, app: State<'_, App>) -> Result<(), Problem> {
@@ -531,6 +537,7 @@ fn main() {
             show,
             look_inside,
             show_on_map,
+            find_on_map,
             open,
             open_browser,
             look_again,

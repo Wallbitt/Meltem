@@ -7,6 +7,7 @@ use crate::rules::Kind;
 use crate::scan::{self, Dir};
 use crate::{Report, Tree};
 use serde::Serialize;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf, MAIN_SEPARATOR};
 
 /// How many things are shown of a folder, and how small a part of it they can be.
@@ -15,6 +16,8 @@ const LEAST_PART: u64 = 200;
 /// The same for what shows through of the folders in it.
 const MOST_BELOW: usize = 14;
 const LEAST_PART_BELOW: u64 = 50;
+/// How many things a search shows.
+const MOST_FOUND: usize = 50;
 
 pub struct Map {
     trees: Vec<Tree>,
@@ -54,6 +57,22 @@ pub struct Item {
     pub inside: Vec<Item>,
 }
 
+/// What a search gave: the biggest things, and how many there are in all.
+#[derive(Debug, Serialize)]
+pub struct Search {
+    pub found: Vec<Found>,
+    pub all: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Found {
+    /// The steps to get here, with the drive.
+    pub steps: Vec<usize>,
+    /// The names of the folders it's in, without the drive.
+    pub trail: Vec<String>,
+    pub item: Item,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum What {
@@ -91,6 +110,52 @@ impl Map {
         }
         let name = if steps.len() == 1 { path.to_string_lossy().into_owned() } else { dir.name.clone() };
         Some(Place { name, size, items })
+    }
+
+    /// Finds folders and files on all drives by their names, biggest first. Every word has to be in the
+    /// name. The screens call some things differently, so they can ask for findings and games by number too.
+    pub fn find(&self, report: &Report, words: &str, findings: &[usize], games: &[usize]) -> Search {
+        let words = bare(words);
+        let words: Vec<&str> = words.split_whitespace().collect();
+        if words.is_empty() {
+            return Search { found: Vec::new(), all: 0 };
+        }
+        let known = Known::new(report);
+        let is_asked = |f: Option<usize>, asked: &[usize]| f.is_some_and(|id| asked.contains(&id));
+        let asked: HashSet<&str> =
+            known.places.iter().filter(|(_, f, g)| is_asked(*f, findings) || is_asked(*g, games)).map(|(path, ..)| path.as_str()).collect();
+
+        let mut found = Vec::new();
+        for (drive, root) in report.drives.iter().map(|d| &d.path).enumerate() {
+            let Some(tree) = self.trees.iter().find(|t| t.root == *root) else { continue };
+            let mut open = vec![(root.clone(), vec![drive], Vec::new(), &tree.dir)];
+            while let Some((path, steps, trail, dir)) = open.pop() {
+                for entry in known.entries(&path, dir, 0) {
+                    let item = known.item(&entry);
+                    let name = bare(&item.name);
+                    let steps = [steps.as_slice(), &[entry.step]].concat();
+                    if let Some(inside) = entry.dir {
+                        let trail = [trail.as_slice(), std::slice::from_ref(&item.name)].concat();
+                        open.push((entry.path.clone(), steps.clone(), trail, inside));
+                    }
+                    if words.iter().all(|w| name.contains(w)) || (!asked.is_empty() && asked.contains(plain(&entry.path).as_str())) {
+                        let item = Item { step: Some(entry.step), opens: entry.dir.is_some_and(can_be_opened), ..item };
+                        found.push(Found { steps, trail: trail.clone(), item });
+                    }
+                }
+            }
+        }
+        for f in found.iter_mut().filter(|f| is_windows(report, &f.item)) {
+            // Its real size depends on how full the drive is.
+            let place = f.steps.split_last().and_then(|(_, before)| self.place(report, before));
+            if let Some(same) = place.and_then(|p| p.items.into_iter().find(|i| i.step == f.item.step)) {
+                f.item.size = same.size;
+            }
+        }
+        found.sort_by(|a, b| b.item.size.cmp(&a.item.size).then_with(|| a.steps.cmp(&b.steps)));
+        let all = found.len();
+        found.truncate(MOST_FOUND);
+        Search { found, all }
     }
 
     /// Where a folder or file is.
@@ -273,6 +338,14 @@ impl Known {
 
 fn can_be_opened(dir: &Dir) -> bool {
     !dir.dirs.is_empty() || !dir.big_files.is_empty()
+}
+
+/// A name the way people type it: small letters without accents.
+fn bare(name: &str) -> String {
+    let with = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿάέήίόύώϊϋΐΰς";
+    let without = "aaaaaaceeeeiiiinooooouuuuyyαεηιουωιυιυσ";
+    let bare = |c| with.chars().zip(without.chars()).find(|(w, _)| *w == c).map_or(c, |(_, plain)| plain);
+    name.to_lowercase().chars().map(|c| if c.is_ascii() { c } else { bare(c) }).collect()
 }
 
 /// A path the way it can be compared: Windows doesn't care about upper and lower case.

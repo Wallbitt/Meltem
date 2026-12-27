@@ -382,6 +382,21 @@ try {
   assert.match(await js("return document.querySelector('.block[title^=AppData]').innerHTML"), /plot safe" title="NVIDIA/, "the cache shows through");
   await js("document.querySelector('.trail button').click()");
   await until("!document.querySelector('.trail')", "the whole drive again");
+
+  // Finding things by name, from any page.
+  await js("document.querySelector('#nav-games').click()");
+  await key("f", 70, { code: "KeyF", modifiers: 2 });
+  await until("document.activeElement.id === 'find'", "the box to type in");
+  const type = (words) => js(`const box = document.querySelector('#find'); box.value = '${words}'; box.dispatchEvent(new Event('input'))`);
+  await type("FILM");
+  await until("/film\\.mkv/.test(document.querySelector('.found .rows')?.innerText)", "what was found");
+  await shot("4-find");
+  output = "";
+  await js("[...document.querySelectorAll('.found button')].find(e => /Show/.test(e.textContent)).click()");
+  await wait(300);
+  assert.match(output, /open: \/select,".*film\.mkv"/);
+  await type("");
+  assert.equal(await js("return document.querySelector('.found').hidden && !!document.querySelector('.blocks').offsetHeight"), true, "the map is back");
   const seen = (await invoke("check", { quick: false, skip: [], tempDays: 7 })).ok;
   const lookIn = async (steps) => (await invoke("look_inside", { steps, finishedAt: seen.finishedAt }));
   const walk = async (...names) => {
@@ -393,6 +408,7 @@ try {
   assert.equal((await invoke("show_on_map", { steps: full.steps, finishedAt: seen.finishedAt })).ok, null);
   for (const steps of [[], [99], [...full.steps, 99]]) assert.equal((await lookIn(steps)).error, "notListed");
   assert.equal((await invoke("look_inside", { steps: [0], finishedAt: seen.finishedAt - 1 })).error, "notListed");
+  assert.equal((await invoke("find_on_map", { words: "film", findings: [], games: [], finishedAt: seen.finishedAt - 1 })).error, "notListed");
   const cache = seen.findings.find((f) => f.kind === "shaderCache" && f.paths.some((p) => /DXCache/.test(p)));
   await invoke("clear", { chosen: [{ id: cache.id, pieces: null }], finishedAt: seen.finishedAt });
   assert(!existsSync(shaders));

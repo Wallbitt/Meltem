@@ -82,6 +82,9 @@ const preview = {
   async look_inside({ steps }) {
     return (await import("../dev/sample-map.js")).lookInside(await this.load(), steps);
   },
+  async find_on_map({ words, findings, games }) {
+    return (await import("../dev/sample-map.js")).find(await this.load(), words, findings, games);
+  },
   async show_on_map({ steps }) {
     console.info("show_on_map", steps);
   },
@@ -224,6 +227,8 @@ export const show = (path) => call("show", { path });
 /** What's in a drive or folder. `steps` are the drive's place in the report and then each folder's own step. */
 export const lookInside = (steps, { finishedAt }) => call("look_inside", { steps, finishedAt });
 export const showOnMap = (steps, { finishedAt }) => call("show_on_map", { steps, finishedAt });
+/** Finds folders and files by name, and the findings and games with these numbers. */
+export const findOnMap = (words, findings, games, { finishedAt }) => call("find_on_map", { words, findings, games, finishedAt });
 export const open = (page) => call("open", { page });
 /** Opens the browser a finding belongs to. */
 export const openBrowser = ({ id }, { finishedAt }) => call("open_browser", { id, finishedAt });

@@ -73,7 +73,7 @@ app.go = (page) => {
   draw();
   main.classList.toggle("turned", isNew);
   main.scrollTop = 0;
-  main.querySelector("h1")?.focus();
+  [...main.querySelectorAll("h1")].find((title) => title.offsetParent)?.focus();
 };
 
 // ---- Start

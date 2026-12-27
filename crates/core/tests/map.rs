@@ -189,3 +189,33 @@ fn notices_when_a_game_was_uninstalled() {
     assert_eq!(report.look_again_at_game(&pc, boats), None);
     assert!(of(&report, "Boats").is_some());
 }
+
+#[test]
+fn finds_things_by_name() {
+    let folder = tempfile::tempdir().unwrap();
+    put(folder.path(), &format!("{NVIDIA}/data"), 300 * MB);
+    let film = put(folder.path(), "C/Things/Μουσική/Holiday Film.mkv", 200 * MB);
+    put(folder.path(), "C/Things/film scraps/a.bin", 90 * MB);
+    put(folder.path(), "C/Things/film.txt", 1);
+    for n in 0..60 {
+        put(folder.path(), &format!("C/Things/many/part {n}.bin"), 21 * MB);
+    }
+    let (_, report, map) = look(folder.path(), 90 * GB);
+    let names = |words: &str| map.find(&report, words, &[], &[]).found.into_iter().map(|f| f.item.name).collect::<Vec<_>>();
+
+    assert_eq!(names("FILM"), ["Holiday Film.mkv", "film scraps"], "biggest first, without what's too small to know");
+    assert_eq!(names(" film  holi "), ["Holiday Film.mkv"], "every word counts, in any order");
+    assert_eq!(names("μουσικη"), ["Μουσική"], "accents don't matter");
+    assert_eq!((names("nowhere").len(), names("  ").len()), (0, 0));
+
+    let found = map.find(&report, "holiday", &[], &[]).found.remove(0);
+    assert_eq!((found.trail, found.item.what, found.item.size), (vec!["Things".into(), "Μουσική".into()], What::File, 200 * MB));
+    assert_eq!(map.path(&report, &found.steps).unwrap().canonicalize().unwrap(), film.canonicalize().unwrap());
+    let many = map.find(&report, "part", &[], &[]);
+    assert_eq!((many.found.len(), many.all), (50, 60));
+
+    // The screens call this one something else.
+    let nvidia = report.findings.iter().find(|f| f.kind == Kind::ShaderCache).unwrap().id;
+    let cache = map.find(&report, "graphics", &[nvidia], &[]).found;
+    assert_eq!((cache.len(), cache[0].item.name.as_str(), cache[0].item.finding, cache[0].item.is_all), (1, "DXCache", Some(nvidia), true));
+}

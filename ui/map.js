@@ -7,7 +7,7 @@ import { act } from "./details.js";
 import { button, h } from "./dom.js";
 import { driveName } from "./drives.js";
 import { actionFor, names } from "./grew.js";
-import { size, t } from "./i18n.js";
+import { count, size, t } from "./i18n.js";
 import { firstFew, row } from "./lists.js";
 import { tiles } from "./plan.js";
 import { problemLine } from "./problems.js";
@@ -65,6 +65,86 @@ async function lookInto(item) {
   if (state.page === "map" && here.steps.at(-1) === item.step && only?.opens && !known(only).isAll && others.reduce((n, i) => n + i.size, 0) < only.size / 50) await lookInto(only);
 }
 
+// ---- Finding things by name
+
+/** What's being looked for. It stays while other pages are open. */
+let query = "";
+let wantsToType = false;
+/** One letter finds everything. */
+const LEAST_LETTERS = 2;
+
+const bare = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** What goes by a name on the screens that its folder doesn't have. */
+function named(words) {
+  const wanted = bare(words).split(/\s+/);
+  const fits = (...all) => wanted.every((w) => bare(all.join(" ")).includes(w));
+  const { findings, games } = state.report;
+  return [findings.filter((f) => fits(names(f).name, names(f).kind)).map((f) => f.id), games.filter((g) => fits(g.name)).map((g) => g.id)];
+}
+
+/** The box to type in, then `around`, or what was found while there's something in the box. */
+function finder(around) {
+  const heading = h("h1", { tabIndex: -1 });
+  const status = h("p", { className: "lead", role: "status" });
+  const found = h("div", {});
+  const results = h("div", { className: "found" }, h("header", { className: "page-head" }, h("div", {}, heading, status)), found);
+  const box = h("input", { type: "search", id: "find", value: query, placeholder: `${t("map.find")} (Ctrl+F)`, "aria-label": t("map.find"), autocomplete: "off", spellcheck: false, oninput: look });
+
+  async function look() {
+    query = box.value;
+    const words = query.trim();
+    const isOn = words.length >= LEAST_LETTERS;
+    around.hidden = isOn;
+    results.hidden = !isOn;
+    if (!isOn) return;
+    heading.textContent = t("map.results", { name: words });
+    let answer;
+    try {
+      answer = await api.findOnMap(words, ...named(words), state.report);
+    } catch (problem) {
+      answer = { problem };
+    }
+    // Somebody typed on in the meantime.
+    if (box.value.trim() !== words) return;
+    if (answer.problem) {
+      status.textContent = "";
+      return found.replaceChildren(problemLine(answer.problem));
+    }
+    const shown = answer.found.filter(({ steps }) => !settings.isSkipped(state.report.drives[steps[0]]));
+    status.textContent = shown.length === 0 ? t("map.none")
+      : answer.all > answer.found.length ? t("map.foundMost", { n: count(shown.length), all: count(answer.all) }) : t("map.found", { n: shown.length });
+    found.replaceChildren(...(shown.length ? [h("article", { className: "group" }, firstFew(`find-${words}`, shown.map(foundRow), 10))] : []));
+  }
+
+  if (wantsToType) {
+    wantsToType = false;
+    // The page puts the focus on its heading first.
+    requestAnimationFrame(() => box.select());
+  }
+  look();
+  return [box, around, results];
+}
+
+function foundRow({ steps, trail, item }) {
+  const above = [driveName(state.report.drives[steps[0]]), ...trail];
+  return blockRow(item, steps, [above.join(" › ")], () => {
+    query = "";
+    goTo(steps, [...above, nameOfBlock(item)]);
+  });
+}
+
+window.addEventListener("keydown", (event) => {
+  // By its place on the keyboard, so it works with Greek letters too.
+  if (!event.ctrlKey || event.altKey || event.shiftKey || event.code !== "KeyF") return;
+  event.preventDefault();
+  if (state.job || document.querySelector("dialog[open]")) return;
+  wantsToType = state.full;
+  app.go("map");
+});
+
+// ---- The page
+
 export function map() {
   const head = (title, ...rest) => h("header", { className: "page-head" }, h("div", {}, h("h1", { tabIndex: -1 }, title), ...rest));
   if (!state.full) {
@@ -86,7 +166,7 @@ export function map() {
   const legend = h("ul", { className: "legend" }, ["programs", "games", "check", "safe", "other"].map((part) =>
     h("li", {}, h("span", { className: `key ${part}` }), t(`drives.parts.${part}`))));
 
-  return h("div", { className: "sheet" },
+  const around = h("div", { className: "around" },
     head(steps.length > 1 ? trail.at(-1) : t("map.title", { drive: trail[0] }),
       h("p", { className: "page-size" }, size(place.size)),
       h("p", { className: "lead" }, t("map.lead"))),
@@ -99,24 +179,26 @@ export function map() {
     steps.length > 1 && path,
     picture(place.items),
     legend,
-    h("article", { className: "group" }, firstFew(`map-${steps.join("-")}`, place.items.map(blockRow), 10)));
+    h("article", { className: "group" }, firstFew(`map-${steps.join("-")}`, place.items.map((item) => blockRow(item)), 10)));
+  return h("div", { className: "sheet" }, finder(around));
 }
 
 // ---- The list
 
-function blockRow(item) {
+/** `where` is said first. `lookIn` opens it. */
+function blockRow(item, steps = [...here.steps, item.step], where = [], lookIn = () => lookInto(item)) {
   const name = nameOfBlock(item);
   const { game, finding, isAll } = known(item);
   const kind = game ? t("tabs.games.name") : finding && t(`kinds.${finding.kind}.name`);
   const notes = item.what === "rest" || item.what === "unseen" ? [t(`map.${item.what}.why`)]
     : [kind && (isAll ? kind !== name && kind : t("map.partOf", { name: game?.name ?? kind })), item.what === "folder" && t("map.files", { n: item.files }), isAll && game && savedNote(game)];
-  const show = () => act(t("list.showInFolder"), () => api.showOnMap([...here.steps, item.step], state.report), t("list.showNamed", { name }));
+  const show = () => act(t("list.showInFolder"), () => api.showOnMap(steps, state.report), t("list.showNamed", { name }));
   return row({
     name: [h("span", { className: `key ${colorOf(item)}` }), " ", name],
     amount: item.size,
-    notes: notes.filter(Boolean),
+    notes: [...where, ...notes.filter(Boolean)],
     action: item.step === null ? null : [
-      item.opens && button(t("map.open"), () => lookInto(item), { "aria-label": `${t("map.open")}: ${name}` }),
+      item.opens && button(t("map.open"), lookIn, { "aria-label": `${t("map.open")}: ${name}` }),
       (isAll && actionFor({ game, finding }, name)) || show(),
     ].filter(Boolean),
   });

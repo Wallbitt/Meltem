@@ -71,3 +71,19 @@ export function lookInside(report, [first, ...steps]) {
   if (!steps.length && unseen < 0 && windows) windows.size += unseen;
   return { name: dir.name, size: items.reduce((n, i) => n + i.size, 0), items };
 }
+
+const bare = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function find(report, words, findings, games) {
+  const found = [];
+  const look = (dir, path, steps, trail) => [...dir.dirs.values()].forEach((d, step) => {
+    const here = at(path, d.name);
+    const item = { ...itemOf(report, d, here), step, opens: d.dirs.size > 0 };
+    const isAsked = item.isAll && (findings.includes(item.finding) || games.includes(item.game));
+    if (isAsked || bare(words).split(/\s+/).filter(Boolean).every((w) => bare(d.name).includes(w))) found.push({ steps: [...steps, step], trail, item });
+    look(d, here, [...steps, step], [...trail, d.name]);
+  });
+  report.drives.forEach((drive, n) => look(treeOf(report, drive), drive.path, [n], []));
+  found.sort((a, b) => b.item.size - a.item.size);
+  return { found: found.slice(0, 50), all: found.length };
+}

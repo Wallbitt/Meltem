@@ -1399,6 +1399,30 @@ td {
   padding-inline: 0.75rem;
 }
 
+.around,
+.found {
+  display: grid;
+  gap: inherit;
+  min-width: 0;
+}
+
+input[type="search"] {
+  justify-self: start;
+  width: min(24rem, 100%);
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1.5px solid var(--edge);
+  border-radius: 0.65rem;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+}
+
+input[type="search"]::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
 .blocks {
   position: relative;
   height: clamp(18rem, 58vh, 38rem);
