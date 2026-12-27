@@ -2,6 +2,7 @@
 
 import { h } from "./dom.js";
 import { percent, size, t } from "./i18n.js";
+import { isSkipped } from "./settings.js";
 import { explain, explained } from "./tips.js";
 
 const PARTS = ["programs", "games", "check", "safe", "other", "free"];
@@ -32,11 +33,11 @@ export function split(drive, report) {
 function head(d) {
   return h("div", { className: "drive-name" },
     h("strong", {}, fullName(d)),
-    isFull(d) && explained(t("drives.full"), t("explain.nearlyFull"), "tag warn"));
+    isFull(d) && explained(t("drives.full"), t("explain.nearlyFull"), "tag"));
 }
 
 const freeText = (d) =>
-  h("p", { className: "muted" }, explained(t("drives.free", { free: size(d.free), total: size(d.total) }), t("explain.gb")));
+  h("p", { className: "muted" }, t("drives.free", { free: size(d.free), total: size(d.total) }));
 
 /** Before a check: just how full each drive is. */
 export function plainDrives(drives) {
@@ -45,25 +46,23 @@ export function plainDrives(drives) {
     used.style.flexGrow = d.total - d.free;
     const free = h("span", { className: "part free" });
     free.style.flexGrow = d.free;
-    return h("li", {}, head(d), h("div", { className: "bar", "aria-hidden": "true" }, used, free),
-      freeText(d));
+    return h("li", {}, h("div", {}, head(d), freeText(d)), h("div", { className: "bar", "aria-hidden": "true" }, used, free));
   }));
 }
 
 export function splitDrives(report) {
-  const rows = report.drives.map((drive) => ({ drive, parts: split(drive, report) }));
+  const rows = report.drives.filter((d) => !isSkipped(d)).map((drive) => ({ drive, parts: split(drive, report) }));
   const share = (row, part) =>
     t("drives.share", { size: size(row.parts[part]), percent: percent(row.parts[part] / row.drive.total) });
 
-  const bars = rows.map((row) => h("li", {}, head(row.drive),
+  const bars = rows.map((row) => h("li", {}, h("div", {}, head(row.drive), freeText(row.drive)),
     h("div", { className: "bar", role: "group", "aria-label": fullName(row.drive) },
       PARTS.filter((p) => row.parts[p] > 0).map((part) => {
         const name = t(`drives.parts.${part}`);
         const block = h("span", { className: `part ${part}`, tabIndex: 0, role: "img", "aria-label": `${name}: ${share(row, part)}` });
         block.style.flexGrow = row.parts[part];
         return explain(block, () => [h("strong", {}, share(row, part)), h("br"), h("span", { className: `key ${part}` }), ` ${name}`]);
-      })),
-    freeText(row.drive)));
+      }))));
 
   const legend = h("ul", { className: "legend" }, PARTS.map((p) => h("li", {},
     h("span", { className: `key ${p}` }),

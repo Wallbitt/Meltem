@@ -157,7 +157,7 @@ pub fn find(ctx: &Context) -> Vec<Finding> {
     finder.finish()
 }
 
-/// Only what Spare Room can clear itself, without looking at anything else.
+/// Only what Meltem can clear itself, without looking at anything else.
 pub fn find_clearable(ctx: &Context) -> Vec<Finding> {
     let mut finder = Finder { ctx, found: Vec::new(), files: Vec::new(), folders: Vec::new() };
     for known in known::table(ctx.pc) {

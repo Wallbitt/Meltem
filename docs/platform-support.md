@@ -1,4 +1,4 @@
-# Spare Room: platform support and porting notes
+# Meltem: platform support and porting notes
 
 Written 27 December 2026, while the app was still being changed. Check names and paths against the code before relying on them.
 
@@ -134,7 +134,7 @@ Use a release build, and write down the PC, the date and the number of files. Cl
 | After closing | Look for processes left behind | None | None |
 
 - Version 2 was measured on 27 December 2026 on the development PC (Windows 11 Pro, build 26300) with other programs open. Repeat with `node dev/measure.mjs` and the `speed` example. Both only read.
-- Count only the WebView2 processes that belong to Spare Room. Other apps use the same program name.
+- Count only the WebView2 processes that belong to Meltem. Other apps use the same program name.
 - The 8.4 s seen once didn't hold up, but version 2 is still about 1.5 s slower than version 1. To make it faster, time the scan and the rules separately. In the rules, look first at the repeated path comparisons (`is_inside`, `is_listed`, `listed_inside`), then at `old_things`, `measure` and the file samples in `twins.rs`.
 - A full check only reads, so it's fine on a real PC. **Never test clearing on real files.** Use the tests, or a build with the `pretend` feature:
 
@@ -148,9 +148,9 @@ cargo run --release -p cleanup-core --example report
 
 ## Game launcher
 
-A separate project that hasn't been planned yet. Linux and the Steam Deck suit it better than they suit Spare Room, so decide on Linux before starting. If the answer is yes, keep finding games, starting games and system paths behind one interface per system from the first day.
+A separate project that hasn't been planned yet. Linux and the Steam Deck suit it better than they suit Meltem, so decide on Linux before starting. If the answer is yes, keep finding games, starting games and system paths behind one interface per system from the first day.
 
-It may stay open while someone plays, so memory matters much more than in Spare Room. Compare Tauri with a native window before starting, and close the window or shrink to almost nothing when a game starts.
+It may stay open while someone plays, so memory matters much more than in Meltem. Compare Tauri with a native window before starting, and close the window or shrink to almost nothing when a game starts.
 
 ## Before giving it to other people
 

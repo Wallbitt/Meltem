@@ -6,7 +6,10 @@ const choices = {
   theme: ["system", "light", "dark", "contrast"],
   colors: ["standard", "redGreen", "blueYellow", "none"],
   size: ["normal", "large", "largest"],
+  motion: ["on", "off"],
 };
+/** Clearing these has a cost most people would notice, so they start unticked. */
+const UNTICKED = ["shaderCache", "packageCache"];
 
 export function read(name, fallback) {
   try {
@@ -32,22 +35,75 @@ export function get(name) {
   return choices[name].includes(saved) ? saved : choices[name][0];
 }
 
+let changed = () => {};
+/** Calls `action` after a choice about how the app looks. */
+export const onChange = (action) => (changed = action);
+
 export function set(name, value) {
   write(name, value);
   apply();
+  changed();
 }
+
+/** Whether things on screen may move: not when Windows or the person asks for less of that. */
+export const mayMove = () => get("motion") === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function apply() {
   setLanguage(get("language"));
   for (const name of Object.keys(choices)) document.documentElement.dataset[name] = get(name);
+  // Chromium keeps the old breakpoints after the text size changes, until the container is made again.
+  const app = document.getElementById("app");
+  app.style.containerType = "normal";
+  app.getBoundingClientRect();
+  app.style.containerType = "";
 }
 
 const keptPaths = () => new Set(read("kept", []));
 export const isKept = (finding) => keptPaths().has(finding.paths[0]);
+export const kept = () => [...keptPaths()];
 
-export function keep(finding, on) {
+/** Hides something from the lists, or shows it again. */
+export function keep(path, on) {
   const paths = keptPaths();
-  if (on) paths.add(finding.paths[0]);
-  else paths.delete(finding.paths[0]);
+  if (on) paths.add(path);
+  else paths.delete(path);
   write("kept", [...paths]);
+}
+
+// ---- What to clear
+
+const keyOf = (finding) => `${finding.kind}/${finding.name}`;
+const unticked = () => new Set(read("unticked", UNTICKED));
+
+/** Whether a kind of thing starts ticked. */
+export const startsTicked = (kind) => !unticked().has(kind);
+
+export function setStartsTicked(kind, on) {
+  const kinds = unticked();
+  if (on) kinds.delete(kind);
+  else kinds.add(kind);
+  write("unticked", [...kinds]);
+  // The new choice counts for everything of this kind, also what was ticked one by one before.
+  write("chosen", Object.fromEntries(Object.entries(read("chosen", {})).filter(([key]) => !key.startsWith(`${kind}/`))));
+}
+
+/** Choices are remembered by kind and name, for the next time. */
+export const isChosen = (finding) => read("chosen", {})[keyOf(finding)] ?? startsTicked(finding.kind);
+
+export const choose = (findings, on) =>
+  write("chosen", { ...read("chosen", {}), ...Object.fromEntries(findings.map((f) => [keyOf(f), on])) });
+
+export const chooseRecommended = () => write("chosen", {});
+
+// ---- Which drives to check
+
+const skipped = () => new Set(read("skippedDrives", []));
+export const isSkipped = (drive) => skipped().has(drive.path);
+export const skippedDrives = () => [...skipped()];
+
+export function skipDrive(drive, on) {
+  const paths = skipped();
+  if (on) paths.add(drive.path);
+  else paths.delete(drive.path);
+  write("skippedDrives", [...paths]);
 }

@@ -1,6 +1,6 @@
 //! Empties the folders in `known`, and nothing else.
 //!
-//! This is the only part of Spare Room that deletes anything, so it's careful: it looks
+//! This is the only part of Meltem that deletes anything, so it's careful: it looks
 //! every folder up again, works without administrator rights, never follows links, and
 //! leaves a file alone when any program has it open.
 
@@ -27,7 +27,7 @@ pub enum Refused {
     Open,
     /// The folder isn't what it was during the check.
     Changed,
-    /// It isn't something Spare Room clears.
+    /// It isn't something Meltem clears.
     NotAllowed,
 }
 

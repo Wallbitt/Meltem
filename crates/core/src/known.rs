@@ -1,4 +1,4 @@
-//! The folders Spare Room recognises by where they are, and how each one is emptied.
+//! The folders Meltem recognises by where they are, and how each one is emptied.
 //!
 //! The list on screen and the clearing code both read this table, so nothing can be
 //! cleared that isn't written down here.

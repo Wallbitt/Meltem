@@ -119,16 +119,27 @@ const step = (text) => console.log("ok  ", text);
 try {
   await attach();
   await until("document.querySelector('#quick:not(:disabled)')", "the start page");
-  assert.equal(await js("return document.querySelectorAll('.drives li').length"), 2);
+  assert.equal(await js("return document.querySelectorAll('.drives > li').length"), 2);
   assert(existsSync(join(temp, "webview")), "settings must stay in the test folder");
   step("starts and lists the drives");
 
-  // Quick clean with nothing chosen: every file is still there.
+  // The window draws its own top.
+  const windowSize = () => js("return [outerWidth, outerHeight].join()");
+  const before = await windowSize();
+  await js("document.querySelector('#window-maximise').click()");
+  await until(`[outerWidth, outerHeight].join() !== '${before}'`, "the window to grow");
+  await js("document.querySelector('#window-maximise').click()");
+  await until(`[outerWidth, outerHeight].join() === '${before}'`, "the window to go back");
+  step("maximises and goes back");
+
+  // Quick clean, then no: every file is still there.
   await js("document.querySelector('#quick').click()");
+  await until("document.querySelector('#clear')", "what can be cleared");
+  const ticks = await js("return [...document.querySelectorAll('.kind-box')].map(i => [i.id, i.checked])");
+  assert.deepEqual(Object.fromEntries(ticks), { "kind-browserCache": true, "kind-tempFiles": true, "kind-appCache": true, "kind-shaderCache": false });
+  await js("document.querySelector('#clear').click()");
   await until("document.querySelector('dialog .choices')", "the question");
   assert.equal(await js("return document.activeElement === document.querySelector('dialog .buttons button')"), true, "the careful choice has focus");
-  const ticks = await js("return [...document.querySelectorAll('dialog input')].map(i => i.checked)");
-  assert.deepEqual(ticks, [true, true, true, false], await js("return document.querySelector('dialog').innerText"));
   await shot("1-quick-clean");
   await key("Escape", 27);
   await until("!document.querySelector('dialog')", "the window to close");
@@ -136,33 +147,30 @@ try {
   step("quick clean asks first, and Esc clears nothing");
 
   // Full check.
-  await js("document.querySelector('.big').click()");
-  await until("document.querySelector('#tab-safe')", "the results");
+  await js("document.querySelector('#nav-overview').click(); document.querySelector('#full').click()");
+  await until("document.querySelector('#nav-check .amount')", "the results");
+  await shot("2-results");
+  await js("document.querySelector('#nav-clean').click(); document.querySelectorAll('.opener[aria-expanded=false]').forEach(b => b.click())");
   const names = await js("return [...document.querySelectorAll('.rows .row-name')].map(e => e.textContent)");
   assert.deepEqual([...names].sort(), ["Google Chrome", "NVIDIA", "Windows", "Your account", "discord"].sort());
-  assert.equal(await js("return document.querySelectorAll('.rows input:checked').length"), 0, "nothing is ticked at first");
-  await shot("2-results");
-  step("full check finds the same things, with nothing ticked");
+  step("full check finds the same things");
 
   // Explanations: Tab opens them, Esc closes them, and they work on top of a window.
-  await js("document.querySelector('.about .term').focus()");
+  await js("document.querySelector('.answers .term').focus()");
   await key("Shift", 16); // a key press makes the focus count as keyboard focus
-  await js("const e = document.querySelector('.about .term'); e.blur(); e.focus()");
+  await js("const e = document.querySelector('.answers .term'); e.blur(); e.focus()");
   assert.equal(await js("return document.querySelector('#tip').matches(':popover-open')"), true, "opens on focus");
-  assert.equal(await js("return document.querySelector('.about .term').getAttribute('aria-describedby')"), "tip");
+  assert.equal(await js("return document.querySelector('.answers .term').getAttribute('aria-describedby')"), "tip");
   await key("Escape", 27);
   assert.equal(await js("return document.querySelector('#tip').matches(':popover-open')"), false, "Esc closes it");
   step("explanations open with the keyboard and close with Esc");
 
   // Clear everything that can be cleared, with the browser still open.
-  await js("document.querySelector('#tick-all').click()");
+  await js("document.querySelector('#pick-all').click()");
   await js("document.querySelector('#clear').click()");
   await until("document.querySelector('dialog .choices')", "the question");
-  await js("document.querySelector('dialog .term').click()");
-  assert.equal(await js("return document.querySelector('#tip').matches(':popover-open')"), true);
+  assert.equal(await js("return document.querySelector('#app').inert"), true, "nothing behind the question can be pressed");
   await shot("3-confirm");
-  await key("Escape", 27);
-  assert.equal(await js("return document.querySelector('dialog').open"), true, "Esc closes the explanation before the window");
   await js("document.querySelector('dialog .primary').click()");
   await until("document.querySelector('dialog .stayed')", "the result");
   const result = await js("return document.querySelector('dialog').innerText");
@@ -176,7 +184,6 @@ try {
   await js("document.querySelector('dialog .primary').click()");
   await until("!document.querySelector('dialog')", "the window to close");
   closeSync(lock);
-  await js("document.querySelector('#tick-all')?.click(); document.querySelector('.rows input:not(:checked)')?.click()");
   await js("document.querySelector('#clear').click()");
   await until("document.querySelector('dialog .primary')", "the question");
   await js("document.querySelector('dialog .primary').click()");
@@ -187,16 +194,16 @@ try {
   step("clears the browser's cache once it's closed, not its passwords");
 
   // Buttons that open something else are only logged by the test build.
-  await js("document.querySelector('#tab-check').click()");
-  assert.match(await js("return document.querySelector('#panel').innerText"), /OldFarmGame[\s\S]*Game saves inside/);
+  await js("document.querySelector('#nav-check').click()");
+  assert.match(await js("return document.querySelector('#page').innerText"), /OldFarmGame[\s\S]*Game saves inside/);
   await js("document.querySelector('.row-action button').click()");
-  await js("document.querySelector('#tab-games').click()");
+  await js("document.querySelector('#nav-games').click()");
   await js("document.querySelector('.row-action button').click()");
   await wait(300);
   assert.match(output, /open: \/select,".*OldFarmGame"/);
   assert.match(output, /open: ms-settings:appsfeatures/);
   output = "";
-  await js("document.querySelector('#tab-keep').click(); document.querySelector('.row-action button').click()");
+  await js("document.querySelector('#nav-keep').click(); document.querySelector('.row-action button').click()");
   await wait(300);
   assert.match(output, /open: ms-settings:appsfeatures/, "the list of apps");
   step("opens folders and Windows settings");
@@ -205,29 +212,30 @@ try {
   const invoke = (name, args) => js(`return window.__TAURI__.core.invoke(${JSON.stringify(name)}, ${JSON.stringify(args)}).then((r) => ({ ok: r }), (e) => ({ error: e }))`);
   assert.deepEqual(await invoke("show", { path: "C:\\Windows" }), { error: "notListed" });
   assert.deepEqual(await invoke("uninstall", { path: "C:\\Windows" }), { error: "notListed" });
-  const { finishedAt } = (await invoke("check", { quick: false })).ok;
+  const { finishedAt } = (await invoke("check", { quick: false, skip: [] })).ok;
   assert.deepEqual((await invoke("clear", { ids: [999, 0], finishedAt })).ok.results.filter((r) => !r.refused), []);
   assert.equal((await invoke("clear", { ids: [0], finishedAt: finishedAt - 1 })).error, "notListed", "numbers from an older check");
   assert(stays.every(existsSync));
   step("refuses anything that isn't in the report");
 
   // Hiding something is remembered after a restart of the page.
-  await js("document.querySelector('#tab-check').click(); [...document.querySelectorAll('#panel details button')].at(-1).click()");
+  await js("document.querySelector('#nav-check').click(); [...document.querySelectorAll('#page details button')].at(-1).click()");
   assert.equal(await js("return !!document.querySelector('.kept')"), true);
 
   // Every language, text size and theme: no missing words, nothing cut off or sticking out.
+  await js("document.querySelector('#nav-settings').click()");
   const languages = await js("return [...document.querySelectorAll('#language option')].map(o => o.value)");
-  const sizes = [[1080, 820, "normal"], [420, 700, "largest"], [760, 700, "large"]];
+  const sizes = [[1200, 820, "normal"], [420, 700, "largest"], [760, 700, "large"]];
   const wrong = [];
   for (const language of languages) {
     for (const [width, height, size] of sizes) {
       await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-      await js(`const s = document.querySelector('#language'); s.value = '${language}'; s.dispatchEvent(new Event('change')); localStorage.setItem('size', '"${size}"'); document.documentElement.dataset.size = '${size}'`);
-      for (const tab of ["safe", "check", "games", "keep"]) {
-        const problems = await js(`document.querySelector('#tab-${tab}').click();
+      await js(`document.querySelector('#nav-settings').click(); const s = document.querySelector('#language'); s.value = '${language}'; s.dispatchEvent(new Event('change')); localStorage.setItem('size', '"${size}"'); document.documentElement.dataset.size = '${size}'`);
+      for (const tab of ["overview", "clean", "check", "games", "keep", "settings"]) {
+        const problems = await js(`document.querySelector('#nav-${tab}').click(); document.querySelectorAll('.opener[aria-expanded=false]').forEach(b => b.click());
           document.querySelectorAll('details').forEach(d => d.open = true);
           const wide = document.documentElement.clientWidth;
-          const out = [...document.querySelectorAll('#app *')].filter(e => !e.closest('.scroll') && !e.closest('svg') && e.getClientRects().length && (e.getBoundingClientRect().right > wide + 1 || (e.matches('button, label, strong, .tag') && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline')));
+          const out = [...document.querySelectorAll('#app *')].filter(e => !e.closest('.scroll') && !e.closest('svg') && e.getClientRects().length && (e.getBoundingClientRect().right > wide + 1 || (e.matches('button:not(.nav), label, strong, .tag') && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline')));
           const text = document.body.innerText;
           return [...out.map(e => e.tagName + ' ' + e.className + ' ' + e.textContent.slice(0, 40)), ...(text.match(/\\{\\w+\\}|\\[[^\\]]*\\|\\w+\\]|undefined|NaN/g) ?? [])]`);
         if (problems.length) wrong.push(`${language} ${width}px ${tab}: ${problems.slice(0, 4).join(" / ")}`);
@@ -239,6 +247,11 @@ try {
   step(`fits in ${languages.length} languages, 3 window and text sizes`);
   assert.deepEqual(errors, []);
   step("no errors in the page");
+
+  const closed = new Promise((r) => app.once("exit", () => r(true)));
+  js("document.querySelector('#window-close').click()").catch(() => {});
+  assert.equal(await Promise.race([closed, wait(10000)]), true, "closing the window ends the app");
+  step("closes with its own button");
 } finally {
   app.kill();
   await wait(1000);

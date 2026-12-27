@@ -10,7 +10,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use tauri::State;
+use tauri::{State, Window};
 
 #[derive(Default)]
 struct App {
@@ -86,10 +86,14 @@ fn drives() -> Result<Vec<Drive>, Problem> {
     Ok(this_pc()?.drives)
 }
 
+/// A full check leaves out the drives in `skip`. It only looks, so leaving some out is harmless.
 #[tauri::command]
-async fn check(quick: bool, app: State<'_, App>) -> Result<Option<Report>, Problem> {
+async fn check(quick: bool, skip: Vec<PathBuf>, app: State<'_, App>) -> Result<Option<Report>, Problem> {
     let report = run(&app, move |progress| {
-        let pc = this_pc()?;
+        let mut pc = this_pc()?;
+        if !quick {
+            pc.drives.retain(|d| !skip.contains(&d.path));
+        }
         Ok(if quick { cleanup_core::quick_check(&pc, progress) } else { cleanup_core::check(&pc, progress) })
     })
     .await?;
@@ -184,12 +188,54 @@ fn explorer(what: &str) -> Result<(), Problem> {
     Ok(())
 }
 
+// The window draws its own top, so it also has to do what the buttons there say.
+
+#[tauri::command]
+fn minimise(window: Window) -> Result<(), Problem> {
+    window.minimize().map_err(|_| Problem::Failed)
+}
+
+#[tauri::command]
+fn toggle_maximise(window: Window) -> Result<(), Problem> {
+    let done = if is_maximised(window.clone())? { window.unmaximize() } else { window.maximize() };
+    done.map_err(|_| Problem::Failed)
+}
+
+#[tauri::command]
+fn is_maximised(window: Window) -> Result<bool, Problem> {
+    window.is_maximized().map_err(|_| Problem::Failed)
+}
+
+#[tauri::command]
+fn close_window(window: Window) -> Result<(), Problem> {
+    window.close().map_err(|_| Problem::Failed)
+}
+
+#[tauri::command]
+fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(App::default())
-        .invoke_handler(tauri::generate_handler![drives, check, clear, progress, cancel, show, open, uninstall])
+        .invoke_handler(tauri::generate_handler![
+            drives,
+            check,
+            clear,
+            progress,
+            cancel,
+            show,
+            open,
+            uninstall,
+            minimise,
+            toggle_maximise,
+            is_maximised,
+            close_window,
+            version
+        ])
         .run(tauri::generate_context!())
-        .expect("could not start Spare Room");
+        .expect("could not start Meltem");
 }
 
 #[cfg(test)]

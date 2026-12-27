@@ -1,19 +1,20 @@
-# Spare Room
+# Meltem
 
 A Windows app that shows what's filling up your drives, says in plain words whether you need it, and clears what comes back by itself. It's made for people who don't know their way around a PC.
 
 ## What it does
 
-- **Quick clean** clears temporary files, crash reports and caches after asking once. Graphics caches and programming downloads are on the list too, but not ticked.
+- **Quick clean** finds temporary files, crash reports and caches in a moment. Choose whole kinds of things or single programs, and it asks once more before clearing. Graphics caches and programming downloads are on the list too, but not ticked.
 - **Check my PC** looks through every drive and sorts what it finds:
-  - **Safe to clear:** files that come back by themselves. Tick what you want gone.
-  - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from old programs. It warns you about game saves or documents inside. Spare Room never deletes these.
+  - **Clean:** files that come back by themselves, ready to choose from.
+  - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from old programs. It warns you about game saves or documents inside. Meltem never deletes these.
   - **Games:** from Steam, Epic, Riot, EA, GOG and folders called "Games", with a button to uninstall.
-  - **Leave alone:** Windows and your installed programs.
+  - **What must stay:** Windows and your installed programs.
 - It shows what grew since the last check.
 - Point at any underlined word for a short explanation. Tab and Esc work too.
 - It speaks English, Greek, Spanish, Italian, German and French.
-- **Display** has bigger text, light, dark and high contrast backgrounds, and colours for red-green and blue-yellow colour blindness, or patterns without colours.
+- **Settings** has bigger text, light, dark and high contrast backgrounds, colours for red-green and blue-yellow colour
+  blindness or patterns without colours, animations on or off, what starts ticked, and which drives to check.
 
 ## How clearing stays safe
 
@@ -52,6 +53,8 @@ folder: `tauri build`. It ends up in `target\release\bundle\nsis`. It isn't sign
 | `crates/core/src/games.rs` | Finds games from the launchers' own records |
 | `src-tauri` | The desktop window |
 | `ui` | The screens. `ui/text` has every word, one file per language |
+| `ui/app.js` | The list of pages and switching between them. Each page has its own file: `overview.js`, `clean.js`, `lists.js`, `settings-page.js` |
+| `ui/clearing.js` | The window that asks, clears and says what happened |
 | `dev` | Design preview, tests for the screens, sample data and the icon script |
 | `docs/platform-support.md` | Other versions of Windows, Linux, and measurements |
 

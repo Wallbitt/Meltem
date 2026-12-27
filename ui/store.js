@@ -1,0 +1,49 @@
+// What the pages share: the latest report and what's on screen.
+
+import * as settings from "./settings.js";
+
+export const state = {
+  page: "overview",
+  drives: [],
+  report: null,
+  /** Whether the report looked at everything, or only at what quick clean needs. */
+  full: false,
+  /** The check that's running: { quick, files, bytes, stopping, show }. */
+  job: null,
+  problem: null,
+  grew: null,
+  /** True while drawing the results of a check for the first time. */
+  fresh: false,
+  order: "biggest",
+  open: new Set(),
+};
+
+/** Filled in by app.js, so pages can ask for things without knowing about each other. */
+export const app = { go: null, redraw: null };
+
+export const total = (items) => items.reduce((sum, item) => sum + item.size, 0);
+export const canClear = (f) => f.verdict === "safe" && f.how !== null && f.how !== "windows";
+
+/** The latest report, sorted into the pages that show it. */
+export function lists() {
+  const { findings = [], games = [] } = state.report ?? {};
+  const shown = findings.filter((f) => !settings.isKept(f));
+  const by = (verdict) => shown.filter((f) => f.verdict === verdict);
+  return {
+    clean: by("safe").filter(canClear),
+    byWindows: by("safe").filter((f) => !canClear(f)),
+    check: by("check"),
+    games,
+    keep: by("keep"),
+  };
+}
+
+export function setReport(report) {
+  state.report = report;
+  state.drives = report.drives;
+}
+
+/** Says something out loud for screen readers, without showing it. */
+export function say(text) {
+  document.getElementById("said").textContent = text;
+}

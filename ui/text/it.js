@@ -4,14 +4,13 @@ export default {
   language: "Italiano",
 
   app: {
-    name: "Spare Room",
+    name: "Meltem",
     title: "Scopri cosa sta riempiendo il tuo PC",
     quick: "Pulizia rapida",
     quickText: "Elimina i [file temporanei|temp] e le [cache|cache]. I programmi li ricreano quando servono.",
     full: "Controlla il mio PC",
-    fullText: "Guarda nelle tue [unità|drive] e ti dice, con parole semplici, cosa occupa tanto spazio e se ti serve.",
+    fullText: "Guarda nelle tue unità e ti dice, con parole semplici, cosa occupa tanto spazio e se ti serve.",
     promise: "Non viene eliminato nulla finché non lo decidi tu.",
-    home: "Torna all'inizio",
     again: "Controlla di nuovo",
     stop: "Interrompi",
     stopping: "Interruzione in corso",
@@ -23,9 +22,51 @@ export default {
     unreadable: "Windows non ha lasciato aprire {folders} cartelle protette, quindi le loro dimensioni non sono incluse.",
   },
 
-  display: {
-    button: "Schermo",
-    title: "Rendi più facile la lettura",
+  window: {
+    minimise: "Riduci a icona",
+    maximise: "Ingrandisci",
+    restore: "Ripristina le dimensioni della finestra",
+  },
+
+  pages: {
+    label: "Pagine",
+    overview: "Panoramica",
+    clean: "Pulizia",
+  },
+
+  home: {
+    safe: "si possono eliminare senza problemi",
+    check: "Solo tu puoi decidere",
+    biggest: "Il più grande: {name}, {size}",
+    keep: "Windows e i tuoi programmi",
+  },
+
+  /** What a page will show, before the first check. */
+  before: {
+    clean: "Qui vedrai cache, file temporanei e segnalazioni di errori che si ricreano da soli.",
+    check: "Qui vedrai le cose grandi che forse hai dimenticato, così decidi tu.",
+    games: "Qui vedrai i tuoi giochi, quanto occupano e quando hai giocato per l'ultima volta.",
+    keep: "Qui vedrai le cose grandi che servono al tuo PC, per sapere dove è finito lo spazio.",
+  },
+
+  clean: {
+    title: "Scegli cosa eliminare",
+    recommended: "Consigliati",
+    all: "Seleziona tutto",
+    none: "Deseleziona tutto",
+    chosen: "{size} selezionati",
+    nothing: "Nessuna selezione",
+    once: "Non si può annullare. Prima te lo chiederemo ancora una volta.",
+    of: "di {size}",
+    what: "Che cos'è",
+    can: "Posso eliminarlo?",
+    yes: "Sì, senza problemi",
+    after: "Cosa succede dopo",
+  },
+
+  settings: {
+    title: "Impostazioni",
+    look: "Aspetto",
     language: "Lingua",
     theme: "Sfondo",
     themes: { system: "Come Windows", light: "Chiaro", dark: "Scuro", contrast: "Contrasto elevato" },
@@ -38,7 +79,23 @@ export default {
     },
     size: "Dimensioni del testo",
     sizes: { normal: "Normale", large: "Grande", largest: "Molto grande" },
-    example: "Esempio",
+    example: "Ecco come appare il testo con queste dimensioni.",
+    motion: "Animazioni",
+    motions: { on: "Sì", off: "No" },
+    cleaning: "Pulizia",
+    ticked: "Già selezionati",
+    tickedText: "La pulizia rapida parte con questi selezionati. Puoi cambiare idea ogni volta.",
+    ask: "Chiedi prima di eliminare",
+    askText: "Sempre attivo. Non viene mai eliminato nulla senza il tuo sì.",
+    checking: "Controllo",
+    drives: "Unità da controllare",
+    drivesText: "Vale per il controllo completo. La pulizia rapida guarda sempre nei soliti posti.",
+    hidden: "Cose che hai scelto di non vedere",
+    hiddenNone: "Non hai nascosto nulla.",
+    about: "Informazioni",
+    version: "Versione {version}",
+    never: "Meltem non tocca mai i tuoi documenti, foto, video, giochi o password e non resta mai attivo in background.",
+    summaryLater: "Prima controlla il tuo PC, poi potrai copiare un riepilogo.",
   },
 
   drives: {
@@ -67,13 +124,8 @@ export default {
   },
 
   headline: {
-    safe: "Puoi eliminare {size} senza problemi.",
-    alsoCheck: "Vale la pena controllare altri {size}.",
-    onlySafe: "Non c'è altro da controllare.",
-    check: "Vale la pena controllare {size}.",
-    onlyCheck: "Non eliminare nulla di tutto questo senza prima controllare.",
     tidy: "Il tuo PC sembra in ordine.",
-    nothing: "Spare Room non ha trovato nulla di grande da eliminare.",
+    nothing: "Meltem non ha trovato nulla di grande da eliminare.",
   },
 
   tabs: {
@@ -84,27 +136,23 @@ export default {
     },
     check: {
       name: "Da controllare",
-      text: "Forse queste cose non ti servono, ma solo tu puoi saperlo. Spare Room non le elimina mai. Apri la cartella e guarda prima di decidere.",
-      empty: "Qui non c'è nulla. Spare Room non ha trovato nulla di grande che sembri dimenticato.",
+      text: "Forse queste cose non ti servono, ma solo tu puoi saperlo. Meltem non le elimina mai. Apri la cartella e guarda prima di decidere.",
+      empty: "Qui non c'è nulla. Meltem non ha trovato nulla di grande che sembri dimenticato.",
     },
     games: {
       name: "Giochi",
-      text: "Tutti i giochi trovati da Spare Room. Per togliere un gioco, disinstallalo. Se elimini la sua cartella, può restare qualcosa.",
+      text: "Tutti i giochi trovati da Meltem. Per togliere un gioco, disinstallalo. Se elimini la sua cartella, può restare qualcosa.",
       empty: "Nessun gioco trovato.",
     },
     keep: {
-      name: "Da non toccare",
+      name: "Deve restare",
       text: "Occupano molto spazio, ma servono al tuo PC. Sono qui per farti sapere dove è finito lo spazio.",
       empty: "Qui non c'è nulla.",
     },
   },
 
   list: {
-    tickAll: "Seleziona tutto",
-    tickNone: "Deseleziona tutto",
     tick: "Elimina {name}",
-    ticked: { one: "{n} elemento selezionato", other: "{n} elementi selezionati" },
-    clear: "Elimina {size}",
     showInFolder: "Mostra nella cartella",
     showNamed: "Mostra {name} nella sua cartella",
     showAll: "Mostra tutto ({n})",
@@ -138,9 +186,8 @@ export default {
 
   clear: {
     title: "Eliminare {size}?",
-    pick: "Scegli cosa eliminare",
     yours: "I tuoi documenti, foto, giochi e password restano.",
-    forever: "I file non passano dal [Cestino|recycleBin], quindi non si può tornare indietro.",
+    forever: "I file non passano dal Cestino, quindi non si può tornare indietro.",
     no: "Tieni tutto",
     yes: "Elimina {size}",
     working: "Eliminazione in corso",
@@ -155,7 +202,7 @@ export default {
     stayed: "Cosa non è stato eliminato",
     open: "{name}: chiudi prima il programma, poi riprova. Potrebbe essere ancora aperto vicino all'orologio.",
     changed: "{name}: qualcosa è cambiato dopo il controllo. Prima controlla di nuovo.",
-    notAllowed: "{name}: Spare Room non può eliminare questi dati.",
+    notAllowed: "{name}: Meltem non può eliminare questi dati.",
     inUse: "{name}: un programma aperto sta usando {size}.",
     denied: "{name}: Windows o il tuo antivirus sta proteggendo {size}.",
   },
@@ -163,7 +210,7 @@ export default {
   summary: {
     button: "Copia un riepilogo",
     done: "Copiato",
-    title: "Riepilogo di Spare Room, {date}",
+    title: "Riepilogo di Meltem, {date}",
     hint: "Solo totali, senza nomi di file. Utile da inviare a chi ti sta aiutando.",
   },
 
@@ -180,12 +227,12 @@ export default {
     },
     crashReports: {
       name: "Segnalazioni di errori",
-      what: "Note salvate da Windows quando un programma [si è chiuso per un errore|crash].",
+      what: "Note salvate da Windows quando un programma si è chiuso per un errore.",
       after: "non cambia nulla, a meno che chi ti sta aiutando non te le abbia chieste.",
     },
     browserCache: {
       name: "Cache del browser",
-      what: "Copie di immagini e pagine che il tuo [browser|browser] conserva dai siti che hai visitato.",
+      what: "Copie di immagini e pagine che il tuo browser conserva dai siti che hai visitato.",
       after: "i siti si caricano un po' più lentamente la prima volta. Non dovrai accedere di nuovo.",
     },
     appCache: {
@@ -195,32 +242,32 @@ export default {
     },
     windowsUpdate: {
       name: "Download di Windows Update",
-      what: "[Aggiornamenti|update] che Windows ha già scaricato.",
+      what: "Aggiornamenti che Windows ha già scaricato.",
       after: "Windows li scarica di nuovo se gli servono.",
     },
     packageCache: {
       name: "Download per programmare",
-      what: "Componenti scaricati dagli strumenti per [creare programmi|coding].",
+      what: "Componenti scaricati dagli strumenti per creare programmi.",
       after: "gli strumenti li scaricano di nuovo, e per farlo serve internet.",
     },
     buildOutput: {
       name: "File di compilazione",
-      what: "Si creano da soli quando si [compila|build] un programma o un gioco. Il progetto vero e proprio è salvato a parte.",
+      what: "Si creano da soli quando si compila un programma o un gioco. Il progetto vero e proprio è salvato a parte.",
       after: "la prossima compilazione richiede più tempo. Prima di eliminare, copia altrove i programmi già finiti.",
     },
     recycleBin: {
       name: "Cestino",
-      what: "Cose che hai già eliminato. Occupano spazio finché non svuoti il [Cestino|recycleBin].",
+      what: "Cose che hai già eliminato. Occupano spazio finché non svuoti il Cestino.",
       after: "spariscono per sempre, quindi controlla prima se vuoi recuperare qualcosa.",
     },
     oldWindows: {
       name: "La tua versione precedente di Windows",
-      what: "Windows conserva per un po' la vecchia versione dopo un grande [aggiornamento|update].",
+      what: "Windows conserva per un po' la vecchia versione dopo un grande aggiornamento.",
       after: "non puoi tornare alla vecchia versione.",
     },
     phoneBackup: {
       name: "Backup del telefono",
-      what: "[Backup|backup] di un iPhone o iPad, fatti su questo PC.",
+      what: "Backup di un iPhone o iPad, fatti su questo PC.",
       after: "il backup è perso per sempre. Potrebbe essere l'unica copia di vecchie foto o messaggi.",
     },
     driverFiles: {
@@ -245,7 +292,7 @@ export default {
     },
     installer: {
       name: "Vecchi programmi di installazione",
-      what: "[Programmi di installazione|installer] nella cartella Download, che hanno più di un mese.",
+      what: "Programmi di installazione nella cartella Download, che hanno più di un mese.",
       after: "il programma installato continua a funzionare.",
     },
     copies: {
@@ -269,7 +316,7 @@ export default {
       after: "perderesti i tuoi file. Elimina solo quello che conosci.",
     },
     unknown: {
-      name: "Cartelle grandi che Spare Room non riconosce",
+      name: "Cartelle grandi che Meltem non riconosce",
       what: "Occupano molto spazio, ma nulla indica a cosa servono.",
       after: "dipende da cosa c'è dentro, quindi guarda prima.",
     },
@@ -280,7 +327,7 @@ export default {
     },
     windows: {
       name: "Windows",
-      what: "[Windows|windows] stesso.",
+      what: "Windows stesso.",
       after: "il tuo PC smette di funzionare.",
     },
     programs: {
@@ -320,25 +367,14 @@ export default {
   /** A few words each, for someone who has never used a PC much. */
   explain: {
     archive: "Tanti file riuniti in uno solo che occupa meno, come un .zip o un .rar.",
-    backup: "Una copia di riserva, nel caso si perda l'originale.",
-    browser: "Il programma con cui apri i siti web, come Chrome o Edge.",
-    build: "Trasformare il codice in un programma che si può avviare.",
     cache: "Copie che un programma conserva per aprirsi più in fretta. Poi ne crea di nuove.",
-    coding: "Creare le proprie app, i propri giochi o siti web.",
-    crash: "Il programma ha smesso di funzionare e si è chiuso da solo.",
     discImage: "Un intero CD o DVD salvato in un unico file.",
-    drive: "Dove si trovano i tuoi file, anche quando il PC è spento.",
     driver: "Aiuta Windows a comunicare con un componente del PC.",
-    gb: "I GB misurano le dimensioni. Un film occupa circa 5 GB, un gioco grande circa 100.",
     gpu: "Il componente del PC che disegna giochi e video.",
-    installer: "Il file che apri una volta sola per mettere un programma sul PC.",
     programData: "Impostazioni e file che un programma conserva per sé.",
     ram: "Serve al PC per tenere pronti i programmi aperti. Si svuota quando lo spegni.",
-    recycleBin: "Dove i file eliminati restano finché non lo svuoti.",
     shader: "Piccole istruzioni che disegnano luci, colori e ombre nei giochi.",
     temp: "File che servono a un programma solo mentre lavora.",
-    update: "Correzioni e novità per Windows.",
-    windows: "Il sistema che fa funzionare il PC e tutti i tuoi programmi.",
     nearlyFull: "A Windows serve un po' di spazio libero per aggiornarsi e restare veloce.",
     other: "File troppo piccoli per l'elenco e cartelle che Windows non lascia aprire.",
     uninstallSteam: "Si apre Steam e ti chiede conferma lì.",
@@ -349,10 +385,10 @@ export default {
 
   problems: {
     title: "Non ha funzionato",
-    busy: "Spare Room sta ancora facendo altro. Aspetta un momento e riprova.",
-    failed: "Qualcosa è andato storto e Spare Room si è dovuto fermare. Riprova.",
+    busy: "Meltem sta ancora facendo altro. Aspetta un momento e riprova.",
+    failed: "Qualcosa è andato storto e Meltem si è dovuto fermare. Riprova.",
     notListed: "Non è presente nell'ultimo controllo. Prima controlla di nuovo.",
     gone: "Non c'è più. Potrebbe essere stato spostato o eliminato dopo il controllo.",
-    noDrives: "Windows non ha mostrato nessuna unità. Chiudi Spare Room e riaprilo.",
+    noDrives: "Windows non ha mostrato nessuna unità. Chiudi Meltem e riaprilo.",
   },
 };

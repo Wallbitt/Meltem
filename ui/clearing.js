@@ -1,14 +1,13 @@
 // The window that asks before clearing, shows progress, and says honestly what happened.
 
+import { amount } from "./amount.js";
 import * as api from "./api.js";
-import { button, h } from "./dom.js";
-import { has, rich, size, t } from "./i18n.js";
+import { button, h, icon } from "./dom.js";
+import { has, size, t } from "./i18n.js";
 import { driveName } from "./drives.js";
+import { logo } from "./scene.js";
+import { total } from "./store.js";
 
-const total = (list) => list.reduce((sum, f) => sum + f.size, 0);
-
-/** Clearing these has a cost most people would notice, so quick clean leaves them unticked. */
-const UNTICKED = ["shaderCache", "packageCache"];
 const REPORT_FROM = 2 ** 20;
 
 /** Some names are the same on every PC and get translated. The rest are the folder's own. */
@@ -18,60 +17,47 @@ const fullNameOf = (f) =>
   ["tempFiles", "crashReports"].includes(f.kind) ? t(`kinds.${f.kind}.name`) : `${nameOf(f)} (${t(`kinds.${f.kind}.name`)})`;
 
 /** Asks about `findings` from `report`. Resolves to the new report, or null if nothing was cleared. */
-export function askAndClear(report, findings, { quick = false } = {}) {
-  const dialog = h("dialog", { className: "window", "aria-labelledby": "window-title" });
+export function askAndClear(report, findings) {
+  const dialog = h("dialog", { className: "window", "aria-labelledby": "window-title", "aria-modal": "true" });
+  const shade = h("div", { className: "shade" });
+  const behind = document.getElementById("app");
   let result = null;
   let working = false;
   let finish;
   const closed = new Promise((resolve) => (finish = resolve));
 
-  dialog.addEventListener("cancel", (event) => working && event.preventDefault());
-  dialog.addEventListener("close", () => {
+  // Not showModal(): that would also switch off the buttons that minimise and close the app.
+  const onEscape = (event) => event.key === "Escape" && !working && close();
+  const close = () => {
+    window.removeEventListener("keydown", onEscape);
+    behind.inert = false;
+    shade.remove();
     dialog.remove();
     finish(result);
-  });
-  const close = () => dialog.close();
+  };
   const fill = (...content) => dialog.replaceChildren(...h("div", {}, ...content).childNodes);
-  const title = (text) => h("h2", { id: "window-title", tabIndex: -1 }, text);
+  const title = (...text) => h("h2", { id: "window-title", tabIndex: -1 }, ...text);
 
   function ask() {
-    const kinds = [...Map.groupBy(findings, (f) => f.kind)]
-      .map(([kind, items]) => ({ kind, items, ticked: !quick || !UNTICKED.includes(kind) }))
-      .sort((a, b) => b.ticked - a.ticked || total(b.items) - total(a.items));
-    const chosen = () => kinds.filter((k) => k.ticked).flatMap((k) => k.items);
-
-    const heading = title("");
-    const go = button("", () => run(chosen()), { className: "primary" });
-    const update = () => {
-      const amount = total(chosen());
-      heading.textContent = amount ? t("clear.title", { size: size(amount) }) : t("clear.pick");
-      go.textContent = t("clear.yes", { size: size(amount) });
-      go.disabled = !amount;
-    };
-    update();
-
-    const rows = kinds.map((k, i) => {
-      const words = [
-        h("span", { className: "choice-name" }, h("strong", {}, t(`kinds.${k.kind}.name`)), h("strong", {}, size(total(k.items)))),
-        h("span", { className: "muted" }, t(`kinds.${k.kind}.after`).replace(/^./u, (c) => c.toLocaleUpperCase())),
-      ];
-      if (!quick) return h("li", { className: "choice" }, h("div", { className: "choice-text" }, words, h("span", { className: "muted" }, k.items.map(nameOf).filter((n) => n !== t("names.you")).join(", "))));
-      const box = h("input", { type: "checkbox", id: `choice-${i}`, checked: k.ticked, onchange: () => { k.ticked = box.checked; update(); } });
-      return h("li", { className: "choice" }, box, h("label", { className: "choice-text", htmlFor: box.id }, words));
-    });
+    const kinds = [...Map.groupBy(findings, (f) => f.kind)].sort(([, a], [, b]) => total(b) - total(a));
+    const amount = size(total(findings));
     const no = button(t("clear.no"), close);
     fill(
-      heading,
-      h("ul", { className: "choices" }, rows),
-      h("p", {}, t("clear.yours"), " ", rich("clear.forever")),
-      h("div", { className: "buttons" }, no, go),
+      title(t("clear.title", { size: amount })),
+      h("ul", { className: "choices" }, kinds.map(([kind, items]) => h("li", {},
+        icon(kind),
+        h("div", {}, h("strong", {}, t(`kinds.${kind}.name`)),
+          h("p", { className: "muted" }, items.map(nameOf).filter((n) => n !== t("names.you")).join(", "))),
+        h("strong", { className: "row-size" }, size(total(items)))))),
+      h("p", {}, t("clear.yours"), " ", t("clear.forever")),
+      h("div", { className: "buttons" }, no, button(t("clear.yes", { size: amount }), () => run(findings), { className: "primary" })),
     );
     no.focus();
   }
 
   async function run(chosen) {
     working = true;
-    const amount = total(chosen);
+    const all = total(chosen);
     const done = h("span", { className: "fill" });
     const soFar = h("p", { className: "muted counter" }, t("clear.soFar", { size: size(0) }));
     const bar = h("div", { className: "progress", role: "progressbar", "aria-label": t("clear.working"), "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" }, done);
@@ -86,7 +72,7 @@ export function askAndClear(report, findings, { quick = false } = {}) {
     const timer = setInterval(async () => {
       const now = await api.progress().catch(() => null);
       if (!now) return;
-      const part = Math.min(100, Math.round((now.bytes / amount) * 100));
+      const part = Math.min(100, Math.round((now.bytes / all) * 100));
       done.style.width = `${part}%`;
       bar.setAttribute("aria-valuenow", String(part));
       soFar.textContent = t("clear.soFar", { size: size(now.bytes) });
@@ -114,8 +100,12 @@ export function askAndClear(report, findings, { quick = false } = {}) {
     });
     const drives = after.drives.filter((d) => chosen.some((f) => f.paths[0].startsWith(d.path)));
     const words = freed < REPORT_FROM ? "clear.doneNone" : stopped ? "clear.stopped" : "clear.done";
-    const heading = title(t(words, { size: size(freed) }));
+    // The size counts up inside the sentence, wherever the language puts it.
+    const [before, rest] = t(words, { size: "\n" }).split("\n");
+    const heading = rest === undefined ? title(before) : title(before, amount(freed, { grow: true }), rest);
+    if (rest !== undefined) heading.setAttribute("aria-label", t(words, { size: size(freed) }));
     fill(
+      freed >= REPORT_FROM && h("div", { className: "well-done" }, logo()),
       heading,
       freed >= REPORT_FROM && drives.map((d) => h("p", {}, t("clear.freeNow", { drive: driveName(d), free: size(d.free) }))),
       stayed.length > 0 && h("div", {}, h("h3", {}, t("clear.stayed")), h("ul", { className: "stayed" }, stayed.map((s) => h("li", {}, s)))),
@@ -129,14 +119,16 @@ export function askAndClear(report, findings, { quick = false } = {}) {
     fill(title(t("problems.title")), h("p", {}, problemText(problem)), h("div", { className: "buttons" }, button(t("app.close"), close)));
   }
 
-  document.body.append(dialog);
-  dialog.showModal();
-  if (findings.length) ask();
-  else {
-    fill(title(t("clear.nothing")), h("p", {}, t("clear.nothingText")), h("div", { className: "buttons" }, button(t("app.close"), close, { className: "primary" })));
-  }
+  behind.inert = true;
+  document.body.append(shade, dialog);
+  dialog.show();
+  window.addEventListener("keydown", onEscape);
+  ask();
   return closed;
 }
 
 export const problemText = (problem) =>
   t(["busy", "failed", "notListed", "gone"].includes(problem) ? `problems.${problem}` : "problems.failed");
+
+/** Says what went wrong, if anything did. */
+export const problemLine = (problem) => problem !== null && h("p", { className: "problem", role: "alert" }, problemText(problem));

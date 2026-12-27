@@ -48,9 +48,9 @@ try {
   await wait(15);
   const b = now();
   console.log(`idle: ${b.mb} MB in ${b.processes} processes, ${(((b.cpu - a.cpu) / 15) * 100).toFixed(1)}% of one processor core`);
-  await js("document.querySelector('.big').click()");
+  await js("document.querySelector('#full').click()");
   let most = 0;
-  while (!(await js("!!document.querySelector('#tab-safe')"))) most = Math.max(most, now().mb);
+  while (!(await js("!!document.querySelector('#nav-check .amount')"))) most = Math.max(most, now().mb);
   console.log(`during a full check: up to ${most} MB`);
   await wait(20);
   console.log(`after a check: ${now().mb} MB`);

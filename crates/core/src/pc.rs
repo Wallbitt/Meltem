@@ -1,4 +1,4 @@
-//! What Spare Room needs to know about the PC before it starts.
+//! What Meltem needs to know about the PC before it starts.
 
 use crate::games::{self, App};
 use crate::places::Places;

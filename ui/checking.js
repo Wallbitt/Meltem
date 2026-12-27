@@ -1,0 +1,78 @@
+// Runs checks and shows how far they are. Only one runs at a time.
+
+import * as api from "./api.js";
+import { button, h } from "./dom.js";
+import * as history from "./history.js";
+import { count, size, t } from "./i18n.js";
+import * as settings from "./settings.js";
+import { app, setReport, state, total } from "./store.js";
+
+/** How far the running check is. It keeps itself up to date while it's on screen. */
+export function progress() {
+  const { job } = state;
+  const used = total(state.drives.filter((d) => !settings.isSkipped(d)).map((d) => ({ size: d.total - d.free })));
+  const title = t(job.quick ? "app.lookingQuick" : "app.looking");
+  const counter = h("p", { className: "counter" });
+  const fill = h("span", { className: "fill" });
+  const bar = h("div", { className: `progress ${job.quick ? "unsure" : ""}`, role: "progressbar", "aria-label": title }, fill);
+  const stop = button(t(job.stopping ? "app.stopping" : "app.stop"), () => {
+    job.stopping = stop.disabled = true;
+    stop.textContent = t("app.stopping");
+    api.cancel();
+  }, { id: "stop", disabled: job.stopping });
+  job.show = () => {
+    counter.textContent = t("app.counter", { files: count(job.files), size: size(job.bytes) });
+    // Some files are listed twice and add up to more than the drive holds, so stop short of the end.
+    if (job.quick) return;
+    const part = Math.min(99, Math.round((job.bytes / used) * 100));
+    fill.style.width = `${part}%`;
+    bar.setAttribute("aria-valuenow", String(part));
+  };
+  job.show();
+  return [bar, counter, stop];
+}
+
+/** Resolves to whether the check finished. */
+async function look(quick) {
+  if (state.job) return false;
+  const job = (state.job = { quick, files: 0, bytes: 0, stopping: false, show: null });
+  state.problem = null;
+  app.redraw("stop");
+  const timer = setInterval(async () => {
+    const now = await api.progress().catch(() => null);
+    if (state.job !== job || !now) return;
+    Object.assign(job, now);
+    job.show();
+  }, 150);
+  try {
+    const report = await api.check(quick, settings.skippedDrives());
+    if (!report) return false;
+    setReport(report);
+    state.full = !quick;
+    state.open.clear();
+    return true;
+  } catch (problem) {
+    state.problem = problem;
+    return false;
+  } finally {
+    clearInterval(timer);
+    state.job = null;
+  }
+}
+
+export async function quickClean() {
+  // A full check found everything a quick one would, and clearing looks again anyway.
+  if (state.full) return app.go("clean");
+  const from = state.page;
+  if ((await look(true)) && state.page === from) app.go("clean");
+  else app.redraw("quick");
+}
+
+export async function fullCheck() {
+  if (!(await look(false))) return app.redraw("full");
+  state.grew = history.compare(state.report);
+  history.remember(state.report);
+  state.fresh = true;
+  app.go(state.page);
+  state.fresh = false;
+}

@@ -65,13 +65,29 @@ const preview = {
   async uninstall(what) {
     console.info("uninstall", what);
   },
+  async version() {
+    return "0.0.0";
+  },
+  async minimise() {
+    console.info("minimise");
+  },
+  async toggle_maximise() {
+    this.maximised = !this.maximised;
+    window.dispatchEvent(new Event("resize"));
+  },
+  async is_maximised() {
+    return this.maximised ?? false;
+  },
+  async close_window() {
+    console.info("close");
+  },
 };
 
 const call = (name, args = {}) => (tauri ? tauri.invoke(name, args) : preview[name](args));
 
 export const drives = () => call("drives");
-/** Resolves to the report, or null if it was stopped. */
-export const check = (quick) => call("check", { quick });
+/** Resolves to the report, or null if it was stopped. A full check leaves out the drives in `skip`. */
+export const check = (quick, skip = []) => call("check", { quick, skip });
 /** Clears findings of a report by their number. Resolves to what happened and the new report. */
 export const clear = (ids, { finishedAt }) => call("clear", { ids, finishedAt });
 export const progress = () => call("progress");
@@ -79,3 +95,8 @@ export const cancel = () => call("cancel");
 export const show = (path) => call("show", { path });
 export const open = (page) => call("open", { page });
 export const uninstall = (path) => call("uninstall", { path });
+export const version = () => call("version");
+export const minimise = () => call("minimise");
+export const toggleMaximise = () => call("toggle_maximise");
+export const isMaximised = () => call("is_maximised");
+export const closeWindow = () => call("close_window");

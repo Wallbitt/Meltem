@@ -4,14 +4,13 @@ export default {
   language: "Deutsch",
 
   app: {
-    name: "Spare Room",
+    name: "Meltem",
     title: "Sehen Sie, was Ihren PC füllt",
     quick: "Schnell aufräumen",
     quickText: "Löscht [temporäre Dateien|temp] und [Caches|cache]. Programme legen sie bei Bedarf neu an.",
     full: "Meinen PC prüfen",
-    fullText: "Sieht Ihre [Laufwerke|drive] durch und sagt Ihnen verständlich, was viel Platz braucht und ob Sie es noch brauchen.",
+    fullText: "Sieht Ihre Laufwerke durch und sagt Ihnen verständlich, was viel Platz braucht und ob Sie es noch brauchen.",
     promise: "Gelöscht wird erst, wenn Sie zustimmen.",
-    home: "Startseite",
     again: "Erneut prüfen",
     stop: "Abbrechen",
     stopping: "Wird abgebrochen",
@@ -23,9 +22,51 @@ export default {
     unreadable: "Geschützte Ordner, die Windows nicht geöffnet hat: {folders}. Ihre Größe ist nicht mitgezählt.",
   },
 
-  display: {
-    button: "Anzeige",
-    title: "Besser lesbar machen",
+  window: {
+    minimise: "Minimieren",
+    maximise: "Maximieren",
+    restore: "Fenstergröße wiederherstellen",
+  },
+
+  pages: {
+    label: "Seiten",
+    overview: "Übersicht",
+    clean: "Aufräumen",
+  },
+
+  home: {
+    safe: "können gefahrlos gelöscht werden",
+    check: "Das können nur Sie entscheiden",
+    biggest: "Am größten: {name}, {size}",
+    keep: "Windows und Ihre Programme",
+  },
+
+  /** What a page will show, before the first check. */
+  before: {
+    clean: "Hier erscheinen Caches, temporäre Dateien und Absturzberichte, die von selbst wiederkommen.",
+    check: "Hier erscheinen große Dinge, die Sie vielleicht vergessen haben. Sie entscheiden.",
+    games: "Hier erscheinen Ihre Spiele, ihre Größe und wann Sie zuletzt gespielt haben.",
+    keep: "Hier erscheinen die großen Dinge, die Ihr PC braucht. So sehen Sie, wo der Platz geblieben ist.",
+  },
+
+  clean: {
+    title: "Wählen Sie aus, was gelöscht wird",
+    recommended: "Empfohlen",
+    all: "Alle auswählen",
+    none: "Nichts auswählen",
+    chosen: "{size} ausgewählt",
+    nothing: "Nichts ausgewählt",
+    once: "Das lässt sich nicht rückgängig machen. Sie werden vorher noch einmal gefragt.",
+    of: "von {size}",
+    what: "Was ist das?",
+    can: "Kann ich es löschen?",
+    yes: "Ja, gefahrlos",
+    after: "Was danach passiert",
+  },
+
+  settings: {
+    title: "Einstellungen",
+    look: "Aussehen",
     language: "Sprache",
     theme: "Hintergrund",
     themes: { system: "Wie in Windows", light: "Hell", dark: "Dunkel", contrast: "Hoher Kontrast" },
@@ -38,7 +79,23 @@ export default {
     },
     size: "Textgröße",
     sizes: { normal: "Normal", large: "Groß", largest: "Sehr groß" },
-    example: "Beispiel",
+    example: "So sieht Text in dieser Größe aus.",
+    motion: "Animationen",
+    motions: { on: "An", off: "Aus" },
+    cleaning: "Aufräumen",
+    ticked: "Von Anfang an ausgewählt",
+    tickedText: "Das ist beim schnellen Aufräumen schon ausgewählt. Sie können es jedes Mal ändern.",
+    ask: "Vor dem Löschen fragen",
+    askText: "Immer an. Ohne Ihr Ja wird nie etwas gelöscht.",
+    checking: "Prüfung",
+    drives: "Laufwerke, die geprüft werden",
+    drivesText: "Das gilt für die vollständige Prüfung. Das schnelle Aufräumen sucht immer an den üblichen Stellen.",
+    hidden: "Was Sie ausgeblendet haben",
+    hiddenNone: "Sie haben nichts ausgeblendet.",
+    about: "Info",
+    version: "Version {version}",
+    never: "Meltem rührt Ihre Dokumente, Fotos, Videos, Spiele und Passwörter nie an und läuft nie im Hintergrund.",
+    summaryLater: "Prüfen Sie zuerst Ihren PC, dann können Sie eine Zusammenfassung kopieren.",
   },
 
   drives: {
@@ -67,13 +124,8 @@ export default {
   },
 
   headline: {
-    safe: "{size} können Sie gefahrlos löschen.",
-    alsoCheck: "Weitere {size} sind einen Blick wert.",
-    onlySafe: "Um mehr müssen Sie sich nicht kümmern.",
-    check: "{size} sind einen Blick wert.",
-    onlyCheck: "Löschen Sie nichts davon, ohne vorher nachzusehen.",
     tidy: "Ihr PC sieht aufgeräumt aus.",
-    nothing: "Spare Room hat nichts Großes zum Löschen gefunden.",
+    nothing: "Meltem hat nichts Großes zum Löschen gefunden.",
   },
 
   tabs: {
@@ -84,27 +136,23 @@ export default {
     },
     check: {
       name: "Einen Blick wert",
-      text: "Vielleicht brauchen Sie das nicht mehr, aber das wissen nur Sie. Spare Room löscht hier nie etwas. Öffnen Sie den Ordner und sehen Sie nach, bevor Sie entscheiden.",
-      empty: "Hier ist nichts. Spare Room hat nichts Großes gefunden, das vergessen aussieht.",
+      text: "Vielleicht brauchen Sie das nicht mehr, aber das wissen nur Sie. Meltem löscht hier nie etwas. Öffnen Sie den Ordner und sehen Sie nach, bevor Sie entscheiden.",
+      empty: "Hier ist nichts. Meltem hat nichts Großes gefunden, das vergessen aussieht.",
     },
     games: {
       name: "Spiele",
-      text: "Alle Spiele, die Spare Room gefunden hat. Um ein Spiel zu entfernen, deinstallieren Sie es. Wird nur der Ordner gelöscht, können Reste bleiben.",
+      text: "Alle Spiele, die Meltem gefunden hat. Um ein Spiel zu entfernen, deinstallieren Sie es. Wird nur der Ordner gelöscht, können Reste bleiben.",
       empty: "Keine Spiele gefunden.",
     },
     keep: {
-      name: "Nicht anfassen",
+      name: "Muss bleiben",
       text: "Das hier ist groß, aber Ihr PC braucht es. So sehen Sie, wo der Platz geblieben ist.",
       empty: "Hier ist nichts.",
     },
   },
 
   list: {
-    tickAll: "Alle auswählen",
-    tickNone: "Auswahl aufheben",
     tick: "Löschen: {name}",
-    ticked: { one: "{n} Eintrag ausgewählt", other: "{n} Einträge ausgewählt" },
-    clear: "{size} löschen",
     showInFolder: "Im Ordner anzeigen",
     showNamed: "Im Ordner anzeigen: {name}",
     showAll: "Alle {n} anzeigen",
@@ -138,9 +186,8 @@ export default {
 
   clear: {
     title: "{size} löschen?",
-    pick: "Wählen Sie aus, was gelöscht werden soll",
     yours: "Ihre Dokumente, Fotos, Spiele und Passwörter bleiben.",
-    forever: "Das kommt nicht in den [Papierkorb|recycleBin] und lässt sich nicht rückgängig machen.",
+    forever: "Das kommt nicht in den Papierkorb und lässt sich nicht rückgängig machen.",
     no: "Alles behalten",
     yes: "{size} löschen",
     working: "Wird gelöscht",
@@ -155,7 +202,7 @@ export default {
     stayed: "Was geblieben ist",
     open: "{name}: Bitte zuerst schließen, dann noch einmal versuchen. Vielleicht läuft das Programm noch unten neben der Uhr.",
     changed: "{name}: Seit der Prüfung hat sich etwas geändert. Bitte zuerst erneut prüfen.",
-    notAllowed: "{name}: Das kann Spare Room nicht löschen.",
+    notAllowed: "{name}: Das kann Meltem nicht löschen.",
     inUse: "{name}: Ein offenes Programm benutzt gerade {size}.",
     denied: "{name}: Windows oder Ihr Virenschutz schützt {size}.",
   },
@@ -163,7 +210,7 @@ export default {
   summary: {
     button: "Zusammenfassung kopieren",
     done: "Kopiert",
-    title: "Spare Room: Zusammenfassung vom {date}",
+    title: "Meltem: Zusammenfassung vom {date}",
     hint: "Nur Gesamtgrößen, keine Dateinamen. Praktisch zum Verschicken, wenn Ihnen jemand hilft.",
   },
 
@@ -180,12 +227,12 @@ export default {
     },
     crashReports: {
       name: "Absturzberichte",
-      what: "Notizen, die Windows gespeichert hat, als ein Programm [abgestürzt|crash] ist.",
+      what: "Notizen, die Windows gespeichert hat, als ein Programm abgestürzt ist.",
       after: "nichts ändert sich, es sei denn, jemand braucht sie, um Ihnen zu helfen.",
     },
     browserCache: {
       name: "Browser-Caches",
-      what: "Kopien von Bildern und Seiten, die Ihr [Browser|browser] von besuchten Websites aufbewahrt.",
+      what: "Kopien von Bildern und Seiten, die Ihr Browser von besuchten Websites aufbewahrt.",
       after: "Websites laden beim ersten Mal etwas langsamer. Sie bleiben angemeldet.",
     },
     appCache: {
@@ -195,32 +242,32 @@ export default {
     },
     windowsUpdate: {
       name: "Downloads von Windows Update",
-      what: "[Updates|update], die Windows schon heruntergeladen hat.",
+      what: "Updates, die Windows schon heruntergeladen hat.",
       after: "Windows lädt sie bei Bedarf noch einmal herunter.",
     },
     packageCache: {
       name: "Downloads zum Programmieren",
-      what: "Bausteine, die Werkzeuge zum [Programmieren|coding] heruntergeladen haben.",
+      what: "Bausteine, die Werkzeuge zum Programmieren heruntergeladen haben.",
       after: "die Werkzeuge laden sie noch einmal herunter. Dafür ist Internet nötig.",
     },
     buildOutput: {
       name: "Automatisch erzeugte Projektdateien",
-      what: "Entstehen von selbst beim [Erstellen|build] eines Programms oder Spiels. Das Projekt selbst ist getrennt gespeichert.",
+      what: "Entstehen von selbst beim Erstellen eines Programms oder Spiels. Das Projekt selbst ist getrennt gespeichert.",
       after: "das nächste Erstellen dauert länger. Kopieren Sie fertige Programme vorher an einen anderen Ort.",
     },
     recycleBin: {
       name: "Papierkorb",
-      what: "Dinge, die Sie schon gelöscht haben. Sie brauchen Platz, bis Sie den [Papierkorb|recycleBin] leeren.",
+      what: "Dinge, die Sie schon gelöscht haben. Sie brauchen Platz, bis Sie den Papierkorb leeren.",
       after: "alles darin ist endgültig weg. Sehen Sie vorher nach, ob Sie etwas zurückhaben möchten.",
     },
     oldWindows: {
       name: "Ihr vorheriges Windows",
-      what: "Nach einem großen [Update|update] behält Windows die alte Version noch eine Weile.",
+      what: "Nach einem großen Update behält Windows die alte Version noch eine Weile.",
       after: "Sie können nicht mehr zur alten Version zurück.",
     },
     phoneBackup: {
       name: "Handy-Sicherungen",
-      what: "[Sicherungen|backup] eines iPhones oder iPads, die auf diesem PC gemacht wurden.",
+      what: "Sicherungen eines iPhones oder iPads, die auf diesem PC gemacht wurden.",
       after: "die Sicherung ist endgültig weg. Vielleicht ist sie die einzige Kopie alter Fotos oder Nachrichten.",
     },
     driverFiles: {
@@ -245,7 +292,7 @@ export default {
     },
     installer: {
       name: "Alte Installationsdateien",
-      what: "[Installationsdateien|installer] in Ihren Downloads, die älter als ein Monat sind.",
+      what: "Installationsdateien in Ihren Downloads, die älter als ein Monat sind.",
       after: "das installierte Programm funktioniert weiter.",
     },
     copies: {
@@ -269,7 +316,7 @@ export default {
       after: "Ihre eigenen Dateien wären verloren. Entfernen Sie nur, was Sie kennen.",
     },
     unknown: {
-      name: "Große Ordner, die Spare Room nicht kennt",
+      name: "Große Ordner, die Meltem nicht kennt",
       what: "Sie brauchen viel Platz, aber nirgends steht, wofür sie da sind.",
       after: "das hängt vom Inhalt ab. Sehen Sie also vorher nach.",
     },
@@ -280,7 +327,7 @@ export default {
     },
     windows: {
       name: "Windows",
-      what: "[Windows|windows] selbst.",
+      what: "Windows selbst.",
       after: "Ihr PC funktioniert nicht mehr.",
     },
     programs: {
@@ -320,25 +367,14 @@ export default {
   /** A few words each, for someone who has never used a PC much. */
   explain: {
     archive: "Viele Dateien, zu einer zusammengepackt, zum Beispiel als .zip oder .rar.",
-    backup: "Eine Ersatzkopie, falls das Original verloren geht.",
-    browser: "Das Programm, mit dem Sie Websites öffnen, zum Beispiel Chrome oder Edge.",
-    build: "Aus Code wird ein Programm, das Sie starten können.",
     cache: "Kopien, mit denen ein Programm schneller öffnet. Es legt selbst neue an.",
-    coding: "Eigene Apps, Spiele oder Websites machen.",
-    crash: "Das Programm ging nicht mehr und hat sich von selbst geschlossen.",
     discImage: "Eine ganze CD oder DVD, als eine Datei gespeichert.",
-    drive: "Hier liegen Ihre Dateien, auch wenn der PC aus ist.",
     driver: "Hilft Windows, mit einem Teil Ihres PCs zu sprechen.",
-    gb: "GB ist ein Maß für Größe. Ein Film hat etwa 5 GB, ein großes Spiel etwa 100 GB.",
     gpu: "Der Teil Ihres PCs, der Spiele und Videos auf den Bildschirm bringt.",
-    installer: "Die Datei, die Sie einmal öffnen, um ein Programm auf den PC zu bringen.",
     programData: "Einstellungen und Dateien, die ein Programm für sich selbst speichert.",
     ram: "Damit hält Ihr PC offene Programme bereit. Beim Ausschalten wird er geleert.",
-    recycleBin: "Hier warten gelöschte Dateien, bis Sie ihn leeren.",
     shader: "Kleine Anweisungen, die in Spielen Licht, Farben und Schatten zeichnen.",
     temp: "Dateien, die ein Programm nur braucht, während es arbeitet.",
-    update: "Fehlerbehebungen und neue Funktionen für Windows.",
-    windows: "Das System, mit dem Ihr PC und alle Ihre Programme laufen.",
     nearlyFull: "Windows braucht etwas freien Platz für Updates und um schnell zu bleiben.",
     other: "Dateien, die für die Liste zu klein sind, und Ordner, die Windows nicht öffnet.",
     uninstallSteam: "Steam öffnet sich und fragt Sie dort.",
@@ -349,10 +385,10 @@ export default {
 
   problems: {
     title: "Das hat nicht geklappt",
-    busy: "Spare Room ist noch mit etwas anderem beschäftigt. Warten Sie kurz und versuchen Sie es noch einmal.",
-    failed: "Etwas ist schiefgegangen und Spare Room musste aufhören. Versuchen Sie es noch einmal.",
+    busy: "Meltem ist noch mit etwas anderem beschäftigt. Warten Sie kurz und versuchen Sie es noch einmal.",
+    failed: "Etwas ist schiefgegangen und Meltem musste aufhören. Versuchen Sie es noch einmal.",
     notListed: "Das kam in der letzten Prüfung nicht vor. Bitte zuerst erneut prüfen.",
     gone: "Das ist nicht mehr da. Vielleicht wurde es seit der Prüfung verschoben oder gelöscht.",
-    noDrives: "Windows hat keine Laufwerke gemeldet. Schließen Sie Spare Room und öffnen Sie es wieder.",
+    noDrives: "Windows hat keine Laufwerke gemeldet. Schließen Sie Meltem und öffnen Sie es wieder.",
   },
 };
