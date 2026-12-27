@@ -38,6 +38,9 @@ cargo build --release -p spare-room
 
 The app is then at `target\release\spare-room.exe`.
 
+The installer is made with [Tauri's command-line tool](https://v2.tauri.app/distribute/windows-installer/), run in this
+folder: `tauri build`. It ends up in `target\release\bundle\nsis`. It isn't signed, so Windows warns about it.
+
 ## Where things are
 
 | Path | What it does |
