@@ -11,6 +11,7 @@ import * as settings from "./settings.js";
 import { resizeButton, savedNote } from "./shrinking.js";
 import { app, lists, state, total } from "./store.js";
 import { explain, explained } from "./tips.js";
+import { goneNote, isSteam, uninstallButton } from "./uninstalling.js";
 
 const FIRST_ITEMS = 5;
 
@@ -25,6 +26,7 @@ export function list(page) {
   }
   return h("div", { className: "sheet" },
     head(items.length > 0 && h("p", { className: "page-size" }, size(total(items))), h("p", { className: "lead" }, t(`tabs.${page}.${items.length ? "text" : "empty"}`))),
+    page === "games" && goneNote(),
     items.length > 0 && (page === "games" ? games(items) : groups(items)),
     page === "check" && keptList());
 }
@@ -100,13 +102,13 @@ function games(items) {
     : (a, b) => (a.lastPlayed ?? Infinity) - (b.lastPlayed ?? Infinity) || compare(a.name, b.name));
   const now = state.report.finishedAt;
   const rows = sorted.map((g) => {
-    const steam = g.launcher === "steam" && g.steamId !== null;
+    const steam = isSteam(g);
     return row({
       name: g.name,
       amount: g.size,
       notes: [t(`launchers.${g.launcher}`), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown"), savedNote(g)].filter(Boolean),
       tags: [],
-      action: [resizeButton(g), explain(act(t(steam ? "games.uninstallSteam" : "games.uninstall"), () => api.uninstall(g.path), t("games.uninstallNamed", { name: g.name })),
+      action: [resizeButton(g), explain(uninstallButton(g),
         () => t(steam ? "explain.uninstallSteam" : "explain.uninstallWindows"))],
       details: gameDetails(g, steam),
     });

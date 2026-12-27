@@ -26,6 +26,8 @@ pub enum Launcher {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Game {
+    /// Its number in the report. It stays the same when other games go.
+    pub id: usize,
     pub name: String,
     pub launcher: Launcher,
     pub path: PathBuf,
@@ -105,6 +107,7 @@ fn loose_games(path: &Path, dir: &Dir, depth: u8, out: &mut Vec<Game>) {
                 let path = here.join(&game.name);
                 if !out.iter().any(|g| is_inside(&g.path, &path)) {
                     out.push(Game {
+                        id: 0,
                         name: game.name.clone(),
                         launcher: Launcher::Folder,
                         path,
@@ -121,7 +124,7 @@ fn loose_games(path: &Path, dir: &Dir, depth: u8, out: &mut Vec<Game>) {
 }
 
 fn record(name: String, launcher: Launcher, path: PathBuf) -> Game {
-    Game { name, launcher, path, size: 0, saved: 0, last_played: None, added: 0, steam_id: None }
+    Game { id: 0, name, launcher, path, size: 0, saved: 0, last_played: None, added: 0, steam_id: None }
 }
 
 /// Every folder Steam installs games in, by its own list.
@@ -158,6 +161,7 @@ fn steam_game(manifest: &str, steamapps: &Path) -> Option<Game> {
     }
     let path = steamapps.join("common").join(first("installdir")?);
     Some(Game {
+        id: 0,
         last_played: first("LastPlayed").and_then(|t| t.parse().ok()).filter(|t| *t > 0),
         steam_id: first("appid").and_then(|id| id.parse().ok()),
         ..record(name, Launcher::Steam, path)

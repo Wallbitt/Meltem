@@ -240,6 +240,12 @@ export default {
       name: "No lo notarás",
       why: "Restos que vuelven solos si algún programa los necesita.",
     },
+    sampling: "Meltem está probando una pequeña muestra de tus juegos para ver cuánto podrían reducirse.",
+    staysInstalled: "Sigue instalado, {size} ahora",
+    smaller: {
+      name: "Hacer más pequeños y seguir jugando",
+      why: "No se borra nada. Windows comprime estos juegos y siguen listos para jugar. Las cantidades salen de una pequeña muestra de cada uno.",
+    },
     unplayed: {
       name: "Descárgalo cuando quieras",
       why: "No has jugado a estos desde hace más de un año. Desinstálalos y podrás volver a instalarlos cuando quieras.",
@@ -251,6 +257,7 @@ export default {
   },
 
   games: {
+    gone: "{name} ya no está. Eso devolvió {size}.",
     sort: "Orden",
     biggest: "Primero los más grandes",
     unplayed: "Primero los que hace más que no juegas",

@@ -1022,6 +1022,7 @@ mod tests {
     #[test]
     fn games_are_never_called_forgotten() {
         let game = Game {
+            id: 0,
             name: "Old Game".into(),
             launcher: Launcher::Folder,
             path: "/e/old/Old Game".into(),
@@ -1055,6 +1056,7 @@ mod tests {
             ],
         );
         let game = Game {
+            id: 0,
             name: "Game".into(),
             launcher: Launcher::Steam,
             path: "/c/Program Files/Steam/Game".into(),

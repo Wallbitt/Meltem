@@ -11,7 +11,8 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   - **Games:** from Steam, Epic, Riot, EA, GOG and folders called "Games", with a button to uninstall.
   - **What must stay:** Windows and your installed programs.
 - **Make room:** say how much space you need, and it shows what could go for it, starting with what you'd miss least:
-  leftovers first, then games you haven't played for a year. What only you can judge is never picked for you.
+  leftovers first, then games that could get smaller and stay installed, then games you haven't played for a year. What only
+  you can judge is never picked for you. Once you've uninstalled a game, it notices without a new check.
 - **Smaller games:** makes a game take up less space without deleting it, after trying a small sample to see what it would
   give. You can go on playing it, and make it big again at any time.
 - **Space map:** everything on a drive as blocks, true to size, to look into. The colours show what Meltem knows about each
@@ -105,7 +106,8 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `ui/room.js`, `ui/plan.js` | "Make room": the page, and what it picks |
 | `ui/grew.js`, `ui/grown.js`, `ui/history.js` | "What grew": the page, how two checks are compared, and what's remembered about them |
 | `ui/map.js` | "Space map": the page and its picture |
-| `ui/shrinking.js` | The window for making a game smaller |
+| `ui/shrinking.js`, `ui/estimates.js` | The window for making a game smaller, and samples of how much that would give |
+| `ui/uninstalling.js` | Notices when a game was uninstalled |
 | `ui/clearing.js` | The window that asks, clears and says what happened |
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
 | `dev` | Design preview, tests for the screens, sample data and the icon script |

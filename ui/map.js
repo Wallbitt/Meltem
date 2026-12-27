@@ -39,7 +39,7 @@ async function goTo(steps, trail) {
 
 /** What the report says about a block. */
 function known({ finding, game, isAll }) {
-  const g = game === null ? undefined : state.report.games[game];
+  const g = game === null ? undefined : state.report.games.find((x) => x.id === game);
   const f = finding === null ? undefined : state.report.findings.find((x) => x.id === finding);
   return { game: g, finding: f, isAll: isAll && Boolean(g ?? f) };
 }

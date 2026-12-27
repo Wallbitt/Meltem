@@ -1,17 +1,19 @@
 // "Make room": you say how much space you need, and see what could go for it, least missed first.
 
-import * as api from "./api.js";
 import { fullCheck } from "./checking.js";
 import { clearThem, nameOf } from "./clearing.js";
-import { act, details, gameDetails } from "./details.js";
+import { details, gameDetails } from "./details.js";
 import { button, h, s } from "./dom.js";
 import { driveName } from "./drives.js";
+import { estimates, findOut, isMissing } from "./estimates.js";
 import { pair, size, t, when } from "./i18n.js";
 import { rowAction, row } from "./lists.js";
 import { candidates, GROUPS, pick, tiles } from "./plan.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
+import { resizeButton } from "./shrinking.js";
 import { app, state, total } from "./store.js";
+import { goneNote, isSteam, uninstallButton } from "./uninstalling.js";
 
 const GB = 2 ** 30;
 const EXAMPLES = { update: 20, videos: 64, game: 120 };
@@ -38,7 +40,7 @@ export function room() {
   const drives = report.drives.filter((d) => !settings.isSkipped(d));
   // The fullest one is where it hurts.
   const drive = drives.find((d) => d.path === asked.drive) ?? [...drives].sort((a, b) => a.free / a.total - b.free / b.total)[0];
-  const items = candidates(report, drive, { isKept: settings.isKept, isFirst: settings.startsTicked });
+  const items = candidates(report, drive, { isKept: settings.isKept, isFirst: settings.startsTicked, could: estimates(report) });
   const all = total(items);
   const free = Math.floor(drive.free / GB);
   const most = Math.max(1, Math.floor((drive.free + all) / GB));
@@ -91,13 +93,23 @@ export function room() {
         app.redraw(`room-${driveName(d)}`);
       } }), h("span", {}, driveName(d))))),
     problemLine(state.problem),
+    goneNote(),
     picture.el,
     h("p", { className: "muted coast-words" }, `${size(Math.max(0, drive.total - drive.free - all))} ${t("room.stays")}, ${size(drive.free)} ${t("room.free")}`),
     items.length > 0 && h("h2", {}, t("room.plan")),
+    sampling(report),
     lists,
     h("div", { className: "again" }, h("p", { className: "muted" }, t("room.again")), button(t("app.again"), fullCheck, { id: "full" })));
   update();
   return page;
+}
+
+/** Says that games are being tried, and shows the plan with them once all are done. */
+function sampling(report) {
+  if (!isMissing(report)) return null;
+  const line = h("p", { className: "muted", role: "status" }, t("room.sampling"));
+  findOut(report).then((isDone) => line.isConnected && (isDone ? app.redraw() : line.remove()));
+  return line;
 }
 
 // ---- The list
@@ -124,18 +136,18 @@ function itemRow(item, update) {
   const now = state.report.finishedAt;
   const isYours = item.group === "yours";
   const set = isYours ? asked.added : asked.kept;
-  const steam = g?.launcher === "steam" && g.steamId !== null;
-  const notes = g ? [g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown")]
-    : [t(`kinds.${f.kind}.name`), isYours && f.touched > 0 && t("list.changed", { when: when(f.touched, now) })].filter((n) => n && n !== name);
+  const isSmaller = item.group === "smaller";
+  const notes = g ? [isSmaller && t("room.staysInstalled", { size: size(g.size) }), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown")]
+    : [t(`kinds.${f.kind}.name`), isYours && f.touched > 0 && t("list.changed", { when: when(f.touched, now) })];
   const change = button("", () => {
     if (!set.delete(item.key)) set.add(item.key);
     update();
     change.focus();
-  });
+  }, { id: `change-${item.key}` });
   const el = row({
-    name, amount: item.size, notes, tags: f?.cautions.map((c) => pair(`cautions.${c}`)),
-    action: [g ? act(t(steam ? "games.uninstallSteam" : "games.uninstall"), () => api.uninstall(g.path), t("games.uninstallNamed", { name })) : rowAction(f, name), change],
-    details: g ? gameDetails(g, steam) : details(f, name),
+    name, amount: item.size, notes: notes.filter((n) => n && n !== name), tags: f?.cautions.map((c) => pair(`cautions.${c}`)),
+    action: [isSmaller && resizeButton(g), g ? uninstallButton(g) : rowAction(f, name), change].filter(Boolean),
+    details: g ? gameDetails(g, isSteam(g)) : details(f, name),
   });
   const made = { show() {
     const word = t(`room.${isYours ? (set.has(item.key) ? "leaveOut" : "add") : set.has(item.key) ? "putBack" : "keep"}`);

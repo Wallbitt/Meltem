@@ -1722,6 +1722,17 @@ details > .answers {
   display: none;
 }
 
+.gone {
+  padding: 0.9rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--card);
+  font-weight: 600;
+}
+
+[data-theme="contrast"] .gone {
+  border: 1px solid var(--line);
+}
+
 .room-plan {
   display: grid;
   gap: 1rem;

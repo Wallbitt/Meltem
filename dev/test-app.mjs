@@ -326,9 +326,31 @@ try {
   const { finishedAt: checkedAt } = (await invoke("check", { quick: false, skip: [], tempDays: 7 })).ok;
   assert.equal((await invoke("resize_game", { game: 99, smaller: true, finishedAt: checkedAt })).error, "notListed");
   assert.equal((await invoke("look_at_game", { game: 0, finishedAt: checkedAt - 1 })).error, "notListed");
-  rmSync(join(pc, steam), { recursive: true });
-  await checkGames();
   step(`makes a game smaller and big again, and its files stay the same (120 MB in ${took} ms)`);
+
+  // The plan tries a sample by itself, and a game that's uninstalled leaves without a new check.
+  await checkGames();
+  await js("document.querySelector('#nav-room').click(); const need = document.querySelector('#need'); need.value = 99999; need.dispatchEvent(new Event('input'))");
+  const inPlan = "[...document.querySelectorAll('.room-plan .group')].find(g => /keep playing/.test(g.innerText))";
+  await until(inPlan, "the sample");
+  assert.match(await js(`return ${inPlan}.innerText`), /Space Truckers[^]*Make smaller/);
+  assert(readFileSync(world).equals(pattern), "a sample changes nothing");
+  await shot("4-room-smaller");
+  output = "";
+  await js(`[...${inPlan}.querySelectorAll('button')].find(e => /Uninstall/.test(e.textContent)).click()`);
+  await wait(300);
+  assert.match(output, /open: steam:\/\/uninstall\/42/);
+  rmSync(join(pc, steam), { recursive: true });
+  // The window has nobody in front of it here, so it only believes it's being used.
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await js("window.dispatchEvent(new Event('focus'))");
+  await until("/Space Truckers is gone/.test(document.querySelector('.gone')?.innerText)", "the uninstalled game");
+  await shot("4-uninstalled");
+  await send("Emulation.setFocusEmulationEnabled", { enabled: false });
+  await js("document.querySelector('#nav-games').click()");
+  assert.doesNotMatch(await js("return document.querySelector('#page').innerText"), /Space Truckers/);
+  assert.equal((await invoke("look_again_at_game", { game: 99, finishedAt: 1 })).error, "notListed");
+  step("offers smaller games in the plan, and notices an uninstalled one");
 
   // A fresh check becomes one from two days ago, and then something big turns up.
   await js("localStorage.removeItem('checks')");
@@ -348,6 +370,8 @@ try {
 
   // The map: into the folders by mouse, back up by the trail, and right after something was cleared.
   const shaders = put(`${local}/NVIDIA/DXCache/map-test.bin`, 300);
+  // With only one big folder in it, the map would go straight through this one too.
+  const film = put("C/Users/Sam/Documents/film.mkv", 150);
   await checkGames();
   await js("document.querySelector('#nav-map').click()");
   await until("document.querySelector('.block.opens')", "the map");
@@ -372,6 +396,7 @@ try {
   await invoke("clear", { chosen: [{ id: cache.id, pieces: null }], finishedAt: seen.finishedAt });
   assert(!existsSync(shaders));
   assert.equal(full.size - (await walk("Users", "Sam", "AppData", "Local")).size, cache.size, "the map knows what was cleared");
+  rmSync(film);
   await checkGames();
   step("shows a map to look into, and keeps it right after clearing");
 

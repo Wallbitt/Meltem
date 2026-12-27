@@ -241,6 +241,12 @@ export default {
       name: "Vous ne remarquerez rien",
       why: "Des restes qui reviennent tout seuls si un programme en a besoin.",
     },
+    sampling: "Meltem essaie un petit échantillon de vos jeux pour voir de combien ils pourraient réduire.",
+    staysInstalled: "Reste installé, {size} maintenant",
+    smaller: {
+      name: "Réduire et continuer à jouer",
+      why: "Rien n'est supprimé. Windows compacte ces jeux, et ils restent prêts à jouer. Les quantités viennent d'un petit échantillon de chacun.",
+    },
     unplayed: {
       name: "À retélécharger quand vous voulez",
       why: "Vous n'y avez pas joué depuis plus d'un an. Désinstallez-les, vous pourrez les réinstaller à tout moment.",
@@ -252,6 +258,7 @@ export default {
   },
 
   games: {
+    gone: "{name} n'est plus là. Cela a rendu {size}.",
     sort: "Ordre",
     biggest: "Les plus gros d'abord",
     unplayed: "Les moins récemment joués d'abord",

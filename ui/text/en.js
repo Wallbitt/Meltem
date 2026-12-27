@@ -243,6 +243,12 @@ export default {
       name: "You won't notice",
       why: "Leftovers that come back by themselves if a program needs them.",
     },
+    sampling: "Meltem is trying a small sample of your games, to see how much smaller they could get.",
+    staysInstalled: "Stays installed, {size} now",
+    smaller: {
+      name: "Make smaller and keep playing",
+      why: "Nothing gets deleted. Windows packs these games tighter, and they stay ready to play. The amounts come from a small sample of each.",
+    },
     unplayed: {
       name: "Download again when you want it",
       why: "You haven't played these for over a year. Uninstall them, and you can install them again any time.",
@@ -254,6 +260,7 @@ export default {
   },
 
   games: {
+    gone: "{name} is gone. That gave back {size}.",
     sort: "Order",
     biggest: "Biggest first",
     unplayed: "Not played for longest first",

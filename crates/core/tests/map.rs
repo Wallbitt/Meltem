@@ -15,7 +15,7 @@ const DISCORD: &str = "C/Users/Sam/AppData/Roaming/discord/Cache";
 const NVIDIA: &str = "C/Users/Sam/AppData/Local/NVIDIA/DXCache";
 const TRUCKS: &str = "C/Program Files (x86)/Steam/steamapps/common/Trucks";
 
-/// Files that look big but take no space.
+/// Files that take no time to write. On Windows they still need room on the drive, so not too big.
 fn put(root: &Path, path: &str, size: u64) -> PathBuf {
     let full = root.join(path);
     fs::create_dir_all(full.parent().unwrap()).unwrap();
@@ -118,11 +118,11 @@ fn says_what_things_are() {
 #[test]
 fn windows_never_takes_more_than_there_is() {
     let folder = tempfile::tempdir().unwrap();
-    put(folder.path(), "C/Windows/WinSxS/twice.bin", 30 * GB);
-    put(folder.path(), "C/Things/a.bin", 2 * GB);
-    let (_, report, map) = look(folder.path(), 80 * GB);
+    put(folder.path(), "C/Windows/WinSxS/twice.bin", 1200 * MB);
+    put(folder.path(), "C/Things/a.bin", 200 * MB);
+    let (_, report, map) = look(folder.path(), 99 * GB);
     let drive = map.place(&report, &[0]).unwrap();
-    assert_eq!((drive.size, item(&drive, "Windows").size, item(&drive, "Things").size), (20 * GB, 18 * GB, 2 * GB));
+    assert_eq!((drive.size, item(&drive, "Windows").size, item(&drive, "Things").size), (GB, GB - 200 * MB, 200 * MB));
 }
 
 #[test]
@@ -162,4 +162,30 @@ fn knows_when_something_was_cleared() {
     let discord = map.place(&report, &at).unwrap();
     assert_eq!(discord.items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["big.log"]);
     assert!(stays.exists());
+}
+
+#[test]
+fn notices_when_a_game_was_uninstalled() {
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["Trucks", "Boats"] {
+        put(folder.path(), &format!("C/Games/{name}/world.pak"), 300 * MB);
+        put(folder.path(), &format!("C/Games/{name}/settings.ini"), 1);
+        put(folder.path(), &format!("C/Games/{name}/{name}.exe"), 1);
+    }
+    let (mut pc, mut report, _) = look(folder.path(), 50 * GB);
+    let of = |report: &Report, name: &str| report.games.iter().find(|g| g.name == name).map(|g| (g.id, g.path.clone()));
+    let (trucks, path) = of(&report, "Trucks").unwrap();
+    let (boats, _) = of(&report, "Boats").unwrap();
+    assert_eq!(report.look_again_at_game(&pc, trucks), Some(0), "still there");
+    assert_eq!(report.look_again_at_game(&pc, 99), None, "not in the report");
+
+    // A launcher leaves settings behind. The other game keeps its number.
+    fs::remove_file(path.join("world.pak")).unwrap();
+    assert!(report.look_again_at_game(&pc, trucks).unwrap() >= 300 * MB);
+    assert_eq!((of(&report, "Trucks"), of(&report, "Boats").unwrap().0), (None, boats));
+
+    // An unplugged drive isn't an uninstalled game.
+    pc.drives[0].path = folder.path().join("unplugged");
+    assert_eq!(report.look_again_at_game(&pc, boats), None);
+    assert!(of(&report, "Boats").is_some());
 }

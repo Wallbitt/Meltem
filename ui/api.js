@@ -101,14 +101,14 @@ const preview = {
     return { freed, report: structuredClone(report) };
   },
   async look_at_game({ game }) {
-    const { size, saved, launcher } = (await this.load()).games[game];
+    const { size, saved, launcher } = (await this.load()).games.find((g) => g.id === game);
     if (!(await this.work(900, 0, 0))) return { size, saved, could: 0, refused: null };
     const refused = launcher === "epic" ? "antiCheat" : null;
     return { size, saved, could: refused || saved ? 0 : Math.round(size * (game === 1 ? 0.01 : 0.24)), refused };
   },
   async resize_game({ game: number, smaller }) {
     const report = structuredClone(await this.load());
-    const game = report.games[number];
+    const game = report.games.find((g) => g.id === number);
     const before = game.saved;
     const all = game.size + before;
     const working = this.work(2500, 100, all);
@@ -121,8 +121,18 @@ const preview = {
     const result = { before, saved: game.saved, inUse: 0, denied: 0, noRoom: 0, failed: smaller ? 3e6 : 0, refused: null };
     return { result, report: structuredClone(report) };
   },
-  async uninstall(what) {
-    console.info("uninstall", what);
+  async uninstall({ path }) {
+    console.info("uninstall", path);
+    this.uninstalled = path;
+  },
+  async look_again_at_game({ game: id }) {
+    const report = structuredClone(await this.load());
+    const game = report.games.find((g) => g.id === id);
+    if (game.path !== this.uninstalled) return { freed: 0, report };
+    report.games = report.games.filter((g) => g !== game);
+    report.drives.find((d) => game.path.startsWith(d.path)).free += game.size;
+    this.report = report;
+    return { freed: game.size, report: structuredClone(report) };
   },
   async note_error({ text }) {
     this.errors = `${this.errors ?? SAMPLE_ERRORS}\n\n${text}`;
@@ -166,13 +176,48 @@ const preview = {
 
 const call = (name, args = {}) => (tauri ? tauri.invoke(name, args) : preview[name](args));
 
+// ---- Jobs. Only one can run at a time, and what somebody asked for goes first.
+
+let asked = 0;
+let aside = null;
+
+/** Looks at things on the side, as long as nobody asks for anything else. `work` gets a function that
+ *  says whether to stop. Does nothing if something is running already. */
+export async function onTheSide(work) {
+  if (asked || aside) return;
+  const mine = (aside = { stopped: false });
+  mine.done = (async () => {
+    try {
+      await work(() => mine.stopped);
+    } finally {
+      aside = null;
+    }
+  })();
+  // What waits for it only needs to know that it's over.
+  await mine.done;
+}
+
+async function job(name, args) {
+  asked += 1;
+  try {
+    if (aside) {
+      aside.stopped = true;
+      call("cancel");
+      await aside.done.catch(() => {});
+    }
+    return await call(name, args);
+  } finally {
+    asked -= 1;
+  }
+}
+
 export const drives = () => call("drives");
 /** Resolves to the report, or null if it was stopped. A full check leaves out the drives in `skip`.
  *  Temporary files count as old after `tempDays`. */
-export const check = (quick, skip, tempDays) => call("check", { quick, skip, tempDays });
+export const check = (quick, skip, tempDays) => job("check", { quick, skip, tempDays });
 /** Clears findings of a report, or only some pieces of them, by their numbers. Resolves to what happened and the new report. */
 export const clear = (findings, { finishedAt }) =>
-  call("clear", { chosen: findings.map(({ id, pieces }) => ({ id, pieces: pieces.length ? pieces.map((p) => p.id) : null })), finishedAt });
+  job("clear", { chosen: findings.map(({ id, pieces }) => ({ id, pieces: pieces.length ? pieces.map((p) => p.id) : null })), finishedAt });
 export const progress = () => call("progress");
 export const cancel = () => call("cancel");
 export const show = (path) => call("show", { path });
@@ -183,11 +228,14 @@ export const open = (page) => call("open", { page });
 /** Opens the browser a finding belongs to. */
 export const openBrowser = ({ id }, { finishedAt }) => call("open_browser", { id, finishedAt });
 /** Sizes up one finding again. Resolves to how much smaller it got and the new report. */
-export const lookAgain = ({ id }, { finishedAt }) => call("look_again", { id, finishedAt });
-/** Looks how much smaller a game could get. `number` is its place in the report. */
-export const lookAtGame = (number, { finishedAt }) => call("look_at_game", { game: number, finishedAt });
+export const lookAgain = ({ id }, { finishedAt }) => job("look_again", { id, finishedAt });
+/** Looks how much smaller a game could get. `number` is its number in the report. */
+export const lookAtGame = (number, { finishedAt }) => job("look_at_game", { game: number, finishedAt });
+/** The same on the side, and whether a game is still there. Only for `onTheSide`. */
+export const sampleGame = (number, { finishedAt }) => call("look_at_game", { game: number, finishedAt });
+export const lookAgainAtGame = (number, { finishedAt }) => call("look_again_at_game", { game: number, finishedAt });
 /** Makes a game smaller or big again. Resolves to { result, report }. */
-export const resizeGame = (number, smaller, { finishedAt }) => call("resize_game", { game: number, smaller, finishedAt });
+export const resizeGame = (number, smaller, { finishedAt }) => job("resize_game", { game: number, smaller, finishedAt });
 export const uninstall = (path) => call("uninstall", { path });
 /** Everything in the error report, as text. Empty if nothing went wrong. */
 export const errorReport = () => call("error_report");
@@ -200,7 +248,7 @@ export const updatesFrom = () => call("updates_from");
 /** Resolves to { version, notes }, or null if this is the newest. */
 export const lookForUpdate = () => call("look_for_update");
 /** Installs what was found last. Resolves to false if it was stopped. */
-export const installUpdate = () => call("install_update");
+export const installUpdate = () => job("install_update");
 export const version = () => call("version");
 export const minimise = () => call("minimise");
 export const toggleMaximise = () => call("toggle_maximise");

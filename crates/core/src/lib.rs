@@ -99,7 +99,7 @@ impl Report {
     /// Makes a game smaller, or big again, and brings the report up to date.
     /// `None` if there's no game with this number.
     pub fn resize(&mut self, pc: &Pc, game: usize, smaller: bool, progress: &Progress) -> Option<Resized> {
-        let game = self.games.get_mut(game)?;
+        let game = self.games.iter_mut().find(|g| g.id == game)?;
         let resized = shrink::resize(pc, game, smaller, progress);
         game.size = (game.size + game.saved).saturating_sub(resized.saved);
         game.saved = resized.saved;
@@ -126,6 +126,33 @@ impl Report {
         self.drives = pc.drives_now();
         Some(freed)
     }
+
+    /// Sizes up one game again, after somebody uninstalled it. Only looks. A game that's gone
+    /// leaves the report. Returns how much smaller it got, or `None` if that can't be told.
+    pub fn look_again_at_game(&mut self, pc: &Pc, id: usize) -> Option<u64> {
+        let game = self.games.iter_mut().find(|g| g.id == id)?;
+        // On a drive that was unplugged, everything looks gone.
+        let is_there = |p: &Path| std::fs::read_dir(p).map(|_| true).or_else(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => Ok(false),
+            _ => Err(e),
+        });
+        if !pc.drives.iter().any(|d| games::is_inside(&game.path, &d.path) && is_there(&d.path).unwrap_or(false)) {
+            return None;
+        }
+        let before = game.size;
+        if is_there(&game.path).ok()? {
+            let now = scan::deep(|| scan::measure(&game.path));
+            game.saved = shrink::saved_in(&game.path, &now).min(now.size);
+            game.size = now.size - game.saved;
+        } else {
+            game.size = 0;
+        }
+        let freed = before.saturating_sub(game.size);
+        // Launchers often leave a few settings behind.
+        self.games.retain(|g| g.id != id || g.size >= rules::MIN_CACHE);
+        self.drives = pc.drives_now();
+        Some(freed)
+    }
 }
 
 /// Scans every drive at the same time and explains what was found.
@@ -137,7 +164,10 @@ pub fn check(pc: &Pc, progress: &Progress) -> Option<Report> {
 /// The same, with a map of all drives to look around in.
 pub fn check_and_map(pc: &Pc, progress: &Progress) -> Option<(Report, Map)> {
     let (report, trees) = look(pc, pc.drives.iter().map(|d| d.path.clone()).collect(), progress, |trees| {
-        let games = games::find_games(trees, pc);
+        let mut games = games::find_games(trees, pc);
+        for (id, game) in games.iter_mut().enumerate() {
+            game.id = id;
+        }
         let mut found = rules::find(&rules::Context { trees, pc, games: &games, now: now() });
         for finding in found.iter_mut().filter(|f| was_moved(f)) {
             (finding.verdict, finding.how) = (Verdict::Check, None);

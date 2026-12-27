@@ -33,7 +33,7 @@ function treeOf(report, drive) {
 }
 
 function known(report, path) {
-  const all = [...report.findings.flatMap((f) => f.paths.map((p) => ({ p, finding: f.id, game: null }))), ...report.games.map((g, n) => ({ p: g.path, finding: null, game: n }))];
+  const all = [...report.findings.flatMap((f) => f.paths.map((p) => ({ p, finding: f.id, game: null }))), ...report.games.map((g) => ({ p: g.path, finding: null, game: g.id }))];
   const { p, finding = null, game = null } = all.filter((x) => path === x.p || path.startsWith(`${x.p}\\`)).sort((a, b) => b.p.length - a.p.length)[0] ?? {};
   return { finding, game, isAll: p === path };
 }

@@ -765,6 +765,7 @@
  ],
  "games": [
   {
+   "id": 0,
    "name": "Space Truckers",
    "launcher": "steam",
    "path": "D:\\SteamLibrary\\steamapps\\common\\Space Truckers",
@@ -775,6 +776,7 @@
    "steamId": 1
   },
   {
+   "id": 1,
    "name": "City Racer 5",
    "launcher": "steam",
    "path": "D:\\SteamLibrary\\steamapps\\common\\City Racer 5",
@@ -785,6 +787,7 @@
    "steamId": 2
   },
   {
+   "id": 2,
    "name": "Castle Quest",
    "launcher": "epic",
    "path": "D:\\Epic\\CastleQuest",
@@ -795,6 +798,7 @@
    "steamId": null
   },
   {
+   "id": 3,
    "name": "Block Builder",
    "launcher": "folder",
    "path": "D:\\Games\\Block Builder",
@@ -803,6 +807,17 @@
    "lastPlayed": null,
    "added": 1763780000,
    "steamId": null
+  },
+  {
+   "id": 4,
+   "name": "Harbour City",
+   "launcher": "steam",
+   "path": "D:\\SteamLibrary\\steamapps\\common\\Harbour City",
+   "size": 41875931136,
+   "saved": 0,
+   "lastPlayed": 1797900000,
+   "added": 1763780000,
+   "steamId": 3
   }
  ],
  "scannedFiles": 1240000,

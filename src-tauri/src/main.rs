@@ -228,11 +228,11 @@ fn write_troubles(work: &str, troubles: &BTreeMap<Trouble, u64>) {
     }
 }
 
-/// Looks how much smaller a game could get. `game` is its place in the report. Only reads.
+/// Looks how much smaller a game could get. `game` is its number in the report. Only reads.
 #[tauri::command]
 async fn look_at_game(game: usize, finished_at: i64, app: State<'_, App>) -> Result<Look, Problem> {
     let report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
-    let game = report.games.into_iter().nth(game).ok_or(Problem::NotListed)?;
+    let game = report.games.into_iter().find(|g| g.id == game).ok_or(Problem::NotListed)?;
     run(&app, "looking at a game", move |progress| Ok(shrink::look(&this_pc()?, &game, progress))).await
 }
 
@@ -346,6 +346,24 @@ async fn look_again(id: usize, finished_at: i64, app: State<'_, App>) -> Result<
         let places = places_of(&report, |other| other == id);
         let freed = report.look_again(&this_pc()?, id).ok_or(Problem::Failed)?;
         look_again_at(&map, &places);
+        Ok(Again { freed, report })
+    })
+    .await?;
+    *lock(&app.report) = Some(again.report.clone());
+    Ok(again)
+}
+
+/// Looks whether a game is gone, after it was uninstalled in Steam or Windows.
+#[tauri::command]
+async fn look_again_at_game(game: usize, finished_at: i64, app: State<'_, App>) -> Result<Again, Problem> {
+    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let path = report.games.iter().find(|g| g.id == game).ok_or(Problem::NotListed)?.path.clone();
+    let map = app.map.clone();
+    let again = run(&app, "looking again at a game", move |_| {
+        let freed = report.look_again_at_game(&this_pc()?, game).ok_or(Problem::Failed)?;
+        if freed > 0 {
+            look_again_at(&map, &[path]);
+        }
         Ok(Again { freed, report })
     })
     .await?;
@@ -517,6 +535,7 @@ fn main() {
             open_browser,
             look_again,
             look_at_game,
+            look_again_at_game,
             resize_game,
             uninstall,
             minimise,

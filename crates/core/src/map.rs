@@ -43,7 +43,7 @@ pub struct Item {
     pub step: Option<usize>,
     /// The number of the finding this is, or is a part of.
     pub finding: Option<usize>,
-    /// The place in the report of the game this is, or is a part of.
+    /// The number of the game this is, or is a part of.
     pub game: Option<usize>,
     /// Whether it's all of that finding or game, and not just a part.
     pub is_all: bool,
@@ -168,7 +168,7 @@ struct Known {
 impl Known {
     fn new(report: &Report) -> Self {
         let findings = report.findings.iter().flat_map(|f| f.paths.iter().map(|p| (plain(p), Some(f.id), None)));
-        let games = report.games.iter().enumerate().map(|(n, g)| (plain(&g.path), None, Some(n)));
+        let games = report.games.iter().map(|g| (plain(&g.path), None, Some(g.id)));
         let mut places: Vec<_> = findings.chain(games).collect();
         places.sort_by_key(|(path, ..)| std::cmp::Reverse(path.len()));
         let saved = report.games.iter().filter(|g| g.saved > 0).map(|g| (plain(&g.path), g.saved)).collect();

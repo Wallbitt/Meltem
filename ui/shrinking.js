@@ -2,20 +2,19 @@
 
 import * as api from "./api.js";
 import { button, h } from "./dom.js";
+import { WORTH_IT } from "./estimates.js";
 import * as history from "./history.js";
 import { size, t } from "./i18n.js";
 import { problemText, reportFor } from "./problems.js";
 import { app, setReport, state } from "./store.js";
 import { openWindow } from "./window.js";
 
-/** Below this part of a game's size it isn't worth the wait. */
-const WORTH_IT = 0.03;
 const REPORT_FROM = 2 ** 20;
 
 /** The button for a game, or null for a game that's only a folder: nothing could repair that one. */
 export function resizeButton(game) {
   if (game.launcher === "folder") return null;
-  const number = state.report.games.indexOf(game);
+  const number = game.id;
   const id = `resize-${number}`;
   const [words, longer] = game.saved > 0 ? ["change", "changeNamed"] : ["button", "named"];
   return button(t(`smaller.${words}`), async () => {

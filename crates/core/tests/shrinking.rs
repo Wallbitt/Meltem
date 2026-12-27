@@ -241,7 +241,7 @@ fn a_game_no_launcher_knows_is_left_alone() {
     file.set_len(300 * MB as u64).unwrap();
     drop(file);
     let mut report = pc.check();
-    let game = report.games.iter().position(|g| g.name == "Castle Quest").unwrap();
+    let game = report.games.iter().find(|g| g.name == "Castle Quest").unwrap().id;
     let resized = report.resize(&pc.pc(), game, true, &Progress::default()).unwrap();
     assert_eq!(resized.refused, Some(Unfit::NoLauncher));
 }

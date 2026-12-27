@@ -6,13 +6,14 @@ const A_YEAR = 365 * 24 * 60 * 60;
 const WORTH_LISTING = 50 * 2 ** 20;
 
 /** From what's missed least to what only its owner can judge. */
-export const GROUPS = ["leftovers", "unplayed", "yours"];
+export const GROUPS = ["leftovers", "smaller", "unplayed", "yours"];
 
 const isOn = (drive, path) => path.toLowerCase().startsWith(drive.path.toLowerCase());
 
 /** Everything on a drive that could go. `by` is who does it: Meltem itself, or the person with Windows or Steam.
- *  `later` things are safe too, but making them again costs time. */
-export function candidates(report, drive, { isKept = () => false, isFirst = () => true } = {}) {
+ *  `later` things are safe too, but making them again costs time. `could` says how many bytes games would
+ *  give if they were made smaller, by their number. */
+export function candidates(report, drive, { isKept = () => false, isFirst = () => true, could = new Map() } = {}) {
   const findings = report.findings.flatMap((f) => {
     // Your own folders are listed to explain the space, not to be cleared.
     if (!isOn(drive, f.paths[0]) || f.verdict === "keep" || f.kind === "personal" || isKept(f)) return [];
@@ -23,8 +24,11 @@ export function candidates(report, drive, { isKept = () => false, isFirst = () =
   const games = report.games.flatMap((g) => {
     if (!isOn(drive, g.path)) return [];
     const isKnown = g.lastPlayed > 0;
+    const isUnplayed = isKnown && report.finishedAt - g.lastPlayed >= A_YEAR;
+    // Each game is in the plan once, for what's missed least.
+    if (!isUnplayed && could.get(g.id) > 0) return [{ key: `smaller/${g.path}`, group: "smaller", by: "you", later: false, size: could.get(g.id), game: g }];
     // One that was played lately is in use, like a program.
-    if (isKnown && report.finishedAt - g.lastPlayed < A_YEAR) return [];
+    if (isKnown && !isUnplayed) return [];
     return [{ key: `game/${g.path}`, group: isKnown ? "unplayed" : "yours", by: "you", later: false, size: g.size, game: g }];
   });
   const rank = (i) => GROUPS.indexOf(i.group) * 2 + i.later;

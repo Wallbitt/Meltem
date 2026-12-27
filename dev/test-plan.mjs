@@ -10,7 +10,7 @@ const step = (text) => console.log("ok  ", text);
 
 let id = 0;
 const finding = (kind, verdict, how, gb, path = `C:\\${kind}${id}`) => ({ id: id++, kind, verdict, how, size: gb * GB, paths: [path], pieces: [] });
-const game = (name, gb, daysAgo, path = `C:\\Games\\${name}`) => ({ name, size: gb * GB, path, lastPlayed: daysAgo === null ? null : NOW - daysAgo * DAY });
+const game = (name, gb, daysAgo, path = `C:\\Games\\${name}`) => ({ id: id++, name, size: gb * GB, path, lastPlayed: daysAgo === null ? null : NOW - daysAgo * DAY });
 const drive = { path: "C:\\" };
 const report = {
   finishedAt: NOW,
@@ -53,6 +53,14 @@ assert.deepEqual(names(other), ["tempFiles", "shaderCache", "windowsUpdate", "ol
 assert.deepEqual(names(pick(items, 0, { added: new Set([key("phoneBackup"), key("old")]) })), ["phoneBackup"]);
 assert(!names(candidates(report, drive, { isKept: (f) => f.kind === "phoneBackup" })).includes("phoneBackup"));
 step("keeps what should stay, takes the next thing, and counts what was added");
+
+const could = new Map(report.games.map((g) => [g.id, 5 * GB]));
+const gentle = candidates(report, drive, { isFirst, could });
+assert.deepEqual(gentle.filter((i) => i.group === "smaller").map((i) => [i.game.name, i.size / GB, i.by]), [["current", 5, "you"], ["unknown", 5, "you"]]);
+assert.deepEqual(gentle.filter((i) => i.group === "unplayed").map((i) => i.game.name), ["old", "older"], "not played for a year: uninstalling gives more");
+assert.equal(new Set(gentle.filter((i) => i.game).map((i) => i.game.id)).size, gentle.filter((i) => i.game).length, "each game once");
+assert.deepEqual(names(pick(gentle, 28 * GB)), ["appCache", "tempFiles", "shaderCache", "windowsUpdate", "current", "unknown"]);
+step("makes games smaller before it uninstalls any");
 
 for (const [w, h] of [[600, 300], [90, 400], [1000, 40]]) {
   const boxes = tiles(items, 10, 20, w, h);
