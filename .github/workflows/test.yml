@@ -3,7 +3,7 @@ name: Tests
 
 on:
   push:
-    branches: ["0.2-aegean"]
+    branches: [main, "0.*"]
   workflow_dispatch:
 
 permissions:
@@ -21,8 +21,13 @@ env:
 
 jobs:
   engine:
-    name: Engine and safety
-    runs-on: windows-latest
+    name: Engine and safety (${{ matrix.windows }})
+    # The older one is close to Windows 10, which GitHub doesn't have.
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.windows }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +36,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: engine-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
+          key: engine-${{ matrix.windows }}-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
       - name: All languages have the same entries
         run: node dev/test-text.mjs
       - name: Engine and safety tests
@@ -92,3 +97,23 @@ jobs:
           name: installer
           path: target/release/bundle/nsis/Meltem_*
           retention-days: 7
+      - name: Pass both installers on
+        uses: actions/upload-artifact@v4
+        with:
+          name: both-installers
+          path: target/release/bundle/nsis/*-setup.exe
+          retention-days: 1
+
+  older:
+    name: The same installer on an older Windows
+    needs: installer
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: both-installers
+          path: target/installers
+      - name: Install it over version 0.1
+        run: node dev/test-installer.mjs "target/installers/Spare Room_0.1.0_x64-setup.exe" (Get-Item target/installers/Meltem_*_x64-setup.exe)

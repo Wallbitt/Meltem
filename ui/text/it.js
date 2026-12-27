@@ -284,7 +284,7 @@ export default {
     },
     appCache: {
       name: "Cache delle app",
-      what: "Copie di immagini e pagine conservate da app come Discord o Steam.",
+      what: "Copie di immagini e pagine conservate da app come Discord o Steam. Un'app può conservare altro, come i download. Qui non viene contato, quindi l'app può mostrare un numero più grande.",
       madeBy: "{name}, per aprirsi più in fretta.",
       verdict: "Sì, senza problemi. Sono solo copie.",
       after: "L'app si apre un po' più lentamente la prima volta. I tuoi messaggi e le tue impostazioni restano, e la cache si riempie di nuovo.",

@@ -287,7 +287,7 @@ export default {
     },
     appCache: {
       name: "App caches",
-      what: "Copies of pictures and pages that apps such as Discord or Steam keep.",
+      what: "Copies of pictures and pages that apps such as Discord or Steam keep. An app can keep more, such as downloads. That's not counted here, so it may show a bigger number itself.",
       madeBy: "{name}, so it opens faster.",
       verdict: "Yes, safe. They're only copies.",
       after: "The app opens a little slower the first time. Your messages and settings stay, and it fills up again.",
