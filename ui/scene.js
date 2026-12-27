@@ -35,7 +35,7 @@ export function scene() {
       s("linearGradient", { id: "sea", x2: 0, y2: 1 }, stop(0, "sea-1"), stop(1, "sea-2"))),
     s("rect", { width: 960, height: 352, fill: "url(#sky)" }),
     s("rect", { y: 286, width: 960, height: 66, fill: "url(#sea)" }),
-    s("g", { class: "wind" }, ["M590 150H720a15 15 0 1 0-15-15", "M570 176H770a13 13 0 1 1-13 13", "M620 202H700", "M700 60H800a12 12 0 1 0-12-12"].map((d) => s("path", { d }))),
+    s("g", { class: "wind" }, ["M590 150H720a15 15 0 1 0-15-15", "M570 176H770a13 13 0 1 1-13 13", "M620 202H700", "M700 60H800a12 12 0 1 0-12-12"].map((d) => s("path", { d, pathLength: 100 }))),
     s("path", { class: "waves", d: "M60 318h54M220 334h80M420 316h46M500 336h70M690 334h60M850 330h50" }),
     s("g", { class: "island" },
       s("circle", { class: "sun", cx: 640, cy: 88, r: 27 }),

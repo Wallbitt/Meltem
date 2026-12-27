@@ -56,7 +56,7 @@ A desktop app, not a website. It finds what fills up a PC's drives, explains it 
 
 Recommended. It's a small job.
 
-- [ ] **WebView2:** (the setting is in place, no installer built yet) the app doesn't open without it. Most up-to-date Windows 10 PCs have it. Have the installer add it when it's missing, using Tauri's `webviewInstallMode` setting.
+- [ ] **WebView2:** (the installer does this, but it hasn't been tried on Windows 10) the app doesn't open without it. Most up-to-date Windows 10 PCs have it. Have the installer add it when it's missing, using Tauri's `webviewInstallMode` setting.
 - [ ] **Cleanup page:** done in `cleanup_page` in `src-tauri/src/main.rs`, which opens `ms-settings:storagesense` on Windows 10. Still to confirm there.
 - [x] **Wording:** the texts only name Windows Settings and Apps, which Windows 10 has too.
 - [ ] **Font:** `style.css` asks for Segoe UI Variable, which comes with Windows 11, then falls back to Segoe UI. Check the layout with the fallback.

@@ -1,0 +1,5 @@
+{
+  "productName": "Spare Room",
+  "version": "0.1.0",
+  "bundle": { "publisher": "spareroom", "windows": { "nsis": null } }
+}

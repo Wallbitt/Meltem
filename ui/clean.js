@@ -72,6 +72,8 @@ function group({ kind, items }, changed) {
     h("ul", { className: "rows" }, lines.map((line) => line.el)));
   const opener = h("button", { type: "button", id: `open-${kind}`, className: "opener", "aria-expanded": String(!inside.hidden), "aria-controls": inside.id, onclick: () => {
     inside.hidden = !inside.hidden;
+    // Not when the page is only drawn again.
+    inside.classList.add("unfolds");
     opener.setAttribute("aria-expanded", String(!inside.hidden));
     closeTip();
     if (inside.hidden) state.open.delete(kind);

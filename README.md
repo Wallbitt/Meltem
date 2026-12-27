@@ -52,6 +52,8 @@ The app is then at `target\release\spare-room.exe`.
 The installer is made with [Tauri's command-line tool](https://v2.tauri.app/distribute/windows-installer/), run in this
 folder: `tauri build`. It ends up in `target\release\bundle\nsis`. It isn't signed, so Windows warns about it.
 
+Version 0.1 was called "Spare Room". The installer removes it and keeps its settings (`src-tauri/installer/hooks.nsh`).
+
 ## Where things are
 
 | Path | What it does |
@@ -70,6 +72,7 @@ folder: `tauri build`. It ends up in `target\release\bundle\nsis`. It isn't sign
 | `ui/clearing.js` | The window that asks, clears and says what happened |
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
 | `dev` | Design preview, tests for the screens, sample data and the icon script |
+| `src-tauri/installer` | What the installer adds: its picture, Greek, and removing version 0.1 |
 | `docs/platform-support.md` | Other versions of Windows, Linux, and measurements |
 
 ## Test
@@ -95,6 +98,9 @@ cargo build -p spare-room --features pretend
 ```powershell
 node dev/test-app.mjs
 ```
+
+GitHub runs all of this on every push, on clean Windows PCs. It also installs the real app over version 0.1 and removes it
+again (`dev/test-installer.mjs`). That changes what's installed, so it refuses to run anywhere else.
 
 These two only read, so they're fine on a real PC. The first lists what the app finds, the second times it:
 

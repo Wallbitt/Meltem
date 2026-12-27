@@ -64,9 +64,11 @@ app.redraw = (focusId) => {
 
 /** Shows a page from its top. */
 app.go = (page) => {
-  if (page !== state.page) state.problem = null;
+  const isNew = page !== state.page;
+  if (isNew) state.problem = null;
   state.page = page;
   draw();
+  main.classList.toggle("turned", isNew);
   main.scrollTop = 0;
   main.querySelector("h1")?.focus();
 };
