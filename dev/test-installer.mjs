@@ -80,6 +80,9 @@ assert.ok(mb < 10, `the app is ${mb.toFixed(1)} MB`);
 assert.ok(!readFileSync(exe).includes("SPARE_ROOM_PRETEND"), "this is the test version");
 ok(`it's the real app, ${mb.toFixed(1)} MB. The installer is ${(statSync(after).size / 1e6).toFixed(1)} MB`);
 
+for (const text of ["LICENSE.txt", "THIRD-PARTY.txt"]) assert.ok(existsSync(join(local, "Meltem", text)), `${text} is missing`);
+ok("the licences come with it");
+
 const app = await open("Meltem");
 app.kill();
 ok("the installed app opens");

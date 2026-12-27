@@ -48,6 +48,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
 | `dev` | Design preview, tests for the screens, sample data and the icon script |
 | `src-tauri/installer` | What the installer adds: its picture, Greek, and removing version 0.1 |
+| `THIRD-PARTY.txt`, `dev/third-party.mjs` | What Meltem is built from, with everyone's licence, and the script that writes it. Run it after changing `Cargo.lock` |
 | `docs/platform-support.md` | Other versions of Windows, Linux, and measurements |
 
 ## Test
@@ -56,6 +57,13 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 
 ```powershell
 cargo test --workspace --features cleanup-core/pretend
+```
+
+One of them, `crates/core/tests/anything.rs`, makes up PCs at random, clears them, and goes by its own list of what may be
+gone afterwards. It tries 60. To try more:
+
+```powershell
+$env:PCS = 1000; cargo test -p cleanup-core --features pretend --test anything
 ```
 
 Check that every language has the same entries (needs [Node.js](https://nodejs.org)):

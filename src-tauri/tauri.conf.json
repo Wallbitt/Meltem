@@ -35,6 +35,7 @@
     "targets": ["nsis"],
     "publisher": "Meltem",
     "icon": ["icons/icon.ico"],
+    "resources": { "../LICENSE": "LICENSE.txt", "../THIRD-PARTY.txt": "THIRD-PARTY.txt" },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": {

@@ -143,11 +143,27 @@ jobs:
           key: installer-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
       - name: Build the installer
         run: npx --yes "@tauri-apps/cli@2.13.1" build --ci -- --locked
+      - name: The list of what it's built from is up to date
+        run: node dev/third-party.mjs --check
+      - name: Take the app out by itself
+        run: |
+          New-Item -ItemType Directory target/alone | Out-Null
+          Copy-Item target/release/spare-room.exe target/alone/Meltem.exe
+          Copy-Item target/release/LICENSE.txt, target/release/THIRD-PARTY.txt target/alone
+          $size = (Get-Item target/alone/Meltem.exe).Length
+          "Meltem.exe has $([math]::Round($size / 1MB, 1)) MB"
+          if ($size -gt 10MB) { throw "that's too big" }
       - name: Pack the same app as version 0.1, under its old name
         run: npx --yes "@tauri-apps/cli@2.13.1" bundle --ci --config dev/old-name.json
       - name: Install it over version 0.1
         timeout-minutes: 8
         run: node dev/test-installer.mjs "target/release/bundle/nsis/Spare Room_0.1.0_x64-setup.exe" (Get-Item target/release/bundle/nsis/Meltem_*_x64-setup.exe)
+      - name: Keep the app for a month. It runs without being installed.
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meltem
+          path: target/alone
+          retention-days: 30
       - name: Keep the installer for a week
         uses: actions/upload-artifact@v4
         with:

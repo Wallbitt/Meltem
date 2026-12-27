@@ -124,3 +124,4 @@ Meltem is written in Rust with [Tauri](https://tauri.app), and plain HTML, CSS a
 
 Copyright © 2026 Wallbitt. You may use, change and share Meltem under the [GNU General Public License, version 3](LICENSE).
 Whoever passes on a changed version has to share its code under the same licence. It comes without any warranty.
+[THIRD-PARTY.txt](THIRD-PARTY.txt) lists what Meltem is built from, with their licences.
