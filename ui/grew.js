@@ -5,6 +5,7 @@ import { fullCheck } from "./checking.js";
 import { nameOf } from "./clearing.js";
 import { act } from "./details.js";
 import { button, h } from "./dom.js";
+import { freeSpace } from "./free-space.js";
 import { driveName } from "./drives.js";
 import * as history from "./history.js";
 import { date, size, t } from "./i18n.js";
@@ -75,10 +76,10 @@ export function grew() {
   const head = (...rest) => h("header", { className: "page-head" }, h("div", {}, h("h1", { tabIndex: -1 }, t("grew.heading")), ...rest));
   if (!state.full) {
     return h("div", { className: "sheet" }, head(h("p", { className: "lead" }, t("grew.before"))), problemLine(state.problem),
-      button(t("app.full"), fullCheck, { className: "primary", id: "full" }));
+      button(t("app.full"), fullCheck, { className: "primary", id: "full" }), freeSpace());
   }
   const dates = history.earlier(state.report);
-  if (!dates.length) return h("div", { className: "sheet" }, head(h("p", { className: "lead" }, t("grew.first"))));
+  if (!dates.length) return h("div", { className: "sheet" }, head(h("p", { className: "lead" }, t("grew.first"))), freeSpace());
   if (!dates.includes(since)) since = null;
   const changes = history.compare(state.report, since ?? dates[0]);
   const choose = h("select", { id: "since", onchange: () => {
@@ -93,5 +94,6 @@ export function grew() {
       changes.grew.length ? firstFew(`grew-${changes.since}`, changes.grew.map((c) => changeRow(c, biggest)), 10) : h("p", {}, t("grew.nothing")),
       changes.unnamed > 0 && h("p", { className: "muted" }, t("grew.unnamed", { size: size(changes.unnamed) }))),
     changes.shrank.length > 0 && h("p", { className: "muted" }, t("grew.shrank"), " ",
-      changes.shrank.slice(0, 5).map((c) => `${names(c).name} −${size(-c.by)}`).join(", ")));
+      changes.shrank.slice(0, 5).map((c) => `${names(c).name} −${size(-c.by)}`).join(", ")),
+    freeSpace());
 }

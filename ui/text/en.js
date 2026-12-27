@@ -159,6 +159,16 @@ export default {
     nothing: "Nothing grew by much.",
   },
 
+  overTime: {
+    title: "Free space over time",
+    first: "Meltem writes down how much is free each day you open it. In a few days, you'll see here how it changes.",
+    at: "{date}: {size} free",
+    label: "Free space on {drive} over time",
+    losing: "{drive} has lost about {size} a week since {date}. If that goes on, it's full {when}.",
+    soon: "Filling up",
+    day: "Day",
+  },
+
   map: {
     name: "Space map",
     title: "Everything on {drive}",

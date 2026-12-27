@@ -156,6 +156,16 @@ export default {
     nothing: "Nichts ist viel größer geworden.",
   },
 
+  overTime: {
+    title: "Freier Platz im Lauf der Zeit",
+    first: "Meltem notiert an jedem Tag, an dem Sie es öffnen, wie viel frei ist. In ein paar Tagen sehen Sie hier, wie sich das ändert.",
+    at: "{date}: {size} frei",
+    label: "Freier Platz auf {drive} im Lauf der Zeit",
+    losing: "{drive} verliert seit dem {date} etwa {size} pro Woche. Geht das so weiter, ist es {when} voll.",
+    soon: "Wird langsam voll",
+    day: "Tag",
+  },
+
   map: {
     name: "Speicherkarte",
     title: "Alles auf {drive}",

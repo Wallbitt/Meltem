@@ -8,7 +8,7 @@ use cleanup_core::clear::{clear, Cleared};
 use cleanup_core::games::{App, Launcher};
 use cleanup_core::known::How;
 use cleanup_core::pc::Pc;
-use cleanup_core::places::Places;
+use cleanup_core::places::{as_on_drive, Places};
 use cleanup_core::rules::{Caution, Finding, Kind, Verdict};
 use cleanup_core::scan::Progress;
 use cleanup_core::{check, now, quick_check, Report};
@@ -274,7 +274,8 @@ fn personal_folders_somewhere_else_are_still_yours() {
     let mut pc = made.pc();
     for (name, folder) in &mut pc.places.personal {
         if let Some((_, new)) = moved.iter().find(|(known, _)| known == name) {
-            *folder = made.at(new);
+            // The way Windows spells it: a temporary folder can have a short name in its path.
+            *folder = as_on_drive(made.at(new));
         }
     }
     let report = look(&pc);

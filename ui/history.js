@@ -1,7 +1,8 @@
-// Remembers the last full checks, to name what grew since then. It stays on this PC.
+// Remembers the last full checks, to name what grew since then, and how much was free on each day. It stays on this PC.
 
 import { add, compare as compareTwo, snapshot } from "./grown.js";
 import { read, skippedDrives, write } from "./settings.js";
+import { add as addPoint } from "./trend.js";
 
 const A_DAY = 20 * 60 * 60;
 const MOST = 8;
@@ -26,4 +27,13 @@ export function earlier(report) {
 export function compare(report, since = earlier(report)[0]) {
   const before = saved().find((s) => s.at === since);
   return before ? compareTwo(before, now(report)) : null;
+}
+
+const isPoint = (p) => p?.at > 0 && Object.values(p.drives ?? { none: null }).every((d) => d?.length === 2 && d.every(Number.isFinite));
+
+/** How much was free on each day the app was open: `{ at, drives: { path: [free, total] } }`, oldest first. */
+export const spacePoints = () => [read("space", [])].flat().filter(isPoint);
+
+export function noteSpace(drives) {
+  if (drives.length) write("space", addPoint(spacePoints(), drives, Math.floor(Date.now() / 1000)));
 }

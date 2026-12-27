@@ -45,6 +45,9 @@ jobs:
       - name: What grew between two checks
         if: ${{ !cancelled() }}
         run: node dev/test-grown.mjs
+      - name: Free space over time
+        if: ${{ !cancelled() }}
+        run: node dev/test-trend.mjs
       - name: Engine and safety tests
         if: ${{ !cancelled() }}
         run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast

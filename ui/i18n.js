@@ -65,12 +65,19 @@ export function size(bytes) {
   return new Intl.NumberFormat(format, { style: "unit", unit, maximumFractionDigits: digits }).format(value);
 }
 
+export const shortDate = (seconds) => new Intl.DateTimeFormat(format, { day: "numeric", month: "short" }).format(seconds * 1000);
 export const date = (seconds) => new Intl.DateTimeFormat(format, { dateStyle: "long" }).format(seconds * 1000);
 
 export function when(seconds, now) {
   const days = Math.max(0, Math.floor((now - seconds) / 86400));
   if (days < 60) return new Intl.RelativeTimeFormat(format, { numeric: "auto" }).format(-days, "day");
   return new Intl.DateTimeFormat(format, { month: "long", year: "numeric" }).format(seconds * 1000);
+}
+
+/** "in 5 weeks", for a number of days from now. */
+export function ahead(days) {
+  const [n, unit] = days < 14 ? [days, "day"] : days < 60 ? [days / 7, "week"] : [days / 30.4, "month"];
+  return new Intl.RelativeTimeFormat(format, { numeric: "always" }).format(Math.max(1, Math.round(n)), unit);
 }
 
 export const compare = (a, b) => a.localeCompare(b, format);

@@ -4,6 +4,7 @@ import { amount } from "./amount.js";
 import { fullCheck, progress, quickClean } from "./checking.js";
 import { button, h, icon } from "./dom.js";
 import { plainDrives, splitDrives } from "./drives.js";
+import { fullSoon } from "./free-space.js";
 import { freedShort } from "./freed.js";
 import { count, rich, seconds, size, t } from "./i18n.js";
 import { grewShort } from "./grew.js";
@@ -75,6 +76,7 @@ export function overview() {
       problemLine(state.problem),
       state.drives.length === 0 ? state.problem === null && h("p", { className: "problem", role: "alert" }, t("problems.noDrives"))
         : state.full ? splitDrives(r) : plainDrives(state.drives),
+      fullSoon(),
       !r && !state.job && ways(),
       tiles(all),
       grewShort(),

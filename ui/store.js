@@ -1,5 +1,6 @@
 // What the pages share: the latest report and what's on screen.
 
+import { noteSpace } from "./history.js";
 import * as settings from "./settings.js";
 
 export const state = {
@@ -42,6 +43,7 @@ export function lists() {
 export function setReport(report) {
   state.report = report;
   state.drives = report.drives;
+  noteSpace(report.drives);
 }
 
 /** Says something out loud for screen readers, without showing it. */

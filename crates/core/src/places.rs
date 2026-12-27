@@ -40,7 +40,8 @@ impl Places {
             program_data: find(K::ProgramData)?,
             windows: find(K::Windows)?,
             program_files: [K::ProgramFiles, K::ProgramFilesX86].into_iter().filter_map(find).collect(),
-            personal: personal.into_iter().filter_map(|(name, k)| Some((name, find(k)?))).collect(),
+            // Somebody may have moved one to another drive and left a link behind.
+            personal: personal.into_iter().filter_map(|(name, k)| Some((name, as_on_drive(find(k)?)))).collect(),
             cloud: onedrive_folders(),
         })
     }

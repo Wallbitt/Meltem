@@ -79,9 +79,13 @@ export function add(snapshots, next, { day, most, replace = false }) {
   const last = snapshots.at(-1);
   const isSameDay = last && next.at - last.at < day;
   if (isSameDay && !replace && last.skipped === next.skipped) return snapshots;
-  const all = [...(isSameDay ? snapshots.slice(0, -1) : snapshots), next];
+  return thin([...(isSameDay ? snapshots.slice(0, -1) : snapshots), next], most);
+}
+
+/** Drops what's missed least until there are at most `most`: where the neighbours are closest together. The oldest stays. */
+export function thin(list, most) {
+  const all = [...list];
   while (all.length > most) {
-    // Drops the one that's missed least: where the neighbours are closest together. The oldest stays.
     const gaps = all.slice(1, -1).map((_, i) => all[i + 2].at - all[i].at);
     all.splice(gaps.indexOf(Math.min(...gaps)) + 1, 1);
   }

@@ -384,6 +384,22 @@ try {
   await checkGames();
   step("names what grew since an earlier check, and only that");
 
+  // The free space is noted by itself. With a month of made-up days before it, the line and the warning turn up.
+  const noted = await js("return JSON.parse(localStorage.getItem('space'))");
+  assert.equal(noted.length, 1, "one for today");
+  assert.equal(Object.keys(noted[0].drives).length, 2);
+  await js(`const [today] = JSON.parse(localStorage.getItem('space'));
+    const back = (n) => Object.fromEntries(Object.entries(today.drives).map(([path, [free, total]], i) => [path, [i ? free : free * (1 + n / 30), total]]));
+    localStorage.setItem('space', JSON.stringify([...Array.from({ length: 30 }, (_, i) => 30 - i).map(n => ({ at: today.at - n * 86400, drives: back(n) })), today]));
+    document.querySelector('#nav-grew').click()`);
+  assert.equal(await js("return document.querySelectorAll('.timeline').length"), 2);
+  assert.equal(await js("return document.querySelectorAll('.timeline')[1].closest('li').innerText.includes('a week')"), false, "nothing to warn about there");
+  await shot("4-free-space");
+  await js("document.querySelector('#nav-overview').click()");
+  assert.match(await js("return document.querySelector('.full-soon').innerText"), /has lost about .* a week since[^]*full in 4 weeks[^]*Make room/);
+  await js("localStorage.removeItem('space')");
+  step("shows the free space over time, and says when a drive will be full");
+
   // The map: into the folders by mouse, back up by the trail, and right after something was cleared.
   const shaders = put(`${local}/NVIDIA/DXCache/map-test.bin`, 300);
   // With only one big folder in it, the map would go straight through this one too.

@@ -5,6 +5,7 @@ import { progress } from "./checking.js";
 import { clean } from "./clean.js";
 import { h, icon } from "./dom.js";
 import { grew } from "./grew.js";
+import { noteSpace } from "./history.js";
 import { size, t } from "./i18n.js";
 import { list } from "./lists.js";
 import { map } from "./map.js";
@@ -90,6 +91,7 @@ setUpTitlebar(main);
 main.addEventListener("scroll", barOverPicture, { passive: true });
 try {
   state.drives = await api.drives();
+  noteSpace(state.drives);
 } catch (problem) {
   state.problem = problem;
 }
