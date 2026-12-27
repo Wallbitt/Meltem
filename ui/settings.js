@@ -7,6 +7,7 @@ const choices = {
   colors: ["standard", "redGreen", "blueYellow", "none"],
   size: ["normal", "large", "largest"],
   motion: ["on", "off"],
+  tempDays: ["7", "14", "30"],
 };
 /** Clearing these has a cost most people would notice, so they start unticked. */
 const UNTICKED = ["shaderCache", "packageCache"];
@@ -87,11 +88,31 @@ export function setStartsTicked(kind, on) {
   write("chosen", Object.fromEntries(Object.entries(read("chosen", {})).filter(([key]) => !key.startsWith(`${kind}/`))));
 }
 
-/** Choices are remembered by kind and name, for the next time. */
-export const isChosen = (finding) => read("chosen", {})[keyOf(finding)] ?? startsTicked(finding.kind);
+/** One program can crash more than once, so its reports are told apart by when that was. */
+const pieceKey = (finding, piece) =>
+  [keyOf(finding), piece.name, finding.kind === "crashReports" && piece.touched].filter((part) => part !== false).join("/");
 
-export const choose = (findings, on) =>
-  write("chosen", { ...read("chosen", {}), ...Object.fromEntries(findings.map((f) => [keyOf(f), on])) });
+/** Choices are remembered by kind and name, for the next time. A piece goes along with the rest until it's chosen itself. */
+export function isChosen(finding, piece = null) {
+  const saved = read("chosen", {});
+  return (piece && saved[pieceKey(finding, piece)]) ?? saved[keyOf(finding)] ?? startsTicked(finding.kind);
+}
+
+/** Ticks or unticks whole findings, with every piece in them. */
+export function choose(findings, on) {
+  const keys = findings.map(keyOf);
+  const others = Object.entries(read("chosen", {})).filter(([key]) => !keys.some((k) => key.startsWith(`${k}/`)));
+  write("chosen", { ...Object.fromEntries(others), ...Object.fromEntries(keys.map((key) => [key, on])) });
+}
+
+export const choosePiece = (finding, piece, on) => write("chosen", { ...read("chosen", {}), [pieceKey(finding, piece)]: on });
+
+/** The findings that are ticked, with only the ticked pieces and their size. */
+export const picked = (findings) => findings.flatMap((f) => {
+  if (!f.pieces.length) return isChosen(f) ? [f] : [];
+  const pieces = f.pieces.filter((piece) => isChosen(f, piece));
+  return pieces.length ? [{ ...f, pieces, whole: f.pieces.length, size: pieces.reduce((sum, p) => sum + p.size, 0) }] : [];
+});
 
 export const chooseRecommended = () => write("chosen", {});
 

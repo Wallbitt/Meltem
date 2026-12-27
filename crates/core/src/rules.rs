@@ -2,7 +2,7 @@
 //!
 //! When in doubt a finding is `Check`, never `Safe`.
 
-use crate::clear::old_things;
+use crate::clear::{old_things, Thing};
 use crate::games::{is_inside, Game};
 use crate::known::{self, How, Known};
 use crate::names::{folder_from_archive, is_pile, is_unnamed_folder, words};
@@ -27,6 +27,9 @@ const FORGOTTEN_AFTER: i64 = 30 * DAY;
 const RECENT: i64 = 14 * DAY;
 /// How many of the biggest things inside a finding are named.
 const PARTS: usize = 5;
+/// Temporary things that are smaller, or that come after this many, go together.
+const MIN_PIECE: u64 = 10 * MB;
+const MAX_PIECES: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -109,12 +112,29 @@ pub struct Finding {
     pub stays: u64,
     /// The biggest things inside.
     pub inside: Vec<Part>,
+    /// What can be cleared separately, biggest first. If there's anything in here,
+    /// only what's in here can be cleared.
+    pub pieces: Vec<Piece>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Part {
     pub name: String,
     pub size: u64,
+}
+
+/// A part of a finding that can be chosen on its own.
+#[derive(Debug, Clone, Serialize)]
+pub struct Piece {
+    pub id: usize,
+    /// Empty for what's left over, or shared by the others.
+    pub name: String,
+    pub size: u64,
+    /// Last time something was added or changed, in Unix seconds.
+    pub touched: i64,
+    /// Stays on this side. The screens only know the number.
+    #[serde(skip)]
+    pub paths: Vec<PathBuf>,
 }
 
 impl Finding {
@@ -201,20 +221,30 @@ impl<'a> Finder<'a> {
         for path in &known.paths {
             dirs.extend(look_up(self.ctx.trees, path).map(|dir| (path.clone(), dir)));
         }
-        if dirs.iter().map(|(_, d)| d.size).sum::<u64>() >= MIN_CACHE {
-            self.add(known.kind, &known.name, &dirs, known.how);
+        if dirs.iter().map(|(_, d)| d.size).sum::<u64>() < MIN_CACHE {
+            return;
+        }
+        self.add(known.kind, &known.name, &dirs, known.how);
+        let Some(finding) = self.found.last_mut().filter(|f| f.how == Some(How::Everything)) else { return };
+        finding.pieces = match known.kind {
+            Kind::CrashReports => crashes(&finding.paths),
+            _ => profiles(known, &dirs),
+        };
+        if !finding.pieces.is_empty() {
+            finding.size = finding.pieces.iter().map(|p| p.size).sum();
         }
     }
 
     fn add_old_things(&mut self, known: &Known) {
-        let (mut size, mut files, mut touched, mut stays) = (0, 0, 0, 0);
+        let (mut things, mut stays) = (Vec::new(), 0);
         for path in known.paths.iter().filter(|p| look_up(self.ctx.trees, p).is_some()) {
-            let (things, rest) = old_things(self.ctx.pc, path, self.ctx.now);
-            size += things.iter().map(|t| t.size).sum::<u64>();
-            files += things.iter().map(|t| t.files).sum::<u64>();
-            touched = things.iter().map(|t| t.touched).fold(touched, i64::max);
+            let (old, rest) = old_things(self.ctx.pc, path, self.ctx.now);
+            things.extend(old);
             stays += rest;
         }
+        let size = things.iter().map(|t| t.size).sum();
+        let files = things.iter().map(|t| t.files).sum();
+        let touched = things.iter().map(|t| t.touched).max().unwrap_or(0);
         if size >= MIN_CACHE {
             self.found.push(Finding {
                 size,
@@ -223,6 +253,7 @@ impl<'a> Finder<'a> {
                 touched,
                 stays,
                 how: known.how,
+                pieces: temporary(things),
                 ..blank(known.kind, &known.name, known.paths.clone())
             });
         }
@@ -667,7 +698,71 @@ fn blank(kind: Kind, name: &str, paths: Vec<PathBuf>) -> Finding {
         how: None,
         stays: 0,
         inside: Vec::new(),
+        pieces: Vec::new(),
     }
+}
+
+/// Temporary things one by one, by the name of the file or folder.
+fn temporary(things: Vec<Thing>) -> Vec<Piece> {
+    let pieces = things.into_iter().map(|t| {
+        let name = t.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        Piece { id: 0, name, size: t.size, touched: t.touched, paths: vec![t.path] }
+    });
+    one_by_one(pieces.collect(), MIN_PIECE)
+}
+
+/// Crash reports one by one, by the program that crashed. Windows calls them "game.exe.1234.dmp".
+fn crashes(folders: &[PathBuf]) -> Vec<Piece> {
+    let entries = folders.iter().filter_map(|f| std::fs::read_dir(f).ok()).flatten().flatten();
+    let pieces = entries.map(|entry| {
+        let file = entry.file_name().to_string_lossy().into_owned();
+        let name = file.to_ascii_lowercase().find(".exe").map_or(file.as_str(), |end| &file[..end]).to_owned();
+        let dir = measure(&entry.path());
+        Piece { id: 0, name, size: dir.size, touched: dir.touched, paths: vec![entry.path()] }
+    });
+    one_by_one(pieces.collect(), 0)
+}
+
+/// The biggest first, and those smaller than `least` or after the first few together at the end.
+fn one_by_one(mut pieces: Vec<Piece>, least: u64) -> Vec<Piece> {
+    pieces.sort_by_key(|p| std::cmp::Reverse(p.size));
+    let big = pieces.iter().take(MAX_PIECES).take_while(|p| p.size >= least).count();
+    let small = pieces.split_off(big);
+    if !small.is_empty() {
+        pieces.push(Piece {
+            id: 0,
+            name: String::new(),
+            size: small.iter().map(|p| p.size).sum(),
+            touched: small.iter().map(|p| p.touched).max().unwrap_or(0),
+            paths: small.into_iter().flat_map(|p| p.paths).collect(),
+        });
+    }
+    numbered(pieces)
+}
+
+/// The cache of each person using a browser, if there's more than one.
+fn profiles(known: &Known, dirs: &[(PathBuf, &Dir)]) -> Vec<Piece> {
+    let pieces = known.profiles.iter().filter_map(|(name, paths)| {
+        let own: Vec<&(PathBuf, &Dir)> = dirs.iter().filter(|(path, _)| paths.contains(path)).collect();
+        (!own.is_empty()).then(|| Piece {
+            id: 0,
+            name: name.clone(),
+            size: own.iter().map(|(_, d)| d.size).sum(),
+            touched: own.iter().map(|(_, d)| d.touched).max().unwrap_or(0),
+            paths: own.iter().map(|(path, _)| tidy(path)).collect(),
+        })
+    });
+    let mut out: Vec<Piece> = pieces.collect();
+    if out.iter().filter(|p| !p.name.is_empty()).count() < 2 {
+        return Vec::new();
+    }
+    out.sort_by_key(|p| (p.name.is_empty(), std::cmp::Reverse(p.size)));
+    numbered(out)
+}
+
+fn numbered(mut pieces: Vec<Piece>) -> Vec<Piece> {
+    pieces.iter_mut().enumerate().for_each(|(id, piece)| piece.id = id);
+    pieces
 }
 
 /// Finds folders that keep a "Cache" and a "Code Cache" side by side.
@@ -762,6 +857,7 @@ mod tests {
             apps: apps.to_vec(),
             steam: None,
             gog: Vec::new(),
+            old_after: Default::default(),
             pretend: None,
         };
         find(&Context { trees: &trees, pc: &pc, games, now: NOW })

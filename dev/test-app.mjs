@@ -46,7 +46,10 @@ const stays = [
   put("C/Windows/Temp/win.tmp", 70),
   put("D/Games/Castle Quest/game.exe", 300),
   put("C/Program Files/Tool/tool.exe", 60),
+  // Old enough to go, but unticked before clearing.
+  put(`${local}/Temp/keep/part.bin`, 40),
 ];
+const aged = [goes[1], join(pc, local, "Temp/old"), stays[8], dirname(stays[8]), stays[4], dirname(stays[4]), dirname(dirname(stays[4]))];
 // Windows also remembers when something was moved, and only its own function can set that.
 execFileSync("powershell", ["-NoProfile", "-Command", `
   Add-Type -Namespace Dev -Name Files -MemberDefinition '[DllImport("kernel32.dll", SetLastError = true)]
@@ -55,7 +58,7 @@ execFileSync("powershell", ["-NoProfile", "-Command", `
     public static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr security, uint mode, uint flags, IntPtr like);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);'
   $then = (Get-Date).AddDays(-40).ToFileTimeUtc()
-  foreach ($path in ${[goes[1], join(pc, local, "Temp/old"), stays[4], dirname(stays[4]), dirname(dirname(stays[4]))].map((p) => `'${p}'`).join(",")}) {
+  foreach ($path in ${aged.map((p) => `'${p}'`).join(",")}) {
     $file = [Dev.Files]::CreateFileW($path, 0x100, 7, [IntPtr]::Zero, 3, 0x02000000, [IntPtr]::Zero)
     # Created, opened, changed, moved, and no new attributes.
     if (-not [Dev.Files]::SetFileInformationByHandle($file, 0, [long[]]($then, $then, $then, $then, 0), 40)) { throw "could not age $path" }
@@ -152,7 +155,7 @@ try {
   await shot("2-results");
   await js("document.querySelector('#nav-clean').click(); document.querySelectorAll('.opener[aria-expanded=false]').forEach(b => b.click())");
   const names = await js("return [...document.querySelectorAll('.rows .row-name')].map(e => e.textContent)");
-  assert.deepEqual([...names].sort(), ["Google Chrome", "NVIDIA", "Windows", "Your account", "discord"].sort());
+  assert.deepEqual([...names].sort(), ["Google Chrome", "NVIDIA", "Windows", "Your account", "discord", "keep", "old"].sort());
   step("full check finds the same things");
 
   // Explanations: Tab opens them, Esc closes them, and they work on top of a window.
@@ -165,8 +168,9 @@ try {
   assert.equal(await js("return document.querySelector('#tip').matches(':popover-open')"), false, "Esc closes it");
   step("explanations open with the keyboard and close with Esc");
 
-  // Clear everything that can be cleared, with the browser still open.
-  await js("document.querySelector('#pick-all').click()");
+  // Clear everything but one thing in the temporary folder, with the browser still open.
+  await js("document.querySelector('#pick-all').click(); [...document.querySelectorAll('.pieces .with-box')].find(e => e.querySelector('.row-name').textContent === 'keep').querySelector('input').click()");
+  assert.equal(await js("return document.querySelector('#kind-tempFiles').indeterminate"), true, "a part of it is chosen");
   await js("document.querySelector('#clear').click()");
   await until("document.querySelector('dialog .choices')", "the question");
   assert.equal(await js("return document.querySelector('#app').inert"), true, "nothing behind the question can be pressed");
@@ -212,9 +216,11 @@ try {
   const invoke = (name, args) => js(`return window.__TAURI__.core.invoke(${JSON.stringify(name)}, ${JSON.stringify(args)}).then((r) => ({ ok: r }), (e) => ({ error: e }))`);
   assert.deepEqual(await invoke("show", { path: "C:\\Windows" }), { error: "notListed" });
   assert.deepEqual(await invoke("uninstall", { path: "C:\\Windows" }), { error: "notListed" });
-  const { finishedAt } = (await invoke("check", { quick: false, skip: [] })).ok;
-  assert.deepEqual((await invoke("clear", { ids: [999, 0], finishedAt })).ok.results.filter((r) => !r.refused), []);
-  assert.equal((await invoke("clear", { ids: [0], finishedAt: finishedAt - 1 })).error, "notListed", "numbers from an older check");
+  const { finishedAt, tempDays } = (await invoke("check", { quick: false, skip: [], tempDays: 1 })).ok;
+  assert.equal(tempDays, 7, "temporary files get a week at least");
+  const all = (id) => ({ id, pieces: null });
+  assert.deepEqual((await invoke("clear", { chosen: [all(999), all(0)], finishedAt })).ok.results.filter((r) => !r.refused), []);
+  assert.equal((await invoke("clear", { chosen: [all(0)], finishedAt: finishedAt - 1 })).error, "notListed", "numbers from an older check");
   assert(stays.every(existsSync));
   step("refuses anything that isn't in the report");
 

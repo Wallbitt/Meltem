@@ -45,7 +45,7 @@ async function look(quick) {
     job.show();
   }, 150);
   try {
-    const report = await api.check(quick, settings.skippedDrives());
+    const report = await api.check(quick, settings.skippedDrives(), Number(settings.get("tempDays")));
     if (!report) return false;
     setReport(report);
     state.full = !quick;

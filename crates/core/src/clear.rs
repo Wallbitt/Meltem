@@ -18,7 +18,29 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-const WEEK: i64 = 7 * 24 * 60 * 60;
+const DAY: i64 = 24 * 60 * 60;
+
+/// How long temporary things have to be untouched before they can go. Never less than a week.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OldAfter(i64);
+
+impl OldAfter {
+    const LEAST: u32 = 7;
+
+    pub fn days(days: u32) -> Self {
+        OldAfter(i64::from(days.max(Self::LEAST)) * DAY)
+    }
+
+    pub fn in_days(self) -> u32 {
+        (self.0 / DAY) as u32
+    }
+}
+
+impl Default for OldAfter {
+    fn default() -> Self {
+        Self::days(Self::LEAST)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,7 +58,7 @@ pub enum Refused {
 pub struct Cleared {
     pub id: usize,
     pub freed: u64,
-    /// Still there, because it was skipped or because of Stop.
+    /// Chosen but still there, because it was skipped or because of Stop.
     pub left: u64,
     /// Skipped because a program has it open.
     pub in_use: u64,
@@ -55,9 +77,9 @@ pub struct Thing {
     pub touched: i64,
 }
 
-/// Clears one finding. `checked_at` is when the check was that found it.
-/// `progress` counts what's gone so far and can stop it.
-pub fn clear(pc: &Pc, finding: &Finding, checked_at: i64, progress: &Progress) -> Cleared {
+/// Clears one finding, or only the pieces with these numbers. `checked_at` is when the
+/// check was that found it. `progress` counts what's gone so far and can stop it.
+pub fn clear(pc: &Pc, finding: &Finding, pieces: Option<&[usize]>, checked_at: i64, progress: &Progress) -> Cleared {
     let refuse = |why| Cleared { id: finding.id, left: finding.size, refused: Some(why), ..Cleared::default() };
 
     let Some(known) = recall(pc, finding) else {
@@ -68,6 +90,9 @@ pub fn clear(pc: &Pc, finding: &Finding, checked_at: i64, progress: &Progress) -
     let how = match known.how {
         Some(how @ (How::Everything | How::OldThings)) if finding.verdict == Verdict::Safe => how,
         _ => return refuse(Refused::NotAllowed),
+    };
+    let Some(chosen) = chosen(finding, how, pieces) else {
+        return refuse(Refused::NotAllowed);
     };
     if finding.paths.iter().any(|p| reaches_too_far(p, &pc.places)) {
         return refuse(Refused::NotAllowed);
@@ -83,24 +108,45 @@ pub fn clear(pc: &Pc, finding: &Finding, checked_at: i64, progress: &Progress) -
 
     let job = Job {
         progress,
-        only_older_than: (how == How::OldThings).then_some(checked_at - WEEK),
+        only_older_than: (how == How::OldThings).then_some(checked_at - pc.old_after.0),
         in_use: AtomicU64::new(0),
         denied: AtomicU64::new(0),
     };
     deep(|| {
         // The sizes afterwards are measured, not assumed.
         let (before, left) = if how == How::OldThings {
-            let things: Vec<Thing> = finding.paths.iter().flat_map(|p| old_things(pc, p, checked_at).0).collect();
+            let mut before = 0;
+            let mut things = Vec::new();
+            for path in &chosen {
+                match old_thing(pc, path.to_path_buf(), checked_at) {
+                    Ok(thing) => {
+                        before += thing.size;
+                        things.push(thing);
+                    }
+                    // It changed since the check, so it doesn't count as old any more.
+                    Err(size) => {
+                        before += size;
+                        job.in_use.fetch_add(size, Relaxed);
+                    }
+                }
+            }
             things.iter().for_each(|thing| remove_thing(pc, thing, checked_at, &job));
-            let left = things.iter().map(|t| measure(&t.path).size).sum();
-            (things.iter().map(|t| t.size).sum::<u64>(), left)
+            (before, chosen.iter().map(|p| measure(p).size).sum())
         } else {
             let folders: Vec<Dir> = finding.paths.iter().map(|p| measure(p)).collect();
             if folders.iter().any(|f| f.holds(never_in(finding.kind))) {
                 return refuse(Refused::Changed);
             }
-            finding.paths.iter().for_each(|path| empty(path, 0, &job));
-            (folders.iter().map(|f| f.size).sum(), finding.paths.iter().map(|p| measure(p).size).sum())
+            let size = || chosen.iter().map(|p| measure(p).size).sum::<u64>();
+            let before = size();
+            for path in &chosen {
+                if finding.paths.iter().any(|folder| folder == path) {
+                    empty(path, 0, &job);
+                } else {
+                    remove_child(path, &job);
+                }
+            }
+            (before, size())
         };
         Cleared {
             id: finding.id,
@@ -113,7 +159,36 @@ pub fn clear(pc: &Pc, finding: &Finding, checked_at: i64, progress: &Progress) -
     })
 }
 
-/// Things in a temporary folder that nobody has touched for a week and that hold nothing
+/// The paths to clear: the finding's own folders, or things directly inside them.
+/// `None` for pieces it doesn't have, or ones that are somewhere else.
+fn chosen<'a>(finding: &'a Finding, how: How, pieces: Option<&[usize]>) -> Option<Vec<&'a Path>> {
+    if finding.pieces.is_empty() && how == How::Everything {
+        return pieces.is_none().then(|| finding.paths.iter().map(PathBuf::as_path).collect());
+    }
+    if pieces.is_some_and(|numbers| numbers.iter().any(|n| !finding.pieces.iter().any(|p| p.id == *n))) {
+        return None;
+    }
+    let picked = finding.pieces.iter().filter(|p| pieces.is_none_or(|numbers| numbers.contains(&p.id)));
+    let paths: Vec<&Path> = picked.flat_map(|p| &p.paths).map(PathBuf::as_path).collect();
+    let is_ours = |path: &Path| {
+        let is_folder = how == How::Everything && finding.paths.iter().any(|f| f == path);
+        is_folder || path.file_name().is_some() && path.parent().is_some_and(|above| finding.paths.iter().any(|f| f == above))
+    };
+    paths.iter().all(|p| is_ours(p)).then_some(paths)
+}
+
+/// Looks up how big each piece is now, and forgets the ones that are gone.
+pub fn size_up_again(finding: &mut Finding) {
+    deep(|| {
+        for piece in &mut finding.pieces {
+            piece.size = piece.paths.iter().map(|p| measure(p).size).sum();
+        }
+    });
+    finding.pieces.retain(|p| p.size > 0);
+    finding.size = finding.pieces.iter().map(|p| p.size).sum();
+}
+
+/// Things in a temporary folder that nobody has touched for a week or longer and that hold nothing
 /// of yours, and the size of everything else. Call it inside `deep`.
 pub fn old_things(pc: &Pc, folder: &Path, now: i64) -> (Vec<Thing>, u64) {
     let mut old = Vec::new();
@@ -147,7 +222,7 @@ fn old_thing(pc: &Pc, path: PathBuf, now: i64) -> Result<Thing, u64> {
     }
     // Things keep their old dates when they're moved here, so that's looked up as well.
     let touched = dir.touched.max(dir.changed).max(arrived(&path));
-    if now.saturating_sub(touched) < WEEK {
+    if now.saturating_sub(touched) < pc.old_after.0 {
         return Err(dir.size);
     }
     let is_dir = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir());
@@ -313,6 +388,21 @@ fn empty(folder: &Path, depth: usize, job: &Job) {
             let _ = fs::remove_dir(&below);
         }
     });
+}
+
+/// Removes one file or folder from a folder that's being emptied.
+fn remove_child(path: &Path, job: &Job) {
+    let Some(Ok(_held)) = path.parent().map(hold) else { return };
+    match fs::symlink_metadata(path) {
+        _ if job.stopped() => {}
+        Ok(meta) if is_link(&meta) => {}
+        Ok(meta) if meta.is_dir() => {
+            empty(path, 0, job);
+            let _ = fs::remove_dir(path);
+        }
+        Ok(meta) => drop(job.remove(path, &meta)),
+        Err(_) => {}
+    }
 }
 
 /// Removes one thing from a temporary folder, or leaves all of it if any part is in use.

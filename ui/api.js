@@ -21,17 +21,23 @@ const preview = {
   async drives() {
     return (await this.load()).drives;
   },
-  async check({ quick }) {
+  async check({ quick, tempDays }) {
     const report = await this.load();
+    report.tempDays = tempDays;
     const finished = await this.work(quick ? 500 : 1500, report.scannedFiles, report.scannedBytes);
     if (!finished) return null;
     if (!quick) return structuredClone(report);
     const own = (f) => f.verdict === "safe" && f.how && f.how !== "windows";
     return { ...structuredClone(report), findings: report.findings.filter(own), games: [] };
   },
-  async clear({ ids }) {
+  async clear({ chosen: choices }) {
     const report = structuredClone(await this.load());
-    const chosen = report.findings.filter((f) => ids.includes(f.id));
+    const chosen = report.findings.flatMap((f) => {
+      const choice = choices.find((c) => c.id === f.id);
+      const goes = (p) => !choice.pieces || choice.pieces.includes(p.id);
+      if (!choice || !f.pieces.length) return choice ? [f] : [];
+      return [{ ...f, size: f.pieces.filter(goes).reduce((n, p) => n + p.size, 0), stay: f.pieces.filter((p) => !goes(p)) }];
+    });
     await this.work(1500, 100, chosen.reduce((n, f) => n + f.size, 0));
     const results = chosen.map((f, i) => {
       const base = { id: f.id, freed: f.size, left: 0, inUse: 0, denied: 0, refused: null };
@@ -41,7 +47,9 @@ const preview = {
     });
     for (const r of results) {
       const f = report.findings.find((x) => x.id === r.id);
-      f.size = r.left;
+      const stay = chosen.find((x) => x.id === r.id).stay;
+      if (!r.refused && stay) f.pieces = stay;
+      f.size = r.refused ? f.size : stay ? stay.reduce((n, p) => n + p.size, 0) : r.left;
       report.drives.find((d) => f.paths[0].startsWith(d.path)).free += r.freed;
     }
     report.findings = report.findings.filter((f) => f.size > 5e7);
@@ -86,10 +94,12 @@ const preview = {
 const call = (name, args = {}) => (tauri ? tauri.invoke(name, args) : preview[name](args));
 
 export const drives = () => call("drives");
-/** Resolves to the report, or null if it was stopped. A full check leaves out the drives in `skip`. */
-export const check = (quick, skip = []) => call("check", { quick, skip });
-/** Clears findings of a report by their number. Resolves to what happened and the new report. */
-export const clear = (ids, { finishedAt }) => call("clear", { ids, finishedAt });
+/** Resolves to the report, or null if it was stopped. A full check leaves out the drives in `skip`.
+ *  Temporary files count as old after `tempDays`. */
+export const check = (quick, skip, tempDays) => call("check", { quick, skip, tempDays });
+/** Clears findings of a report, or only some pieces of them, by their numbers. Resolves to what happened and the new report. */
+export const clear = (findings, { finishedAt }) =>
+  call("clear", { chosen: findings.map(({ id, pieces }) => ({ id, pieces: pieces.length ? pieces.map((p) => p.id) : null })), finishedAt });
 export const progress = () => call("progress");
 export const cancel = () => call("cancel");
 export const show = (path) => call("show", { path });

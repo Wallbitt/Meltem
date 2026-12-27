@@ -20,7 +20,7 @@ use known::How;
 use pc::{Drive, Pc};
 use rules::{Finding, Verdict};
 use scan::{Dir, Progress};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -53,20 +53,35 @@ pub struct Report {
     pub unreadable: u64,
     pub seconds: f64,
     pub finished_at: i64,
+    /// How many days temporary things had to be untouched to be listed.
+    pub temp_days: u32,
+}
+
+/// Something picked to be cleared, by its number in the report.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Chosen {
+    pub id: usize,
+    /// The numbers of its pieces, or `None` for all of it.
+    pub pieces: Option<Vec<usize>>,
 }
 
 impl Report {
-    /// Clears the chosen findings one by one and brings the report up to date.
+    /// Clears what was chosen, one finding at a time, and brings the report up to date.
     /// Stops early if `progress` is cancelled.
-    pub fn clear(&mut self, pc: &Pc, ids: &[usize], progress: &Progress) -> Vec<Cleared> {
+    pub fn clear(&mut self, pc: &Pc, chosen: &[Chosen], progress: &Progress) -> Vec<Cleared> {
         let mut results = Vec::new();
-        for finding in self.findings.iter_mut().filter(|f| ids.contains(&f.id)) {
+        for finding in &mut self.findings {
+            let Some(choice) = chosen.iter().find(|c| c.id == finding.id) else { continue };
             if progress.cancelled() {
                 break;
             }
             // What was too new during the check stays, however long the report was open.
-            let cleared = clear::clear(pc, finding, self.finished_at, progress);
-            finding.size = cleared.left;
+            let cleared = clear::clear(pc, finding, choice.pieces.as_deref(), self.finished_at, progress);
+            if finding.pieces.is_empty() {
+                finding.size = cleared.left;
+            } else if cleared.refused.is_none() {
+                clear::size_up_again(finding);
+            }
             results.push(cleared);
         }
         self.findings.retain(|f| f.size >= rules::MIN_CACHE || !results.iter().any(|c| c.id == f.id));
@@ -141,5 +156,6 @@ fn look(
         unreadable: progress.unreadable.load(Relaxed),
         seconds: started.elapsed().as_secs_f64(),
         finished_at: now(),
+        temp_days: pc.old_after.in_days(),
     })
 }

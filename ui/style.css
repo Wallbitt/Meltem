@@ -1341,23 +1341,36 @@ td {
   gap: 0.9rem 1.75rem;
 }
 
+details > .answers {
+  padding: 0.5rem 0 0.25rem;
+}
+
 .answers h3 {
+  margin-top: 0;
   color: var(--soft);
   font-size: 0.875rem;
   font-weight: 500;
 }
 
-.yes {
+.verdict {
   display: flex;
-  align-items: center;
+  align-items: start;
   gap: 0.4rem;
-  color: var(--safe-text);
-  font-size: 1.0625rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
-.yes .icon {
-  stroke-width: 2.6;
+.verdict .icon {
+  flex: none;
+  margin-top: 0.1em;
+  stroke-width: 2.4;
+}
+
+.yes {
+  color: var(--safe-text);
+}
+
+.maybe {
+  color: var(--check-text);
 }
 
 .clear-bar {
@@ -1423,6 +1436,33 @@ td {
   column-gap: 0.85rem;
 }
 
+/* Below the whole row, so there's room to read. */
+.rows > li > details {
+  grid-column: 1 / -1;
+}
+
+.rows > .with-box > details {
+  grid-column: 2 / -1;
+}
+
+.kind > details {
+  padding: 0 0.75rem 0.75rem 5.5rem;
+}
+
+.kind > details > .answers {
+  max-width: 48rem;
+}
+
+.rows > .pieces {
+  display: block;
+  padding: 0 0 0.5rem 1.75rem;
+  border-top: 0;
+}
+
+.pieces .rows > li {
+  padding: 0.5rem 0;
+}
+
 .group > .rows:first-child > li:first-child {
   border-top: 0;
 }
@@ -1453,7 +1493,7 @@ td {
   white-space: nowrap;
 }
 
-.row-size:last-child {
+.row-size:not(:has(+ .row-action)) {
   grid-column-end: -1;
 }
 

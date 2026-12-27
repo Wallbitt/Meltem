@@ -16,6 +16,16 @@ export const nameOf = (f) =>
 const fullNameOf = (f) =>
   ["tempFiles", "crashReports"].includes(f.kind) ? t(`kinds.${f.kind}.name`) : `${nameOf(f)} (${t(`kinds.${f.kind}.name`)})`;
 
+/** What's chosen of one kind. Names what goes if that's only a part of it. */
+const namesOf = (items, most = 4) => {
+  const names = items.flatMap((f) => {
+    const isPart = f.pieces.length < f.whole;
+    if (isPart) return f.pieces.map((p) => p.name).filter(Boolean);
+    return nameOf(f) === t("names.you") ? [] : [nameOf(f)];
+  });
+  return [...names.slice(0, most), names.length > most && "…"].filter(Boolean).join(", ");
+};
+
 /** Asks about `findings` from `report`. Resolves to the new report, or null if nothing was cleared. */
 export function askAndClear(report, findings) {
   const dialog = h("dialog", { className: "window", "aria-labelledby": "window-title", "aria-modal": "true" });
@@ -47,7 +57,7 @@ export function askAndClear(report, findings) {
       h("ul", { className: "choices" }, kinds.map(([kind, items]) => h("li", {},
         icon(kind),
         h("div", {}, h("strong", {}, t(`kinds.${kind}.name`)),
-          h("p", { className: "muted" }, items.map(nameOf).filter((n) => n !== t("names.you")).join(", "))),
+          h("p", { className: "muted" }, namesOf(items))),
         h("strong", { className: "row-size" }, size(total(items)))))),
       h("p", {}, t("clear.yours"), " ", t("clear.forever")),
       h("div", { className: "buttons" }, no, button(t("clear.yes", { size: amount }), () => run(findings), { className: "primary" })),
@@ -79,7 +89,7 @@ export function askAndClear(report, findings) {
     }, 150);
 
     try {
-      const outcome = await api.clear(chosen.map((f) => f.id), report);
+      const outcome = await api.clear(chosen, report);
       result = outcome.report;
       finished(outcome, chosen, stopped);
     } catch (problem) {

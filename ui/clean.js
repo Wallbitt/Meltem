@@ -3,23 +3,40 @@
 import * as api from "./api.js";
 import { fullCheck, quickClean } from "./checking.js";
 import { askAndClear, nameOf, problemLine } from "./clearing.js";
+import { about, act, details, whatIsPlain, whatItemIs, windowsOnly } from "./details.js";
 import { button, h, icon } from "./dom.js";
 import * as history from "./history.js";
-import { rich, size, t } from "./i18n.js";
-import { act, details, row } from "./lists.js";
+import { size, t, when } from "./i18n.js";
+import { firstFew, row } from "./lists.js";
 import * as settings from "./settings.js";
 import { app, lists, say, setReport, state, total } from "./store.js";
+import { close as closeTip, explain, explained } from "./tips.js";
 
-const upper = (text) => text.replace(/^./u, (c) => c.toLocaleUpperCase());
+/** A tick box, and its words that can be pointed at for an explanation. */
+function tick(id, name, { label, what, onchange }) {
+  const box = h("input", { type: "checkbox", id, "aria-label": t("list.tick", { name: label }), onchange: () => onchange(box.checked) });
+  const words = h("label", { htmlFor: id }, what ? h("span", { className: "term" }, name) : name);
+  // The box for the keyboard, the words for the mouse.
+  if (what) [box, words].forEach((el) => explain(el, () => what));
+  return { box, words };
+}
 
-/** What it is, whether it can go, and what happens then. */
-function about(kind) {
-  const after = rich(`kinds.${kind}.after`);
-  if (typeof after[0] === "string") after[0] = upper(after[0]);
-  return h("div", { className: "answers" },
-    h("div", {}, h("h3", {}, t("clean.what")), h("p", {}, rich(`kinds.${kind}.what`))),
-    h("div", {}, h("h3", {}, t("clean.can")), h("p", { className: "yes" }, icon("yes"), t("clean.yes"))),
-    h("div", {}, h("h3", {}, t("clean.after")), h("p", {}, after)));
+/** What can be ticked inside one finding: things in the temporary folder, crash reports, or people in a browser. */
+function pieces(f, name, changed) {
+  const now = state.report.finishedAt;
+  const all = f.pieces.map((piece) => {
+    const words = piece.name || t(f.kind === "browserCache" ? "list.shared" : "list.small");
+    const { box, words: label } = tick(`tick-${f.id}-${piece.id}`, words, {
+      label: `${name}, ${words}, ${size(piece.size)}`,
+      onchange: (on) => { settings.choosePiece(f, piece, on); changed(); },
+    });
+    const notes = f.kind === "browserCache" ? [] : [t("list.changed", { when: when(piece.touched, now) })];
+    return { box, piece, el: row({ box, name: label, amount: piece.size, notes }) };
+  });
+  return {
+    update: () => all.forEach(({ box, piece }) => (box.checked = settings.isChosen(f, piece))),
+    el: h("li", { className: "pieces" }, firstFew(`pieces-${f.id}`, all.map((p) => p.el))),
+  };
 }
 
 /** One kind of thing with its tick box, and what's in it. `changed` runs after every tick. */
@@ -27,37 +44,55 @@ function group({ kind, items }, changed) {
   const name = t(`kinds.${kind}.name`);
   const amount = h("strong", { className: "row-size" });
   const single = items.length === 1;
-  const boxes = items.map((f) => h("input", { type: "checkbox", id: `tick-${f.id}`, "aria-label": t("list.tick", { name: `${name}, ${nameOf(f)}, ${size(f.size)}` }), onchange: (event) => {
-    settings.choose([f], event.target.checked);
-    changed();
-  } }));
+  const lines = items.map((f) => {
+    const what = whatItemIs(f);
+    const { box, words } = tick(`tick-${f.id}`, nameOf(f), {
+      label: `${name}, ${nameOf(f)}, ${size(f.size)}`,
+      what,
+      onchange: (on) => { settings.choose([f], on); changed(); },
+    });
+    const more = f.pieces.length > 1 ? pieces(f, `${name}, ${nameOf(f)}`, changed) : null;
+    const el = row({
+      box: !single && box,
+      name: !single ? words : what ? explained(nameOf(f), what) : nameOf(f),
+      amount: f.size,
+      notes: f.stays > 0 ? [t("list.stays", { size: size(f.stays) })] : [],
+      details: details(f, nameOf(f), { short: true }),
+    });
+    return { f, box, more, el: [el, more?.el] };
+  });
   const all = h("input", { type: "checkbox", id: `kind-${kind}`, className: "kind-box", "aria-label": t("list.tick", { name: `${name}, ${size(total(items))}` }), onchange: () => {
     settings.choose(items, all.checked);
     changed();
   } });
 
   const inside = h("div", { className: "inside-group", id: `in-${kind}`, hidden: !state.open.has(kind) },
-    about(kind),
-    h("ul", { className: "rows" }, items.map((f, i) => row({
-      box: !single && boxes[i],
-      name: single ? nameOf(f) : h("label", { htmlFor: `tick-${f.id}` }, nameOf(f)),
-      amount: f.size,
-      notes: f.stays > 0 ? [t("list.stays", { size: size(f.stays) })] : [],
-      details: details(f, nameOf(f)),
-    }))));
+    about(kind, "safe"),
+    h("ul", { className: "rows" }, lines.map((line) => line.el)));
   const opener = h("button", { type: "button", id: `open-${kind}`, className: "opener", "aria-expanded": String(!inside.hidden), "aria-controls": inside.id, onclick: () => {
     inside.hidden = !inside.hidden;
     opener.setAttribute("aria-expanded", String(!inside.hidden));
+    closeTip();
     if (inside.hidden) state.open.delete(kind);
     else state.open.add(kind);
   } }, h("span", { className: "row-name" }, name), amount, icon("open"));
+  // Once it's open, the same words are right below.
+  explain(opener, () => inside.hidden && whatIsPlain(kind));
 
+  /** Shows whether all, some or none of `whole` is chosen. */
+  const show = (box, chosen, whole) => {
+    box.checked = chosen === whole;
+    box.indeterminate = chosen > 0 && chosen < whole;
+  };
   const update = () => {
-    const chosen = items.filter(settings.isChosen);
-    boxes.forEach((box, i) => (box.checked = settings.isChosen(items[i])));
-    all.checked = chosen.length === items.length;
-    all.indeterminate = chosen.length > 0 && !all.checked;
-    amount.replaceChildren(size(total(all.indeterminate ? chosen : items)), all.indeterminate ? h("span", { className: "of" }, ` ${t("clean.of", { size: size(total(items)) })}`) : "");
+    const whole = total(items);
+    const chosen = total(settings.picked(items));
+    for (const { f, box, more } of lines) {
+      show(box, total(settings.picked([f])), f.size);
+      more?.update();
+    }
+    show(all, chosen, whole);
+    amount.replaceChildren(size(chosen || whole), all.indeterminate ? h("span", { className: "of" }, ` ${t("clean.of", { size: size(whole) })}`) : "");
   };
   return { update, el: h("li", { className: "kind" }, h("div", { className: "kind-head" }, all, icon(kind), opener), inside) };
 }
@@ -65,7 +100,9 @@ function group({ kind, items }, changed) {
 /** What only Windows can clear, with a way there. */
 const byWindows = (f) => h("li", { className: "kind" }, h("div", { className: "kind-head for-windows" }, icon(f.kind),
   h("div", {}, h("span", { className: "row-name" }, t(`kinds.${f.kind}.name`)), h("p", { className: "muted" }, `${size(f.size)}. ${t("list.byWindows")}`)),
-  act(t("list.openCleanup"), () => api.open("cleanup"))));
+  act(t("list.openCleanup"), () => api.open("cleanup"))),
+  h("details", {}, h("summary", { "aria-label": `${t("list.details")}: ${t(`kinds.${f.kind}.name`)}` }, t("list.details")),
+    about(f.kind, "safe"), h("div", { className: "answers" }, windowsOnly(f.kind))));
 
 export function clean() {
   const { clean: items, byWindows: others } = lists();
@@ -80,7 +117,7 @@ export function clean() {
         button(t("app.full"), fullCheck, { id: "full" })));
   }
 
-  const chosen = () => items.filter(settings.isChosen);
+  const chosen = () => settings.picked(items);
   const kinds = [...Map.groupBy(items, (f) => f.kind)]
     .map(([kind, own]) => ({ kind, items: own }))
     .sort((a, b) => settings.startsTicked(b.kind) - settings.startsTicked(a.kind) || total(b.items) - total(a.items));

@@ -9,6 +9,7 @@ use crate::rules::{Finding, Kind};
 use crate::running::Owner;
 use crate::scan::same_name;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,7 +18,7 @@ use std::path::{Path, PathBuf};
 pub enum How {
     /// Everything in the folder goes. The folder itself stays.
     Everything,
-    /// Only things nobody has touched for a week go.
+    /// Only things nobody has touched for a week or longer go.
     OldThings,
     /// It takes administrator rights, so that's left to Windows itself.
     Windows,
@@ -31,6 +32,8 @@ pub struct Known {
     /// `None` when only the owner can decide.
     pub how: Option<How>,
     pub owner: Owner,
+    /// The people using a browser, each with their own part of `paths`. What they share has no name.
+    pub profiles: Vec<(String, Vec<PathBuf>)>,
 }
 
 /// What browsers, and apps built like one, keep so pages load faster.
@@ -47,7 +50,8 @@ pub fn table(pc: &Pc) -> Vec<Known> {
     let p = &pc.places;
     let mut out = Vec::new();
     let mut add = |kind, name: &str, how, programs, paths: &[PathBuf]| {
-        out.push(Known { kind, name: name.into(), paths: paths.into(), how, owner: Owner { programs, files: Vec::new() } });
+        let owner = Owner { programs, files: Vec::new() };
+        out.push(Known { kind, name: name.into(), paths: paths.into(), how, owner, profiles: Vec::new() });
     };
     let clear = Some(How::Everything);
     let windows = Some(How::Windows);
@@ -107,32 +111,52 @@ pub fn table(pc: &Pc) -> Vec<Known> {
     ] {
         out.extend(browser(name, &p.local.join(data)));
     }
-    let profiles = folders(&p.local.join("Mozilla/Firefox/Profiles"));
+    let profiles: Vec<(String, Vec<PathBuf>)> = folders(&p.local.join("Mozilla/Firefox/Profiles"))
+        .into_iter()
+        // They're called something like "x1y2z3.default-release".
+        .map(|f| (file_name(&f).split_once('.').map_or(file_name(&f), |(_, name)| name.into()), vec![f.join("cache2")]))
+        .collect();
     out.push(Known {
         kind: BrowserCache,
         name: "Firefox".into(),
-        paths: profiles.iter().map(|profile| profile.join("cache2")).collect(),
+        paths: profiles.iter().flat_map(|(_, paths)| paths.clone()).collect(),
         how: clear,
         owner: Owner { programs: &["firefox.exe"], files: Vec::new() },
+        profiles,
     });
     out
 }
 
 /// Browsers keep one cache for each person using them, shown together.
 fn browser(name: &str, data: &Path) -> Option<Known> {
-    let mut paths: Vec<PathBuf> = ["ShaderCache", "GrShaderCache", "GraphiteDawnCache"].map(|c| data.join(c)).into();
+    let shared: Vec<PathBuf> = ["ShaderCache", "GrShaderCache", "GraphiteDawnCache"].map(|c| data.join(c)).into();
+    let mut profiles = vec![(String::new(), shared)];
     let mut files = vec![data.join("lockfile")];
+    let people = profile_names(data);
     for profile in folders(data).iter().filter(|f| has_web_cache(f)) {
-        paths.extend(WEB_CACHES.map(|c| profile.join(c)));
+        let folder = file_name(profile);
+        let name = people.get(&folder).cloned().unwrap_or_else(|| folder.clone());
+        let is_taken = profiles.iter().any(|(other, _)| *other == name);
+        let name = if is_taken { format!("{name} ({folder})") } else { name };
+        profiles.push((name, WEB_CACHES.map(|c| profile.join(c)).into()));
         files.push(cache_index(profile));
     }
     (files.len() > 1).then(|| Known {
         kind: Kind::BrowserCache,
         name: name.into(),
-        paths,
+        paths: profiles.iter().flat_map(|(_, paths)| paths.clone()).collect(),
         how: Some(How::Everything),
         owner: Owner { programs: &[], files },
+        profiles,
     })
+}
+
+/// What people called their profiles, by folder. Empty if the browser doesn't say.
+fn profile_names(data: &Path) -> HashMap<String, String> {
+    let state: Option<serde_json::Value> = fs::read(data.join("Local State")).ok().and_then(|s| serde_json::from_slice(&s).ok());
+    let known = state.as_ref().and_then(|s| s["profile"]["info_cache"].as_object());
+    let named = known.into_iter().flatten().filter_map(|(folder, about)| Some((folder.clone(), about["name"].as_str()?.trim().to_owned())));
+    named.filter(|(_, name)| !name.is_empty()).collect()
 }
 
 /// Many apps are built like a browser and keep the same kind of cache.
@@ -157,6 +181,7 @@ pub fn web_cache(pc: &Pc, folder: &Path) -> Option<Known> {
         paths: WEB_CACHES.map(|c| folder.join(c)).into(),
         how: Some(How::Everything),
         owner: Owner { programs: &[], files },
+        profiles: Vec::new(),
     })
 }
 
@@ -205,6 +230,10 @@ fn has_web_cache(folder: &Path) -> bool {
 fn folders(path: &Path) -> Vec<PathBuf> {
     let entries = fs::read_dir(path).into_iter().flatten().flatten();
     entries.filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect()
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
 fn drive_name(root: &Path) -> String {

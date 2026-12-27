@@ -1,13 +1,13 @@
 //! Clears things on a made-up PC in a temporary folder and compares it before and after.
 #![cfg(windows)]
 
-use cleanup_core::clear::{clear, Cleared, Refused};
+use cleanup_core::clear::{clear, Cleared, OldAfter, Refused};
 use cleanup_core::games::App;
 use cleanup_core::known::How;
 use cleanup_core::pc::Pc;
-use cleanup_core::rules::{Finding, Kind, Verdict};
+use cleanup_core::rules::{Finding, Kind, Piece, Verdict};
 use cleanup_core::scan::Progress;
-use cleanup_core::{check, now, quick_check, Report};
+use cleanup_core::{check, now, quick_check, Chosen, Report};
 use std::collections::BTreeSet;
 use std::fs::{self, File, FileTimes, OpenOptions};
 use std::os::windows::fs::{FileTimesExt, OpenOptionsExt};
@@ -64,7 +64,13 @@ impl MadeUp {
     }
 
     fn clear(&self, finding: &Finding) -> Cleared {
-        clear(&self.pc, finding, now(), &Progress::default())
+        clear(&self.pc, finding, None, now(), &Progress::default())
+    }
+
+    /// Clears only the pieces with these names.
+    fn clear_pieces(&self, finding: &Finding, names: &[&str]) -> Cleared {
+        let numbers: Vec<usize> = names.iter().map(|n| piece(finding, n).id).collect();
+        clear(&self.pc, finding, Some(&numbers), now(), &Progress::default())
     }
 
     /// Something in Temp that's big enough for Temp to be listed.
@@ -93,7 +99,7 @@ impl MadeUp {
                 }
                 change(&progress);
             });
-            clear(&self.pc, finding, now(), &progress)
+            clear(&self.pc, finding, None, now(), &progress)
         })
     }
 
@@ -111,6 +117,18 @@ impl MadeUp {
         walk(self.folder.path(), &mut out);
         out
     }
+}
+
+fn all_of(id: usize) -> Chosen {
+    Chosen { id, pieces: None }
+}
+
+fn piece<'a>(finding: &'a Finding, name: &str) -> &'a Piece {
+    finding.pieces.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("no {name:?} in {:?}", finding.pieces))
+}
+
+fn names(finding: &Finding) -> Vec<&str> {
+    finding.pieces.iter().map(|p| p.name.as_str()).collect()
 }
 
 /// Makes a file or folder look `days` old, inside and out, as if it was put there back then.
@@ -382,8 +400,8 @@ fn stop_really_stops() {
     progress.cancel();
 
     let finding = pc.find(Kind::ShaderCache);
-    assert_eq!(clear(&pc.pc, &finding, now(), &progress).freed, 0);
-    assert!(report.clear(&pc.pc, &[finding.id], &progress).is_empty());
+    assert_eq!(clear(&pc.pc, &finding, None, now(), &progress).freed, 0);
+    assert!(report.clear(&pc.pc, &[all_of(finding.id)], &progress).is_empty());
     assert!(file.exists());
 }
 
@@ -394,7 +412,7 @@ fn the_report_is_up_to_date_afterwards() {
     let busy = pc.local("D3DSCache/b.bin", 70 * MB);
     let mut report = pc.check();
     let free = report.drives[0].free;
-    let ids: Vec<usize> = report.findings.iter().filter(|f| f.how.is_some()).map(|f| f.id).collect();
+    let ids: Vec<Chosen> = report.findings.iter().filter(|f| f.how.is_some()).map(|f| all_of(f.id)).collect();
 
     let _held = File::open(busy).unwrap();
     let results = report.clear(&pc.pc, &ids, &Progress::default());
@@ -553,7 +571,7 @@ fn what_stayed_during_the_check_stays_however_late_it_is_cleared() {
     age(&new, 8);
 
     let id = report.findings.iter().find(|f| f.kind == Kind::TempFiles).unwrap().id;
-    assert_eq!(report.clear(&pc.pc, &[id], &Progress::default())[0].freed, 60 * MB);
+    assert_eq!(report.clear(&pc.pc, &[all_of(id)], &Progress::default())[0].freed, 60 * MB);
     assert!(new.exists());
 }
 
@@ -644,4 +662,177 @@ fn trying_an_app_again_asks_for_a_new_check() {
     assert_eq!(pc.clear(&finding).left, 70 * MB);
     drop(held);
     assert_eq!(pc.clear(&finding).refused, Some(Refused::Changed));
+}
+
+#[test]
+fn only_the_chosen_temporary_things_go() {
+    let pc = MadeUp::new();
+    let [chosen, other, small, tiny] =
+        [("setup/part.bin", 60), ("render.bin", 30), ("small.bin", 2), ("tiny.bin", 1)].map(|(f, mb)| pc.local(&format!("Temp/{f}"), mb * MB));
+    age(&pc.at(LOCAL).join("Temp"), 9);
+    let mut report = pc.check();
+    let finding = report.findings.iter().find(|f| f.kind == Kind::TempFiles).unwrap().clone();
+    // The biggest first, and the small ones together at the end.
+    assert_eq!(names(&finding), ["setup", "render.bin", ""]);
+    assert_eq!(finding.pieces.iter().map(|p| p.size).sum::<u64>(), finding.size);
+
+    let choice = Chosen { id: finding.id, pieces: Some(vec![piece(&finding, "setup").id]) };
+    let cleared = report.clear(&pc.pc, &[choice], &Progress::default());
+    assert_eq!((cleared[0].freed, cleared[0].left), (60 * MB, 0));
+    assert!(!chosen.exists() && !chosen.parent().unwrap().exists());
+    assert!([&other, &small, &tiny].iter().all(|p| p.exists()));
+
+    // Too little is left to be worth listing.
+    assert!(report.findings.iter().all(|f| f.kind != Kind::TempFiles));
+    assert_eq!(pc.clear_pieces(&finding, &[""]).freed, 3 * MB);
+    assert!(other.exists() && !small.exists() && !tiny.exists());
+}
+
+#[test]
+fn what_is_left_of_a_finding_can_still_be_chosen() {
+    let pc = MadeUp::new();
+    let [first, second] = [("a.bin", 70), ("b.bin", 60)].map(|(f, mb)| pc.local(&format!("Temp/{f}"), mb * MB));
+    age(&pc.at(LOCAL).join("Temp"), 9);
+    let mut report = pc.check();
+    let id = report.findings[0].id;
+    let number = piece(&report.findings[0], "a.bin").id;
+    let only = |number| [Chosen { id, pieces: Some(vec![number]) }];
+
+    report.clear(&pc.pc, &only(number), &Progress::default());
+    assert_eq!((names(&report.findings[0]), report.findings[0].size), (vec!["b.bin"], 60 * MB));
+    assert!(!first.exists() && second.exists());
+    // Its number is gone with it, and nothing else took it over.
+    assert_eq!(report.clear(&pc.pc, &only(number), &Progress::default())[0].refused, Some(Refused::NotAllowed));
+    assert!(second.exists());
+}
+
+#[test]
+fn refuses_pieces_it_does_not_know() {
+    let pc = MadeUp::new();
+    let letter = pc.put("C/Users/Sam/Documents/letter.docx", 10);
+    let save = pc.local("Game/slot.bin", 10);
+    pc.local("Temp/a.bin", 60 * MB);
+    age(&pc.at(LOCAL), 9);
+    pc.local("NVIDIA/DXCache/a.bin", 60 * MB);
+    pc.local("CrashDumps/game.exe.1.dmp", 60 * MB);
+    let before = pc.everything();
+    let refused = |finding: &Finding, pieces: &[usize]| {
+        let cleared = clear(&pc.pc, finding, Some(pieces), now(), &Progress::default());
+        assert_eq!((cleared.freed, cleared.refused), (0, Some(Refused::NotAllowed)));
+    };
+
+    let caches = pc.find(Kind::ShaderCache);
+    refused(&caches, &[0]);
+    refused(&caches, &[]);
+    for kind in [Kind::TempFiles, Kind::CrashReports] {
+        let real = pc.find(kind);
+        refused(&real, &[7]);
+        refused(&real, &[0, 7]);
+        // Even if the report itself were wrong, nothing outside these folders can be reached.
+        let above = real.paths[0].join("..");
+        for outside in [letter.clone(), save.clone(), above.clone(), above.join("Game"), real.paths[0].join("a/../../Game")] {
+            let mut finding = real.clone();
+            finding.pieces[0].paths.push(outside);
+            refused(&finding, &[0]);
+        }
+    }
+    let nothing = clear(&pc.pc, &pc.find(Kind::TempFiles), Some(&[]), now(), &Progress::default());
+    assert_eq!((nothing.freed, nothing.refused), (0, None));
+    assert_eq!(pc.everything(), before);
+}
+
+#[test]
+fn a_chosen_thing_that_changed_since_the_check_stays() {
+    let pc = MadeUp::new();
+    let log = pc.local("Temp/log.bin", 60 * MB);
+    let folder = pc.local("Temp/work/a.bin", 20 * MB);
+    let other = pc.local("Temp/other.bin", 30 * MB);
+    let papers = pc.local("Temp/papers/letter.docx", 10);
+    age(&pc.at(LOCAL).join("Temp"), 9);
+    let finding = pc.find(Kind::TempFiles);
+
+    OpenOptions::new().write(true).open(&log).unwrap().set_times(FileTimes::new().set_modified(SystemTime::now())).unwrap();
+    let mine = pc.local("Temp/work/mine.docx", 10);
+    // This would be fine to clear now, but it wasn't on the list.
+    let leftover = papers.with_file_name("part.bin");
+    fs::rename(&papers, &leftover).unwrap();
+    age(leftover.parent().unwrap(), 9);
+
+    let cleared = pc.clear(&finding);
+    assert_eq!((cleared.freed, cleared.left), (30 * MB, 80 * MB + 10));
+    assert!([log, folder, mine, leftover].iter().all(|p| p.exists()));
+    assert!(!other.exists());
+}
+
+#[test]
+fn temporary_things_can_be_given_more_time_but_never_less_than_a_week() {
+    assert_eq!([0, 1, 7, 14, 30].map(|d| OldAfter::days(d).in_days()), [7, 7, 7, 14, 30]);
+
+    let mut pc = MadeUp::new();
+    let [old, newer] = [("old.bin", 40), ("newer.bin", 9)].map(|(f, days)| {
+        let file = pc.local(&format!("Temp/{f}"), 60 * MB);
+        age(&file, days);
+        file
+    });
+    pc.pc.old_after = OldAfter::days(30);
+    let report = pc.check();
+    assert_eq!((report.temp_days, report.findings[0].size, report.findings[0].stays), (30, 60 * MB, 60 * MB));
+    assert_eq!(quick_check(&pc.pc, &Progress::default()).unwrap().findings[0].size, 60 * MB);
+    pc.clear(&report.findings[0]);
+    assert!(!old.exists() && newer.exists());
+
+    let recent = pc.local("Temp/recent.bin", 60 * MB);
+    age(&recent, 5);
+    pc.pc.old_after = OldAfter::days(1);
+    pc.clear(&pc.find(Kind::TempFiles));
+    assert!(!newer.exists() && recent.exists());
+}
+
+#[test]
+fn crash_reports_can_be_cleared_one_by_one() {
+    let pc = MadeUp::new();
+    let [first, second] = [1, 2].map(|n| pc.local(&format!("CrashDumps/Game.exe.{n}.dmp"), (20 + n) * MB));
+    let editor = pc.local("CrashDumps/editor.exe.77.dmp", 30 * MB);
+    let odd = pc.local("CrashDumps/odd/notes.bin", 5 * MB);
+    let finding = pc.find(Kind::CrashReports);
+    assert_eq!((names(&finding), finding.size), (vec!["editor", "Game", "Game", "odd"], 78 * MB));
+
+    // The bigger of the two from the same program.
+    assert_eq!(pc.clear_pieces(&finding, &["Game"]).freed, 22 * MB);
+    assert!(!second.exists() && first.exists() && editor.exists() && odd.exists());
+    assert_eq!(pc.clear(&finding).freed, 56 * MB);
+    assert!(pc.at(LOCAL).join("CrashDumps").is_dir());
+    assert!([first, editor, odd].iter().all(|p| !p.exists()));
+}
+
+#[test]
+fn a_crash_report_that_became_a_link_is_left_alone() {
+    let pc = MadeUp::new();
+    let report = pc.local("CrashDumps/game.exe.1.dmp/part.bin", 60 * MB);
+    let save = pc.local("Game/slot.bin", 10);
+    let finding = pc.find(Kind::CrashReports);
+    let folder = report.parent().unwrap();
+    fs::remove_dir_all(folder).unwrap();
+    junction(folder, save.parent().unwrap());
+    pc.clear(&finding);
+    assert!(save.exists());
+}
+
+#[test]
+fn a_browser_cache_can_be_cleared_for_one_person() {
+    let pc = MadeUp::new();
+    let data = "Google/Chrome/User Data";
+    let person = |folder: &str| {
+        let files = ["index", "data_0", "data_1", "data_2", "data_3"];
+        files.map(|f| pc.local(&format!("{data}/{folder}/Cache/Cache_Data/{f}"), 10 * MB))
+    };
+    let [first, second] = ["Default", "Profile 1"].map(person);
+    let login = pc.local(&format!("{data}/Profile 1/Login Data"), 10);
+    let state = r#"{"profile":{"info_cache":{"Default":{"name":"Sam"},"Profile 1":{"name":"Alex"}}}}"#;
+    fs::write(pc.at(LOCAL).join(data).join("Local State"), state).unwrap();
+
+    let finding = pc.find(Kind::BrowserCache);
+    assert_eq!((names(&finding).len(), finding.size), (2, 100 * MB));
+    assert_eq!(pc.clear_pieces(&finding, &["Alex"]).freed, 50 * MB);
+    assert!(first.iter().all(|p| p.exists()) && second.iter().all(|p| !p.exists()) && login.exists());
 }

@@ -22,7 +22,7 @@ A Windows app that shows what's filling up your drives, says in plain words whet
 - Only the folders written down in `crates/core/src/known.rs` can be cleared. The screens send numbers, never paths.
 - Each folder is looked up again right before clearing, and links are never followed.
 - Files a program is using stay. If the program itself has to be closed first, the app says so.
-- In the temporary folder, only things untouched for a week go. Anything a person could have made stays: documents,
+- In the temporary folder, only things untouched for a week go, or for 14 or 30 days if you choose that. Anything a person could have made stays: documents,
   pictures, videos, music, saves, code and zip files, whatever was opened from an archive, and installed programs.
 - Each temporary thing gets a second look right before it goes, and folders are held in place while they're emptied.
 - Known limit: a file that exists under two names (a hard link) is counted as freed space even if the other name keeps it.

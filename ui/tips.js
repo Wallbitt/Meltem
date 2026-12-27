@@ -43,8 +43,10 @@ function open(el, content) {
   clearTimeout(timer);
   if (owner === el) return;
   close();
+  const words = content();
+  if (!words) return;
   owner = el;
-  tip.replaceChildren(...[content()].flat());
+  tip.replaceChildren(...[words].flat());
   // Opened again each time, so it's above any dialog.
   tip.showPopover();
   el.setAttribute("aria-describedby", "tip");
@@ -58,7 +60,7 @@ function open(el, content) {
   tip.style.top = `${fits ? below : Math.max(8, at.top - box.height - 6)}px`;
 }
 
-/** Gives an element an explanation. `content` returns text or elements. */
+/** Gives an element an explanation. `content` returns text or elements, or nothing to stay closed. */
 export function explain(el, content) {
   el.addEventListener("pointerenter", (e) => {
     if (e.pointerType !== "touch") later(() => el.isConnected && open(el, content), DELAY);

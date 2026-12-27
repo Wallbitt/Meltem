@@ -1,5 +1,6 @@
 //! What Meltem needs to know about the PC before it starts.
 
+use crate::clear::OldAfter;
 use crate::games::{self, App};
 use crate::places::Places;
 use serde::Serialize;
@@ -21,6 +22,8 @@ pub struct Pc {
     pub apps: Vec<App>,
     pub steam: Option<PathBuf>,
     pub gog: Vec<(String, PathBuf)>,
+    /// How long temporary things have to be untouched before they can go.
+    pub old_after: OldAfter,
     #[cfg(any(test, feature = "pretend"))]
     pub pretend: Option<PathBuf>,
 }
@@ -34,6 +37,7 @@ impl Pc {
             apps: games::installed_apps(),
             steam: games::steam_folder(),
             gog: games::gog_games(),
+            old_after: OldAfter::default(),
             places,
             #[cfg(any(test, feature = "pretend"))]
             pretend: None,
@@ -61,6 +65,7 @@ impl Pc {
             apps: Vec::new(),
             steam: steam.is_dir().then_some(steam),
             gog: Vec::new(),
+            old_after: OldAfter::default(),
             pretend: Some(root.to_path_buf()),
         }
     }

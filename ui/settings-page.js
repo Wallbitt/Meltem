@@ -50,6 +50,8 @@ function cleaning() {
   return section("cleaning",
     h("fieldset", {}, h("legend", {}, t("settings.ticked")), h("p", { className: "muted" }, t("settings.tickedText")),
       CLEARABLE.map((kind) => tick(`starts-${kind}`, t(`kinds.${kind}.name`), settings.startsTicked(kind), (on) => settings.setStartsTicked(kind, on)))),
+    choice("tempDays", "tempDay", "segments"),
+    h("p", { className: "muted" }, t("settings.tempText")),
     tick("ask", t("settings.ask"), true, () => {}, { disabled: true, "aria-describedby": "ask-text" }),
     h("p", { className: "muted under", id: "ask-text" }, t("settings.askText")));
 }

@@ -1,9 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use cleanup_core::clear::Cleared;
+use cleanup_core::clear::{Cleared, OldAfter};
 use cleanup_core::games::Launcher;
 use cleanup_core::pc::{Drive, Pc};
-use cleanup_core::{scan::Progress, Report};
+use cleanup_core::{scan::Progress, Chosen, Report};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "pretend")]
 use std::path::Path;
@@ -87,10 +87,12 @@ fn drives() -> Result<Vec<Drive>, Problem> {
 }
 
 /// A full check leaves out the drives in `skip`. It only looks, so leaving some out is harmless.
+/// Temporary things count as old after `temp_days`, and never before a week.
 #[tauri::command]
-async fn check(quick: bool, skip: Vec<PathBuf>, app: State<'_, App>) -> Result<Option<Report>, Problem> {
+async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, App>) -> Result<Option<Report>, Problem> {
     let report = run(&app, move |progress| {
         let mut pc = this_pc()?;
+        pc.old_after = OldAfter::days(temp_days);
         if !quick {
             pc.drives.retain(|d| !skip.contains(&d.path));
         }
@@ -103,12 +105,14 @@ async fn check(quick: bool, skip: Vec<PathBuf>, app: State<'_, App>) -> Result<O
     Ok(report)
 }
 
-/// Clears findings by their number in the report that was finished at `finished_at`.
+/// Clears findings, or pieces of them, by their number in the report that was finished at `finished_at`.
 #[tauri::command]
-async fn clear(ids: Vec<usize>, finished_at: i64, app: State<'_, App>) -> Result<Outcome, Problem> {
+async fn clear(chosen: Vec<Chosen>, finished_at: i64, app: State<'_, App>) -> Result<Outcome, Problem> {
     let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
     let outcome = run(&app, move |progress| {
-        let results = report.clear(&this_pc()?, &ids, progress);
+        let mut pc = this_pc()?;
+        pc.old_after = OldAfter::days(report.temp_days);
+        let results = report.clear(&pc, &chosen, progress);
         Ok(Outcome { results, report })
     })
     .await?;

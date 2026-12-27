@@ -3,8 +3,9 @@
 import * as api from "./api.js";
 import { fullCheck } from "./checking.js";
 import { nameOf, problemLine } from "./clearing.js";
+import { act, details, gameDetails, whatIs, whatItemIs } from "./details.js";
 import { button, h, icon } from "./dom.js";
-import { compare, count, pair, rich, size, t, when } from "./i18n.js";
+import { compare, count, pair, size, t, when } from "./i18n.js";
 import * as settings from "./settings.js";
 import { app, lists, state, total } from "./store.js";
 import { explain, explained } from "./tips.js";
@@ -35,14 +36,13 @@ function groups(findings) {
       const rows = items.map(findingRow);
       return h("article", { className: "group" },
         h("div", { className: "group-head" }, icon(kind), h("h2", {}, t(`kinds.${kind}.name`)), h("strong", {}, size(amount))),
-        h("div", { className: "about" },
-          h("p", {}, rich(`kinds.${kind}.what`)),
-          h("p", {}, h("strong", {}, t("list.ifGone")), " ", rich(`kinds.${kind}.after`))),
+        h("p", { className: "about" }, whatIs(kind)),
         firstFew(kind, rows));
     });
 }
 
-function firstFew(id, rows, first = FIRST_ITEMS) {
+/** The first few rows, and a button for the rest. */
+export function firstFew(id, rows, first = FIRST_ITEMS) {
   const open = state.open.has(id) || rows.length <= first + 1;
   const items = h("ul", { className: "rows" }, open ? rows : rows.slice(0, first));
   if (open) return items;
@@ -64,7 +64,8 @@ function findingRow(f) {
     f.how === "windows" && t("list.byWindows"),
     f.verdict === "check" && f.touched > 0 && t("list.changed", { when: when(f.touched, now) }),
   ].filter(Boolean);
-  return row({ name, amount: f.size, notes, tags: f.cautions.map((c) => pair(`cautions.${c}`)),
+  const what = whatItemIs(f);
+  return row({ name: what ? explained(name, what) : name, amount: f.size, notes, tags: f.cautions.map((c) => pair(`cautions.${c}`)),
     action: rowAction(f, name), details: details(f, name) });
 }
 
@@ -74,33 +75,6 @@ function rowAction(f, name) {
   if (f.how === "windows") return explain(act(t("list.openCleanup"), () => api.open("cleanup")), () => t("explain.byWindows"));
   if (f.verdict === "check") return act(t("list.showInFolder"), () => api.show(f.paths[0]), t("list.showNamed", { name }));
   return null;
-}
-
-/** A button that says so, right next to it, when what it does didn't work. */
-export function act(label, action, longer) {
-  const el = button(label, async () => {
-    el.parentElement.querySelector(".problem")?.remove();
-    try {
-      await action();
-    } catch (problem) {
-      el.after(problemLine(problem));
-    }
-  }, { "aria-label": longer });
-  return el;
-}
-
-export function details(f, name) {
-  const showPath = (path) => h("li", {}, h("span", { className: "path" }, path),
-    f.kind !== "recycleBin" && act(t("list.showInFolder"), () => api.show(path), t("list.showNamed", { name: path })));
-  return h("details", {},
-    h("summary", { "aria-label": `${t("list.details")}: ${name}` }, t("list.details")),
-    f.inside.length > 0 && [h("h3", {}, t("list.inside")), h("ul", { className: "inside" }, f.inside.map((p) => h("li", {}, h("span", {}, p.name), h("span", {}, size(p.size)))))],
-    h("h3", {}, t("list.where")),
-    h("ul", { className: "paths" }, f.paths.map(showPath)),
-    f.verdict === "check" && explain(button(t("list.keep"), () => {
-      settings.keep(f.paths[0], true);
-      app.redraw("nav-check");
-    }), () => t("explain.keep")));
 }
 
 function keptList() {
@@ -132,8 +106,7 @@ function games(items) {
       tags: [],
       action: explain(act(t(steam ? "games.uninstallSteam" : "games.uninstall"), () => api.uninstall(g.path), t("games.uninstallNamed", { name: g.name })),
         () => t(steam ? "explain.uninstallSteam" : "explain.uninstallWindows")),
-      details: h("details", {}, h("summary", { "aria-label": `${t("list.details")}: ${g.name}` }, t("list.details")),
-        h("ul", { className: "paths" }, h("li", {}, h("span", { className: "path" }, g.path), act(t("list.showInFolder"), () => api.show(g.path), t("list.showNamed", { name: g.name }))))),
+      details: gameDetails(g, steam),
     });
   });
   return [items.length > 1 && order, h("article", { className: "group" }, firstFew("games", rows, 10))];
@@ -145,8 +118,8 @@ export function row({ box, name, amount, notes, tags = [], action, details: more
     h("div", { className: "row-main" },
       h("strong", { className: "row-name" }, name),
       notes.length > 0 && h("span", { className: "muted" }, notes.map((n) => h("span", { className: "note" }, n))),
-      tags.length > 0 && h("div", { className: "tags" }, tags.map(([text, why]) => explained(text, why, "tag"))),
-      more),
+      tags.length > 0 && h("div", { className: "tags" }, tags.map(([text, why]) => explained(text, why, "tag")))),
     h("strong", { className: "row-size" }, size(amount)),
-    action && h("div", { className: "row-action" }, action));
+    action && h("div", { className: "row-action" }, action),
+    more);
 }
