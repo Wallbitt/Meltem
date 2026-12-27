@@ -235,7 +235,8 @@ fn every_usual_browser_is_found_and_only_its_cache_goes() {
         let report = look(&pc);
         let finding = find(&report, kind);
         assert_eq!((finding.name.as_str(), finding.verdict), (name, Verdict::Safe));
-        assert_eq!(empty(&pc, finding).left, 0, "{name}");
+        let cleared = empty(&pc, finding);
+        assert_eq!(cleared.left, 0, "{name}: {cleared:?}");
         assert!(cache.iter().all(|f| !f.exists()) && own.iter().all(|f| f.exists()), "{name}");
     }
 
@@ -244,7 +245,8 @@ fn every_usual_browser_is_found_and_only_its_cache_goes() {
     let cache = made.put(&format!("{folder}/cache2/entries/A"), 60 * MB);
     let own = made.put(&format!("{folder}/thumbnails/1.png"), 10);
     let pc = made.pc();
-    assert_eq!(empty(&pc, find(&look(&pc), Kind::BrowserCache)).left, 0);
+    let cleared = empty(&pc, find(&look(&pc), Kind::BrowserCache));
+    assert_eq!(cleared.left, 0, "Firefox: {cleared:?}");
     assert!(!cache.exists() && own.exists());
 }
 
