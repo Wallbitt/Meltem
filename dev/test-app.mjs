@@ -274,7 +274,7 @@ try {
     await shot("4-antivirus");
     assert(existsSync(firefoxCache));
     await js("[...document.querySelectorAll('dialog button')].find(e => /in Firefox/.test(e.textContent)).click()");
-    await until(`!${row}.querySelector('.steps').hidden`, "what to press");
+    await until(`${row}?.querySelector('.steps:not([hidden])')`, "what to press");
     await js(`${row}.querySelector('.steps button').click()`);
     await until(`/Nothing has changed/.test(${row}.innerText)`, "the first look");
     assert(existsSync(firefoxCache));
