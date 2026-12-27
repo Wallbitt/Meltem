@@ -9,7 +9,7 @@ use crate::pc::Pc;
 use crate::places::{as_on_drive, Places};
 use crate::rules::{Finding, Kind};
 use crate::running::Owner;
-use crate::scan::same_name;
+use crate::scan::{is_misread, same_name};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -277,7 +277,7 @@ fn has_web_cache(folder: &Path) -> bool {
 
 fn folders(path: &Path) -> Vec<PathBuf> {
     let entries = fs::read_dir(path).into_iter().flatten().flatten();
-    entries.filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect()
+    entries.filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && !is_misread(&e.file_name())).map(|e| e.path()).collect()
 }
 
 fn file_name(path: &Path) -> String {

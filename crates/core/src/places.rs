@@ -115,8 +115,8 @@ pub fn program(_name: &str) -> Option<PathBuf> {
 /// A folder from another program's records, spelled the way the drive has it. They can hold
 /// short names, such as `C:\PROGRA~1`, and folders are only recognised by their full ones.
 pub fn as_on_drive(path: PathBuf) -> PathBuf {
-    // Asking about another PC in the network can take very long.
-    if path.to_string_lossy().starts_with(r"\\") {
+    // Without a drive it could be anywhere. Asking about another PC in the network can take very long.
+    if !path.is_absolute() || path.to_string_lossy().starts_with(r"\\") {
         return path;
     }
     // If the end of it is gone, the part that's still there says where it was.

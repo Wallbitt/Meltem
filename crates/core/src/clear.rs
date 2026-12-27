@@ -10,7 +10,7 @@ use crate::pc::Pc;
 use crate::places::{straight, Places};
 use crate::rules::{never_in, Finding, Kind, Verdict};
 use crate::running::{alone, is_in_use, Running};
-use crate::scan::{dates, deep, holds, is_link, measure, Dir, Progress, MAX_DEPTH};
+use crate::scan::{dates, deep, holds, is_link, is_misread, measure, Dir, Progress, MAX_DEPTH};
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -431,7 +431,7 @@ fn empty(folder: &Path, depth: usize, job: &Job) {
     let mut folders = Vec::new();
     for entry in entries.flatten() {
         match entry.metadata() {
-            Ok(meta) if is_link(&meta) => {}
+            Ok(meta) if is_link(&meta) || is_misread(&entry.file_name()) => {}
             Ok(meta) if meta.is_dir() => folders.push(entry.path()),
             Ok(meta) => files.push((entry.path(), meta)),
             Err(_) => {}
@@ -466,7 +466,7 @@ fn empty(folder: &Path, depth: usize, job: &Job) {
 fn remove_child(path: &Path, job: &Job) {
     let Some(Ok(_held)) = path.parent().map(hold) else { return };
     match fs::symlink_metadata(path) {
-        _ if job.stopped() => {}
+        _ if job.stopped() || path.file_name().is_some_and(is_misread) => {}
         Ok(meta) if is_link(&meta) => {}
         Ok(meta) if meta.is_dir() => {
             empty(path, 0, job);
@@ -508,7 +508,24 @@ fn nothing_open(path: &Path, is_dir: bool, depth: usize) -> io::Result<()> {
             nothing_open(&entry.path(), entry.file_type()?.is_dir(), depth + 1)
         });
     }
-    // Asking to write is what fails for a running program. Nothing gets written.
+    not_in_use(path)
+}
+
+/// Asking to write is what fails for a running program. Nothing gets written.
+#[cfg(windows)]
+fn not_in_use(path: &Path) -> io::Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    let mut options = OpenOptions::new();
+    let file = alone(options.access_mode(GENERIC_WRITE | DELETE).custom_flags(OPEN_REPARSE_POINT)).open(path)?;
+    // Only deleting fails for a file that a program closed but still has in its memory, so that's
+    // asked too and taken back. Nobody else can open the file in between.
+    goes_when_closed(&file, true)?;
+    goes_when_closed(&file, false)
+}
+
+#[cfg(not(windows))]
+fn not_in_use(path: &Path) -> io::Result<()> {
     alone(OpenOptions::new().write(true)).open(path).map(drop)
 }
 
@@ -563,6 +580,9 @@ fn may_be_removed(_: &Path) -> io::Result<()> {
 
 #[cfg(windows)]
 const DELETE: u32 = 0x0001_0000;
+/// Opens a link itself instead of what it leads to.
+#[cfg(windows)]
+const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 
 /// Says whether that was the file's last name. Until then its space stays taken.
 fn remove_file(path: &Path, meta: &Metadata) -> io::Result<bool> {
@@ -585,11 +605,36 @@ fn remove_file(path: &Path, meta: &Metadata) -> io::Result<bool> {
 #[cfg(windows)]
 fn remove_if_unused(path: &Path) -> io::Result<bool> {
     use std::os::windows::fs::OpenOptionsExt;
-    const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-    const DELETE_ON_CLOSE: u32 = 0x0400_0000;
     let mut options = OpenOptions::new();
-    options.access_mode(DELETE).custom_flags(DELETE_ON_CLOSE | OPEN_REPARSE_POINT);
-    alone(&mut options).open(path).map(|file| other_names(&file) == 0)
+    let file = alone(options.access_mode(DELETE).custom_flags(OPEN_REPARSE_POINT)).open(path)?;
+    goes_when_closed(&file, true)?;
+    Ok(other_names(&file) == 0)
+}
+
+/// Marks an open file so that closing it deletes it, or takes that back. Windows refuses for a file
+/// that a program has in its memory. Asking for it while opening the file would hide that.
+#[cfg(windows)]
+fn goes_when_closed(file: &File, goes: bool) -> io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Wdk::Storage::FileSystem::{FileDispositionInformation, NtSetInformationFile, FILE_DISPOSITION_INFORMATION};
+    use windows_sys::Win32::Foundation::{RtlNtStatusToDosError, ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, STATUS_CANNOT_DELETE};
+    use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
+    let mark = FILE_DISPOSITION_INFORMATION { DeleteFile: goes };
+    let mut done = IO_STATUS_BLOCK::default();
+    // SAFETY: the file is open, and Windows is told the real size of `mark`.
+    let status = unsafe {
+        let size = size_of::<FILE_DISPOSITION_INFORMATION>() as u32;
+        NtSetInformationFile(file.as_raw_handle(), &raw mut done, (&raw const mark).cast(), size, FileDispositionInformation)
+    };
+    let code = match status {
+        0.. => return Ok(()),
+        // The same answer means two things: it's marked read-only, or a program still uses it.
+        STATUS_CANNOT_DELETE if file.metadata().is_ok_and(|m| !m.permissions().readonly()) => ERROR_SHARING_VIOLATION,
+        STATUS_CANNOT_DELETE => ERROR_ACCESS_DENIED,
+        // SAFETY: this only looks up a number.
+        other => unsafe { RtlNtStatusToDosError(other) },
+    };
+    Err(io::Error::from_raw_os_error(code as i32))
 }
 
 /// How many other names a file has that's about to go. 0 if Windows won't say, as on drives without them.

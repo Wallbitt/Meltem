@@ -9,7 +9,7 @@ use crate::games::{is_inside, same_path, Game, Launcher};
 use crate::launchers::records;
 use crate::pc::Pc;
 use crate::running::{is_in_use, is_program_in};
-use crate::scan::{is_link, is_save_folder, Dir, Progress, MAX_DEPTH};
+use crate::scan::{is_link, is_misread, is_save_folder, Dir, Progress, MAX_DEPTH};
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
@@ -121,7 +121,7 @@ impl Contents {
         for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
             let Ok(meta) = entry.metadata() else { continue };
             // What a link leads to isn't part of the game.
-            if is_link(&meta) {
+            if is_link(&meta) || is_misread(&entry.file_name()) {
                 continue;
             }
             let name = entry.file_name().to_string_lossy().to_lowercase();

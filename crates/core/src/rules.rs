@@ -7,7 +7,7 @@ use crate::games::{is_inside, Game};
 use crate::known::{self, How, Known};
 use crate::names::{is_from_archive, is_pile, is_unnamed_folder, says_enough, words};
 use crate::pc::Pc;
-use crate::scan::{holds, marks, measure, same_name, BigFile, Dir};
+use crate::scan::{holds, is_misread, marks, measure, same_name, BigFile, Dir};
 use crate::within::{plain, Folders};
 use crate::{look_up, twins, Tree};
 use serde::Serialize;
@@ -750,6 +750,7 @@ fn temporary(things: Vec<Thing>) -> Vec<Piece> {
 /// Crash reports one by one, by the program that crashed. Windows calls them "game.exe.1234.dmp".
 fn crashes(folders: &[PathBuf]) -> Vec<Piece> {
     let entries = folders.iter().filter_map(|f| std::fs::read_dir(f).ok()).flatten().flatten();
+    let entries = entries.filter(|e| !is_misread(&e.file_name()));
     let pieces = entries.map(|entry| {
         let file = entry.file_name().to_string_lossy().into_owned();
         let name = file.to_ascii_lowercase().find(".exe").map_or(file.as_str(), |end| &file[..end]).to_owned();

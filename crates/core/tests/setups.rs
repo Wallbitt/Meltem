@@ -529,3 +529,27 @@ fn a_completely_full_drive_can_be_cleared() {
     assert!(!old.exists() && !shader.exists() && new.exists() && own.exists());
     fs::write(made.at("C/more.bin"), vec![7; 100 * MB as usize]).expect("there's room again");
 }
+
+#[test]
+fn a_name_with_broken_letters_does_not_stop_a_check() {
+    #[cfg(windows)]
+    let broken: std::ffi::OsString = std::os::windows::ffi::OsStringExt::from_wide(&[0x61, 0xD800, 0x62]);
+    #[cfg(unix)]
+    let broken: std::ffi::OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![0x61, 0xFF, 0x62]);
+    let made = MadeUp::new();
+    for place in ["C/Users/Sam/Downloads", "C/Program Files (x86)/Steam/steamapps/common", "D/Games", "D", &format!("{LOCAL}/CrashDumps")] {
+        let folder = made.at(place).join(&broken);
+        if fs::create_dir_all(&folder).is_err() {
+            // Not every drive takes such names.
+            return;
+        }
+        let mut name = broken.clone();
+        name.push(".iso");
+        File::create(folder.join(&name)).unwrap().set_len(60 * MB).unwrap();
+        File::create(made.at(place).join(name)).unwrap().set_len(120 * MB).unwrap();
+    }
+    let report = look(&made.pc());
+    assert!(!report.findings.is_empty(), "{report:?}");
+    // This is how it gets to the screens.
+    serde_json::to_string(&report).unwrap();
+}

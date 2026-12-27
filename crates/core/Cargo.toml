@@ -17,7 +17,7 @@ sysinfo = { version = "0.40.5", default-features = false, features = ["disk", "s
 [target.'cfg(windows)'.dependencies]
 known-folders = "1"
 winreg = "0.55"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_Compression", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
+windows-sys = { version = "0.61", features = ["Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Storage_Compression", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
 
 [[test]]
 name = "anything"
@@ -37,3 +37,7 @@ required-features = ["pretend"]
 
 [dev-dependencies]
 tempfile = "3"
+
+# The tests also keep files in memory, as programs do.
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_System_Memory"] }

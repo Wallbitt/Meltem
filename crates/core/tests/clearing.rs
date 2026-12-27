@@ -8,6 +8,7 @@ use cleanup_core::clear::{clear, Cleared, OldAfter, Refused};
 use cleanup_core::games::App;
 use cleanup_core::known::How;
 use cleanup_core::pc::Pc;
+use cleanup_core::places::straight;
 use cleanup_core::rules::{Finding, Kind, Piece, Verdict};
 use cleanup_core::scan::Progress;
 use cleanup_core::{check, now, quick_check, Chosen, Report};
@@ -986,4 +987,71 @@ fn files_that_are_only_online_do_not_count_and_stay() {
     // Old enough to go, so being online is the only reason to stay.
     age(online[2].parent().unwrap(), 9);
     pc.temp_keeps(&online);
+}
+
+/// Windows drops spaces and dots at the end of a name, so it would take ".. " for the folder above. Programs can still make
+/// such names.
+#[test]
+fn names_that_windows_misreads_are_left_alone() {
+    let pc = MadeUp::new();
+    let odd = |path: PathBuf| PathBuf::from(format!(r"\\?\{}", straight(path.parent().unwrap()).unwrap().join(path.file_name().unwrap()).display()));
+    let cache = pc.local("NVIDIA/DXCache/a.bin", 60 * MB);
+    let folder = cache.parent().unwrap();
+    let kept = [pc.local("NVIDIA/keep.txt", 10), pc.local("NVIDIA/Other/keep.txt", 10), pc.local("keep.txt", 10)];
+    for name in [".. ", "... ", "Other.", "x "] {
+        let made = odd(folder.join("place")).with_file_name(name);
+        fs::create_dir(&made).unwrap();
+        File::create(made.join("inside")).unwrap();
+    }
+    fs::write(odd(folder.join("place")).with_file_name("a.bin."), "odd").unwrap();
+
+    let old = pc.old_temp_file();
+    let thing = pc.local("Temp/thing/big.tmp", 60 * MB);
+    let stays = pc.local("Temp/new.tmp", 10);
+    fs::create_dir(odd(thing.with_file_name("place")).with_file_name(".. ")).unwrap();
+    age(old.parent().unwrap(), 9);
+    fs::write(&stays, "new").unwrap();
+
+    let mut report = pc.check();
+    let all: Vec<Chosen> = report.findings.iter().map(|f| all_of(f.id)).collect();
+    let cleared = report.clear(&pc.pc, &all, &Progress::default());
+    assert!(!cache.exists(), "{cleared:?}");
+    assert!(kept.iter().all(|f| f.exists()) && stays.exists() && thing.exists(), "{cleared:?}");
+    assert_eq!(fs::read_dir(odd(folder.join("place")).parent().unwrap()).unwrap().count(), 5, "the odd ones stay");
+    // The temporary folder can't remove these itself.
+    fs::remove_dir_all(odd(folder.to_path_buf())).unwrap();
+    fs::remove_dir_all(odd(thing.parent().unwrap().to_path_buf())).unwrap();
+    assert!(!old.exists(), "{cleared:?}");
+}
+
+/// A program can close a file and still use it, if Windows keeps it in its memory.
+#[test]
+fn a_file_in_a_programs_memory_stays() {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Memory::{CreateFileMappingW, MapViewOfFile, UnmapViewOfFile, FILE_MAP_READ, PAGE_READONLY};
+    let pc = MadeUp::new();
+    let goes = pc.local("NVIDIA/DXCache/a.bin", 60 * MB);
+    let used = [pc.local("NVIDIA/DXCache/used.bin", MB), pc.local("Temp/thing/used.bin", MB)];
+    let whole = pc.local("Temp/thing/big.tmp", 60 * MB);
+    let old = pc.old_temp_file();
+    age(old.parent().unwrap(), 9);
+    // SAFETY: the file is open while it's mapped, and what's mapped is given back below.
+    let views = used.each_ref().map(|path| unsafe {
+        let file = File::open(path).unwrap();
+        let map = CreateFileMappingW(file.as_raw_handle(), std::ptr::null(), PAGE_READONLY, 0, 0, std::ptr::null());
+        let view = MapViewOfFile(map, FILE_MAP_READ, 0, 0, 0);
+        assert!(!view.Value.is_null(), "{}", std::io::Error::last_os_error());
+        CloseHandle(map);
+        view
+    });
+    let mut report = pc.check();
+    let all: Vec<Chosen> = report.findings.iter().map(|f| all_of(f.id)).collect();
+    let cleared = report.clear(&pc.pc, &all, &Progress::default());
+    let there: Vec<bool> = used.iter().chain([&whole]).map(|p| p.exists()).collect();
+    // SAFETY: they were mapped above and aren't used any more.
+    views.into_iter().for_each(|view| assert!(unsafe { UnmapViewOfFile(view) } != 0));
+    assert!(!goes.exists(), "{cleared:?}");
+    assert_eq!(there, [true; 3], "used in a cache, used in Temp, and next to that one: {cleared:?}");
+    assert!(!old.exists(), "{cleared:?}");
 }

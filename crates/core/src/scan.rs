@@ -150,6 +150,7 @@ pub fn deep<T: Send>(work: impl FnOnce() -> T + Send) -> T {
 pub fn measure(path: &Path) -> Dir {
     let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
     match fs::symlink_metadata(path) {
+        _ if path.file_name().is_some_and(is_misread) => Dir { name, holds: holds::UNREADABLE, ..Dir::default() },
         Ok(meta) if is_link(&meta) => Dir { name, holds: holds::LINKS, ..Dir::default() },
         Ok(meta) if meta.is_dir() => {
             let mut dir = walk(path, name, dates(&meta), 0, &Progress::default());
@@ -181,6 +182,19 @@ pub fn is_link(meta: &Metadata) -> bool {
     meta.file_type().is_symlink()
 }
 
+/// Whether Windows would read this name as another one. It drops dots and spaces at the end, so ".. " could
+/// become the folder above. Few programs can make such names, and what has one is always left alone.
+#[cfg(windows)]
+pub fn is_misread(name: &std::ffi::OsStr) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    name.encode_wide().last().is_some_and(|end| end == u16::from(b'.') || end == u16::from(b' '))
+}
+
+#[cfg(not(windows))]
+pub fn is_misread(_: &std::ffi::OsStr) -> bool {
+    false
+}
+
 fn walk(path: &Path, name: String, (created, changed): (i64, i64), depth: usize, progress: &Progress) -> Dir {
     let mut dir = Dir { name, created, touched: created, changed, ..Dir::default() };
     if progress.cancelled() {
@@ -207,6 +221,10 @@ fn walk(path: &Path, name: String, (created, changed): (i64, i64), depth: usize,
         // Links and junctions point at files that are counted where they really live.
         if kind.is_symlink() {
             dir.holds |= holds::LINKS;
+            continue;
+        }
+        if is_misread(&entry.file_name()) {
+            dir.holds |= holds::UNREADABLE;
             continue;
         }
         let Ok(meta) = entry.metadata() else {
