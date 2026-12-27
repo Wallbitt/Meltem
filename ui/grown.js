@@ -46,12 +46,23 @@ function apart({ items, apps }) {
   return all;
 }
 
+/** A snapshot without the drives that `other` doesn't have. One that was unplugged, or is new, says nothing about what grew. */
+function onSharedDrives(snapshot, other) {
+  const alone = [snapshot, other].flatMap((one, i, both) => Object.keys(one.free).filter((d) => !(d in both[1 - i].free))).map((d) => d.toLowerCase());
+  const keep = (all) => all && Object.fromEntries(Object.entries(all).filter(([path]) => !alone.some((drive) => path.startsWith(drive))));
+  return { ...snapshot, items: keep(snapshot.items), apps: keep(snapshot.apps) };
+}
+
 /** What's different in `now`, a later snapshot. Everything listed is apart from the rest, so amounts add up. */
 export function compare(before, now) {
+  return compareAll(onSharedDrives(before, now), onSharedDrives(now, before));
+}
+
+function compareAll(before, now) {
   // Older versions didn't note the apps.
   if (before.apps && now.apps) {
     const [one, two] = [before, now].map((s) => ({ ...s, items: apart(s), apps: null }));
-    return compare(one, two);
+    return compareAll(one, two);
   }
   const gone = new Map(Object.entries(before.items).filter(([path]) => !now.items[path]));
   const take = (fits) => {

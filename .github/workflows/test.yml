@@ -51,27 +51,35 @@ jobs:
       - name: Engine and safety tests
         if: ${{ !cancelled() }}
         run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast
-      - name: Drives in exFAT and FAT32, as many external drives are, and a full one
+      - name: Drives in exFAT, FAT32 and ReFS, a full one, and one that gets unplugged
         if: ${{ !cancelled() }}
         run: |
-          foreach ($drive in @("X", "exfat", 4096), @("Y", "fat32", 4096), @("Z", "ntfs", 300)) {
+          foreach ($drive in @("X", "exfat", 4096), @("Y", "fat32", 4096), @("R", "refs", 8192), @("Z", "ntfs", 300), @("U", "ntfs", 4096)) {
             $letter, $system, $size = $drive
-            $file = "$env:RUNNER_TEMP\$system"
+            $file = "$env:RUNNER_TEMP\$letter"
             "create vdisk file=`"$file.vhdx`" maximum=$size type=expandable", "select vdisk file=`"$file.vhdx`"", "attach vdisk",
               "create partition primary", "format fs=$system quick", "assign letter=$letter" | Set-Content "$file.txt"
             diskpart /s "$file.txt"
             if ((Get-Volume $letter).FileSystem -ne $system) { throw "no drive in $system" }
           }
           $failed = @()
-          foreach ($letter in "X", "Y") {
+          foreach ($letter in "X", "Y", "R") {
             $env:TMP = $env:TEMP = "${letter}:\"
             cargo test --locked -p cleanup-core --features pretend --test setups --no-fail-fast -- --test-threads=2
             if (-not $?) { $failed += $letter }
           }
+          cargo test --locked -p cleanup-core --features pretend --test clearing --no-fail-fast -- --test-threads=2
+          if (-not $?) { $failed += "clearing on R" }
           $env:TMP = $env:TEMP = "Z:\"
           $env:FILL_THIS_DRIVE = 1
           cargo test --locked -p cleanup-core --features pretend --test setups full_drive -- --nocapture
           if (-not $?) { $failed += "Z" }
+          $env:TMP = $env:TEMP = $env:RUNNER_TEMP
+          $env:UNPLUG_THIS_DRIVE = "U"
+          $env:UNPLUG_SCRIPT = "$env:RUNNER_TEMP\unplug.txt"
+          "select vdisk file=`"$env:RUNNER_TEMP\U.vhdx`"", "detach vdisk" | Set-Content $env:UNPLUG_SCRIPT
+          cargo test --locked -p cleanup-core --features pretend --test real_drives unplugged -- --nocapture
+          if (-not $?) { $failed += "U" }
           if ($failed) { throw "failed on $failed" }
       - name: An account without administrator rights
         if: ${{ !cancelled() }}
@@ -99,6 +107,13 @@ jobs:
           if (-not (Test-Path "$folder\done.txt")) { throw "the tests didn't run to their end" }
           if (Select-String -Quiet "S-1-5-32-544" "$folder\groups.txt") { throw "this account has administrator rights" }
           if (Test-Path "$folder\failed.txt") { throw "failed: $(Get-Content "$folder\failed.txt")" }
+      - name: Pass the tests on
+        if: ${{ !cancelled() && matrix.windows == 'windows-latest' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests
+          path: C:\plain\*.exe
+          retention-days: 1
 
   window:
     name: The app and its window
@@ -117,6 +132,13 @@ jobs:
       - name: Drive the real window on a made-up PC
         timeout-minutes: 8
         run: node dev/test-app.mjs target/shots
+      - name: Pass the test version on. It's not for anyone to use.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: only-for-tests
+          path: target/debug/spare-room.exe
+          retention-days: 1
       - name: Tests of the app's own parts
         if: ${{ !cancelled() }}
         run: cargo test --locked -p spare-room --features pretend --no-fail-fast
@@ -190,3 +212,62 @@ jobs:
           path: target/installers
       - name: Install it over version 0.1
         run: node dev/test-installer.mjs "target/installers/Spare Room_0.1.0_x64-setup.exe" (Get-Item target/installers/Meltem_*_x64-setup.exe)
+
+  desktop:
+    name: Windows 11 as people have it
+    # GitHub's other PCs run Windows for servers. This one has the desktop version, on an Arm processor,
+    # and runs the same files as everyone else's PC.
+    needs: [engine, window, installer]
+    if: ${{ !cancelled() }}
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: target/passed
+      - name: Engine and safety tests
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          $tests = Get-ChildItem target/passed/tests/*.exe
+          if ($tests.Count -lt 5) { throw "only found $tests" }
+          $failed = @()
+          foreach ($test in $tests) {
+            & $test.FullName --test-threads=4
+            if ($LASTEXITCODE) { $failed += $test.Name }
+          }
+          if ($failed) { throw "failed: $failed" }
+      - name: A drive locked by BitLocker
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: |
+          $file = "$env:RUNNER_TEMP\locked"
+          "create vdisk file=`"$file.vhdx`" maximum=1024 type=expandable", "select vdisk file=`"$file.vhdx`"", "attach vdisk",
+            "create partition primary", "format fs=ntfs quick", "assign letter=L" | Set-Content "$file.txt"
+          diskpart /s "$file.txt"
+          $password = ConvertTo-SecureString "Aa1!$(New-Guid)" -AsPlainText -Force
+          Enable-BitLocker -MountPoint L: -PasswordProtector -Password $password -UsedSpaceOnly -EncryptionMethod XtsAes128
+          while ((Get-BitLockerVolume L:).VolumeStatus -ne "FullyEncrypted") { Start-Sleep 1 }
+          Lock-BitLocker -MountPoint L: -ForceDismount
+          $env:LOCKED_DRIVE = "L"
+          & (Get-Item target/passed/tests/real_drives-*.exe).FullName locked --nocapture
+          if ($LASTEXITCODE) { throw "failed" }
+      - name: Drive the real window on a made-up PC
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        run: |
+          New-Item -ItemType Directory target/debug | Out-Null
+          Copy-Item target/passed/only-for-tests/spare-room.exe target/debug
+          node dev/test-app.mjs target/shots
+      - name: Install it over version 0.1
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: node dev/test-installer.mjs "target/passed/both-installers/Spare Room_0.1.0_x64-setup.exe" (Get-Item target/passed/both-installers/Meltem_*_x64-setup.exe)
+      - name: Keep the pictures for a week
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-desktop
+          path: target/shots
+          if-no-files-found: ignore
+          retention-days: 7

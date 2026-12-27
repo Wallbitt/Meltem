@@ -239,7 +239,7 @@ fn look(
     explain: impl FnOnce(&[Tree]) -> (Vec<Finding>, Vec<Game>, Vec<Installed>) + Send,
 ) -> Option<(Report, Vec<Tree>)> {
     let started = Instant::now();
-    let trees: Vec<Tree> = std::thread::scope(|s| {
+    let mut trees: Vec<Tree> = std::thread::scope(|s| {
         let running: Vec<_> = roots
             .into_iter()
             .map(|root| s.spawn(move || Tree { dir: scan::scan(&root, progress), root }))
@@ -249,11 +249,16 @@ fn look(
     if progress.cancelled() {
         return None;
     }
+    let drives = pc.drives_now();
+    // A drive that was unplugged meanwhile was only seen in part, so nothing is said about it.
+    let went_away = |d: &&Drive| !drives.is_empty() && drives.iter().all(|now| now.path != d.path);
+    for gone in pc.drives.iter().filter(went_away) {
+        trees.retain(|t| !games::is_inside(&t.root, &gone.path));
+    }
     let (findings, games, apps) = scan::deep(|| explain(&trees));
     if progress.cancelled() {
         return None;
     }
-    let drives = pc.drives_now();
     let was_checked = |drive: &Drive| pc.drives.iter().any(|d| d.path == drive.path);
     let report = Report {
         skipped: drives.iter().filter(|d| !was_checked(d)).map(|d| d.path.clone()).collect(),

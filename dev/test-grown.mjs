@@ -63,10 +63,18 @@ assert.deepEqual([moved.grew, moved.shrank], [[], []]);
 const temp = (old, fresh) => ({ ...finding("tempFiles", "C:\\Temp", old), stays: fresh * GB });
 const setting = compare(check(0, { findings: [temp(1, 5)] }), check(DAY, { findings: [temp(6, 0)] }));
 assert.deepEqual([setting.grew, setting.shrank], [[], []]);
+const outside = { findings: [finding("unknown", "E:\\films", 30)], games: [{ ...game("Castle", 60), path: "E:\\Games\\Castle" }], apps: [app("Painter", 2, "E:\\Painter")] };
+const plugged = (at, yes) => check(at, yes ? { ...outside, free: { "C:\\": 100, "E:\\": 10 } } : {});
+for (const [one, two] of [[true, false], [false, true]]) {
+  const { grew, shrank, drives, unnamed } = compare(plugged(0, one), plugged(DAY, two));
+  assert.deepEqual([grew, shrank, drives, unnamed], [[], [], [], 0]);
+}
+step("says nothing about a drive that wasn't there both times");
+
 step("isn't fooled by a moved folder or by another choice of days for temporary files");
 
 const programs = (gb, inside) => finding("programs", "C:\\Program Files", gb, inside);
-const old = check(0, { findings: [programs(30, { Editor: 5, Odds: 2 })], apps: [app("Editor", 5), app("Gone", 3)], free: { "C:\\": 50 } });
+const old = check(0, { findings: [programs(30, { Editor: 5, Odds: 2 })], apps: [app("Editor", 5), app("Gone", 3)], free: { "C:\\": 50, "D:\\": 6.9 } });
 const newer = check(DAY, { findings: [programs(38, { Editor: 9, Odds: 5 })], apps: [app("Editor", 9), app("Fresh", 4), app("Far", 2, "D:\\Apps\\Far")], free: { "C:\\": 42, "D:\\": 5 } });
 const byApp = compare(old, newer);
 assert.deepEqual(short(byApp.grew), [["Editor", 4], ["Fresh", 3.9], ["Program Files", 3], ["Far", 1.9]]);

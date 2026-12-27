@@ -9,11 +9,11 @@ mod waiting;
 use cleanup_core::clear::{clear, Cleared};
 use cleanup_core::games::{App, Launcher};
 use cleanup_core::known::How;
-use cleanup_core::pc::Pc;
-use cleanup_core::places::{as_on_drive, Places};
+use cleanup_core::pc::{Drive, Pc};
+use cleanup_core::places::{as_on_drive, straight, Places};
 use cleanup_core::rules::{self, Caution, Finding, Kind, Verdict};
 use cleanup_core::scan::{self, Progress};
-use cleanup_core::{check, games, now, quick_check, Chosen, Report, Tree};
+use cleanup_core::{check, check_and_map, games, now, quick_check, Chosen, Report, Tree};
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -381,6 +381,30 @@ fn a_drive_that_goes_away_does_not_count_as_freed() {
     assert!(look(&pc).games.is_empty(), "a check still works");
     fs::rename(&away, made.at("D")).unwrap();
     assert!([game, tool, cache].iter().all(|f| f.exists()));
+}
+
+/// It was there when the check began, but Windows doesn't list it any more at the end.
+#[test]
+fn a_drive_unplugged_during_a_check_is_left_out() {
+    let made = MadeUp::new();
+    made.put(&format!("{LOCAL}/NVIDIA/DXCache/data"), 60 * MB);
+    let away = tempfile::tempdir().unwrap();
+    let folder = straight(away.path()).unwrap();
+    for file in ["Trucks/data.pak", "Painter/painter.exe", "Downloads/old/film.mkv"] {
+        fs::create_dir_all(folder.join(file).parent().unwrap()).unwrap();
+        File::create(folder.join(file)).unwrap().set_len(130 * MB).unwrap();
+    }
+    let mut pc = made.pc();
+    pc.gog = vec![("Trucks".into(), folder.join("Trucks"))];
+    pc.apps = vec![App::new("Painter".into(), String::new(), Some(folder.join("Painter")))];
+    pc.drives.push(Drive { path: folder.clone(), label: String::new(), has_windows: false, ..pc.drives[0].clone() });
+
+    let (report, map) = check_and_map(&pc, &Progress::default()).unwrap();
+    assert!(report.games.is_empty() && report.apps.is_empty(), "{report:?}");
+    assert!(report.findings.iter().all(|f| f.paths.iter().all(|p| !p.starts_with(&folder))), "{report:?}");
+    assert_eq!((report.drives.len(), report.skipped.len(), clearable(&report).len()), (1, 0, 1));
+    assert!(map.find(&report, "film", &[], &[]).found.is_empty() && map.place(&report, &[0]).is_some());
+    assert_eq!(clearable(&quick_check(&pc, &Progress::default()).unwrap()).len(), 1);
 }
 
 /// The screens mustn't say anything about a drive nobody looked at.
