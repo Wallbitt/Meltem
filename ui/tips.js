@@ -20,7 +20,8 @@ export function setUpTips() {
       close();
     }
   }, true);
-  window.addEventListener("scroll", close, true);
+  // Tab scrolls to what it reaches, and its explanation goes along. Anything else that scrolls closes it.
+  window.addEventListener("scroll", () => (owner?.matches(":focus-visible") && isInView(owner) ? place() : close()), true);
   window.addEventListener("resize", close);
   document.addEventListener("pointerdown", (event) => {
     if (owner && !owner.contains(event.target) && !tip.contains(event.target)) close();
@@ -50,8 +51,17 @@ function open(el, content) {
   // Opened again each time, so it's above any dialog.
   tip.showPopover();
   el.setAttribute("aria-describedby", "tip");
+  place();
+}
 
-  const at = el.getClientRects()[0] ?? el.getBoundingClientRect();
+function isInView(el) {
+  const { top, bottom } = el.getBoundingClientRect();
+  return bottom > 0 && top < window.innerHeight;
+}
+
+/** Puts it next to the word it's about. */
+function place() {
+  const at = owner.getClientRects()[0] ?? owner.getBoundingClientRect();
   const box = tip.getBoundingClientRect();
   const left = Math.min(at.left, document.documentElement.clientWidth - box.width - 8);
   const below = at.bottom + 6;
