@@ -1,0 +1,41 @@
+# Runs every test on a clean Windows PC at GitHub. It only ever clears made-up files.
+name: Tests
+
+on:
+  push:
+    branches: ["0.2-aegean"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: All languages have the same entries
+        run: node dev/test-text.mjs
+      - name: Engine and safety tests
+        run: cargo test --locked --workspace --features cleanup-core/pretend --no-fail-fast
+      - name: Build the test version
+        if: ${{ !cancelled() }}
+        run: cargo build --locked -p spare-room --features pretend
+      - name: Drive the real window on a made-up PC
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: node dev/test-app.mjs target/shots
+      - name: Keep the pictures for a week
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: target/shots
+          if-no-files-found: ignore
+          retention-days: 7
