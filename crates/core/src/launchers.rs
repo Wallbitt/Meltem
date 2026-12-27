@@ -299,7 +299,9 @@ mod registry {
             let folder = text(&k, "InstallLocation").map(|p| p.trim_matches('"').into());
             let uninstall = text(&k, "UninstallString").unwrap_or_default();
             let icon = text(&k, "DisplayIcon").unwrap_or_default();
-            Some(App { key, icon, uninstall, ..App::new(text(&k, "DisplayName")?, text(&k, "Publisher").unwrap_or_default(), folder) })
+            let is_set = |name| k.get_value::<u32, _>(name).is_ok_and(|v| v != 0);
+            let is_part = is_set("SystemComponent") || is_set("NoRemove") || text(&k, "ParentKeyName").is_some();
+            Some(App { key, icon, uninstall, is_part, ..App::new(text(&k, "DisplayName")?, text(&k, "Publisher").unwrap_or_default(), folder) })
         });
         apps.collect()
     }

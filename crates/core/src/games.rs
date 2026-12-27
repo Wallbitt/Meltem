@@ -61,6 +61,8 @@ pub struct App {
     pub icon: String,
     /// The command that uninstalls it.
     pub uninstall: String,
+    /// Whether Windows hides it, files it under another program or doesn't let anyone uninstall it.
+    pub is_part: bool,
 }
 
 impl App {

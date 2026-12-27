@@ -6,7 +6,7 @@ const GB = 2 ** 30;
 export const WORTH_SHOWING = 500 * MB;
 const WORTH_NAMING = 100 * MB;
 /** Kinds that are only listed from this size on. Smaller ones may have been there unseen. */
-const LISTED_FROM = { unknown: 5 * GB, personal: 5 * GB, leftover: 0.5 * GB };
+const LISTED_FROM = { unknown: 5 * GB, personal: 5 * GB, leftover: 0.5 * GB, app: 0.1 * GB };
 
 /** Listed only while they look forgotten or needless, so they can come and go without a byte changing. */
 const JUDGED = ["installer", "forgotten", "archive", "extractedArchive", "copies", "leftover", "buildOutput"];
@@ -22,11 +22,37 @@ export function snapshot(report, skipped = "") {
     items[f.paths[0].toLowerCase()] = { kind: f.kind, name: f.name, size: f.size + f.stays, touched: f.touched, inside: Object.fromEntries(f.inside.map((p) => [p.name, p.size])) };
   }
   for (const g of report.games) items[g.path.toLowerCase()] = { kind: "game", name: g.name, size: g.size, touched: 0, inside: {} };
-  return { at: report.finishedAt, skipped, free: Object.fromEntries(report.drives.map((d) => [d.path, d.free])), items };
+  // Apps are a part of folders such as "Program Files", so it's noted which one.
+  const apps = Object.fromEntries(report.apps.map((a) => {
+    const path = a.path.toLowerCase();
+    const [within] = Object.keys(items).filter((folder) => isInside(path, folder)).sort((x, y) => y.length - x.length);
+    return [path, { name: a.name, size: a.size, within }];
+  }));
+  return { at: report.finishedAt, skipped, free: Object.fromEntries(report.drives.map((d) => [d.path, d.free])), items, apps };
+}
+
+/** Everything in a snapshot, with the apps taken out of the folders they're in, so amounts still add up. */
+function apart({ items, apps }) {
+  const all = structuredClone(items);
+  for (const [path, { name, size, within }] of Object.entries(apps)) {
+    all[path] ??= { kind: "app", name, size, touched: 0, inside: {} };
+    const folder = all[within];
+    if (!folder) continue;
+    folder.size = Math.max(0, folder.size - size);
+    // The app speaks for itself now.
+    const [part] = path.slice(within.replace(/\\+$/, "").length + 1).split("\\");
+    for (const inside of Object.keys(folder.inside)) if (inside.toLowerCase() === part) delete folder.inside[inside];
+  }
+  return all;
 }
 
 /** What's different in `now`, a later snapshot. Everything listed is apart from the rest, so amounts add up. */
 export function compare(before, now) {
+  // Older versions didn't note the apps.
+  if (before.apps && now.apps) {
+    const [one, two] = [before, now].map((s) => ({ ...s, items: apart(s), apps: null }));
+    return compare(one, two);
+  }
   const gone = new Map(Object.entries(before.items).filter(([path]) => !now.items[path]));
   const take = (fits) => {
     const [path, item] = [...gone].find(([p, i]) => fits(p, i)) ?? [];

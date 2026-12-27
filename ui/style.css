@@ -1292,7 +1292,7 @@ td {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.9rem;
 }
 
@@ -1494,9 +1494,15 @@ input[type="search"]::placeholder {
 
 .blocks {
   position: relative;
+  overflow: clip;
   height: clamp(18rem, 58vh, 38rem);
   font-size: 0.8125rem;
   user-select: none;
+}
+
+.blocks > div {
+  height: 100%;
+  transform-origin: 0 0;
 }
 
 .block {
@@ -2312,6 +2318,10 @@ details h3 {
 }
 
 @container (max-width: 46em) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .sheet,
   .hero-words {
     padding-inline: 1.25rem;
@@ -2366,6 +2376,10 @@ details h3 {
 }
 
 @container (max-width: 34em) {
+  .tiles {
+    grid-template-columns: none;
+  }
+
   .pictured {
     min-height: 1.5rem;
     padding-left: 2rem;

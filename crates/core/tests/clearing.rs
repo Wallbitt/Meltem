@@ -19,7 +19,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, SystemTime};
 use windows_sys::Win32::Storage::FileSystem::{
-    FileBasicInfo, GetShortPathNameW, SetFileInformationByHandle, FILE_BASIC_INFO, FILE_WRITE_ATTRIBUTES,
+    FileBasicInfo, GetShortPathNameW, SetFileAttributesW, SetFileInformationByHandle, FILE_ATTRIBUTE_OFFLINE, FILE_BASIC_INFO,
+    FILE_WRITE_ATTRIBUTES,
 };
 
 const MB: u64 = 1024 * 1024;
@@ -1002,4 +1003,26 @@ fn spotify_shows_all_of_its_songs_and_clears_none() {
     pc.put("D/Music/holiday/song.mp3", 10);
     choose("D/Music");
     assert!(pc.check().findings.iter().all(|f| f.name != "spotifyDownloads"));
+}
+
+/// OneDrive shows files that are only online with their full size, but they take up nothing here.
+#[test]
+fn files_that_are_only_online_do_not_count_and_stay() {
+    let pc = MadeUp::new();
+    pc.old_temp_file();
+    let online = [
+        pc.put("C/Users/Sam/OneDrive/film.mkv", 6 * MB),
+        pc.put("C/Users/Sam/Downloads/film.mkv", 6 * MB),
+        pc.local("Temp/shared/film.tmp", 6 * MB),
+    ];
+    let before = pc.check().scanned_bytes;
+    for file in &online {
+        let path: Vec<u16> = file.as_os_str().encode_wide().chain([0]).collect();
+        // SAFETY: the path ends with a zero.
+        assert!(unsafe { SetFileAttributesW(path.as_ptr(), FILE_ATTRIBUTE_OFFLINE) } != 0, "{}", std::io::Error::last_os_error());
+    }
+    assert_eq!(pc.check().scanned_bytes, before - 18 * MB);
+    // Old enough to go, so being online is the only reason to stay.
+    age(online[2].parent().unwrap(), 9);
+    pc.temp_keeps(&online);
 }

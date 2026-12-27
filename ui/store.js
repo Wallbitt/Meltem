@@ -28,7 +28,7 @@ export const canClear = (f) => f.verdict === "safe" && ["everything", "oldThings
 
 /** The latest report, sorted into the pages that show it. */
 export function lists() {
-  const { findings = [], games = [] } = state.report ?? {};
+  const { findings = [], games = [], apps = [] } = state.report ?? {};
   const shown = findings.filter((f) => !settings.isKept(f));
   const by = (verdict) => shown.filter((f) => f.verdict === verdict);
   return {
@@ -36,6 +36,8 @@ export function lists() {
     byOthers: by("safe").filter((f) => !canClear(f)),
     check: by("check"),
     games,
+    /** These are a part of what must stay, so they don't add to it. */
+    apps,
     keep: by("keep"),
   };
 }

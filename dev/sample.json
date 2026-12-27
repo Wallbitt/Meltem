@@ -820,6 +820,57 @@
    "steamId": 3
   }
  ],
+ "apps": [
+  {
+   "id": 0,
+   "name": "Photo Workshop",
+   "publisher": "Lantern Software",
+   "path": "C:\\Program Files\\Lantern\\Photo Workshop",
+   "size": 6549825126
+  },
+  {
+   "id": 1,
+   "name": "Video Cutter",
+   "publisher": "Reel & Co",
+   "path": "C:\\Program Files\\Video Cutter",
+   "size": 4080218931
+  },
+  {
+   "id": 2,
+   "name": "Office Papers",
+   "publisher": "Fold Works",
+   "path": "C:\\Program Files\\Office Papers",
+   "size": 3113851289
+  },
+  {
+   "id": 3,
+   "name": "Code Bench",
+   "publisher": "Fold Works",
+   "path": "C:\\Users\\Sam\\AppData\\Local\\Programs\\Code Bench",
+   "size": 1503238553
+  },
+  {
+   "id": 4,
+   "name": "3D Kitchen Planner",
+   "publisher": "",
+   "path": "D:\\Apps\\3D Kitchen Planner",
+   "size": 1288490188
+  },
+  {
+   "id": 5,
+   "name": "Meeting Room",
+   "publisher": "Hallway",
+   "path": "C:\\Program Files\\Meeting Room",
+   "size": 966367641
+  },
+  {
+   "id": 6,
+   "name": "Recipe Box",
+   "publisher": "Small Spoon",
+   "path": "C:\\Program Files\\Recipe Box",
+   "size": 322122547
+  }
+ ],
  "scannedFiles": 1240000,
  "scannedBytes": 815000000000,
  "unreadable": 92,

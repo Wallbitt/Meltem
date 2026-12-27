@@ -110,6 +110,17 @@ export function gameDetails(game, isSteam) {
       act(t("list.showInFolder"), () => api.show(game.path), t("list.showNamed", { name: game.name })))));
 }
 
+export function appDetails(program) {
+  return h("details", {}, h("summary", { "aria-label": `${t("list.details")}: ${program.name}` }, t("list.details")),
+    h("div", { className: "answers" },
+      verdict("check", t("apps.verdict")),
+      answer("clean.after", t("apps.after")),
+      answer("clean.better", t("apps.better"))),
+    h("h3", {}, t("list.where")),
+    h("ul", { className: "paths" }, h("li", {}, h("span", { className: "path" }, program.path),
+      act(t("list.showInFolder"), () => api.show(program.path), t("list.showNamed", { name: program.name })))));
+}
+
 /** A button that says so, right next to it, when what it does didn't work. */
 export function act(label, action, longer) {
   const el = button(label, async () => {

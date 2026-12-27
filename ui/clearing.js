@@ -104,7 +104,7 @@ function askAndClear(report, findings) {
       const f = chosen.find((c) => c.id === r.id);
       const name = fullNameOf(f);
       if (r.refused) return [t(`clear.${r.refused}`, { name })];
-      return ["inUse", "denied", "failed"].filter((why) => r[why] >= REPORT_FROM).map((why) => t(`clear.${why}`, { name, size: size(r[why]) }));
+      return ["inUse", "denied", "failed", "shared"].filter((why) => r[why] >= REPORT_FROM).map((why) => t(`clear.${why}`, { name, size: size(r[why]) }));
     });
     // Browsers can do it themselves. Clean shows what to press there.
     const inBrowser = chosen.filter((f) => f.kind === "browserCache" && results.some((r) => r.id === f.id && r.refused === "protected"));

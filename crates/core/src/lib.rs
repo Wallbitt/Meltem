@@ -4,6 +4,7 @@
 //! Only `clear` deletes anything, and only `shrink` changes how files are stored. Everything
 //! else just reads.
 
+pub mod apps;
 pub mod clear;
 pub mod games;
 pub mod icons;
@@ -19,6 +20,7 @@ pub mod scan;
 pub mod shrink;
 pub mod twins;
 
+use apps::Installed;
 use clear::{Cleared, Refused};
 use games::Game;
 use known::How;
@@ -55,6 +57,8 @@ pub struct Report {
     pub drives: Vec<Drive>,
     pub findings: Vec<Finding>,
     pub games: Vec<Game>,
+    /// Programs that aren't games. They're a part of folders in `findings`, so don't add them up.
+    pub apps: Vec<Installed>,
     pub scanned_files: u64,
     pub scanned_bytes: u64,
     pub unreadable: u64,
@@ -133,16 +137,8 @@ impl Report {
     /// leaves the report. Returns how much smaller it got, or `None` if that can't be told.
     pub fn look_again_at_game(&mut self, pc: &Pc, id: usize) -> Option<u64> {
         let game = self.games.iter_mut().find(|g| g.id == id)?;
-        // On a drive that was unplugged, everything looks gone.
-        let is_there = |p: &Path| std::fs::read_dir(p).map(|_| true).or_else(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => Ok(false),
-            _ => Err(e),
-        });
-        if !pc.drives.iter().any(|d| games::is_inside(&game.path, &d.path) && is_there(&d.path).unwrap_or(false)) {
-            return None;
-        }
         let before = game.size;
-        if is_there(&game.path).ok()? {
+        if is_still_there(pc, &game.path)? {
             let now = scan::deep(|| scan::measure(&game.path));
             game.saved = shrink::saved_in(&game.path, &now).min(now.size);
             game.size = now.size - game.saved;
@@ -155,6 +151,28 @@ impl Report {
         self.drives = pc.drives_now();
         Some(freed)
     }
+
+    /// The same for an app that isn't a game.
+    pub fn look_again_at_app(&mut self, pc: &Pc, id: usize) -> Option<u64> {
+        let app = self.apps.iter_mut().find(|a| a.id == id)?;
+        let before = app.size;
+        app.size = if is_still_there(pc, &app.path)? { before.min(scan::deep(|| scan::measure(&app.path)).size) } else { 0 };
+        let freed = before - app.size;
+        self.apps.retain(|a| a.id != id || a.size >= rules::MIN_CACHE);
+        self.drives = pc.drives_now();
+        Some(freed)
+    }
+}
+
+/// Whether a folder is there. `None` if nobody can tell: on a drive that was unplugged, everything looks gone.
+fn is_still_there(pc: &Pc, folder: &Path) -> Option<bool> {
+    let is_there = |p: &Path| match std::fs::read_dir(p) {
+        Ok(_) => Some(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    };
+    let on_drive = pc.drives.iter().any(|d| games::is_inside(folder, &d.path) && is_there(&d.path) == Some(true));
+    if on_drive { is_there(folder) } else { None }
 }
 
 /// Scans every drive at the same time and explains what was found.
@@ -174,7 +192,8 @@ pub fn check_and_map(pc: &Pc, progress: &Progress) -> Option<(Report, Map)> {
         for finding in found.iter_mut().filter(|f| was_moved(f)) {
             (finding.verdict, finding.how) = (Verdict::Check, None);
         }
-        (found, games)
+        let apps = apps::find_apps(trees, pc, &games, &found);
+        (found, games, apps)
     })?;
     Some((report, Map::new(trees)))
 }
@@ -193,7 +212,7 @@ pub fn quick_check(pc: &Pc, progress: &Progress) -> Option<Report> {
     look(pc, roots, progress, |trees| {
         let mut found = rules::find_clearable(&rules::Context { trees, pc, games: &[], now: now() });
         found.retain(|f| !was_moved(f));
-        (found, Vec::new())
+        (found, Vec::new(), Vec::new())
     })
     .map(|(report, _)| report)
 }
@@ -207,7 +226,7 @@ fn look(
     pc: &Pc,
     roots: Vec<PathBuf>,
     progress: &Progress,
-    explain: impl FnOnce(&[Tree]) -> (Vec<Finding>, Vec<Game>) + Send,
+    explain: impl FnOnce(&[Tree]) -> (Vec<Finding>, Vec<Game>, Vec<Installed>) + Send,
 ) -> Option<(Report, Vec<Tree>)> {
     let started = Instant::now();
     let trees: Vec<Tree> = std::thread::scope(|s| {
@@ -220,7 +239,7 @@ fn look(
     if progress.cancelled() {
         return None;
     }
-    let (findings, games) = scan::deep(|| explain(&trees));
+    let (findings, games, apps) = scan::deep(|| explain(&trees));
     if progress.cancelled() {
         return None;
     }
@@ -228,6 +247,7 @@ fn look(
         drives: pc.drives_now(),
         findings,
         games,
+        apps,
         scanned_files: progress.files.load(Relaxed),
         scanned_bytes: progress.bytes.load(Relaxed),
         unreadable: progress.unreadable.load(Relaxed),

@@ -63,11 +63,12 @@ struct ResizeOutcome {
     report: Report,
 }
 
-/// Icons as text, by the number of their game or finding.
+/// Icons as text, by the number of their game, finding or app.
 #[derive(Serialize)]
 struct Icons {
     games: Vec<(usize, String)>,
     findings: Vec<(usize, String)>,
+    apps: Vec<(usize, String)>,
 }
 
 /// What went wrong. The screens have the words for it.
@@ -229,7 +230,7 @@ async fn icons(finished_at: i64, app: State<'_, App>) -> Result<Icons, Problem> 
     let read = move || {
         let found = find_icons(&this_pc()?, &report);
         let as_text = |all: Vec<(usize, Vec<u8>)>| all.into_iter().map(|(id, icon)| (id, STANDARD.encode(icon))).collect();
-        Ok(Icons { games: as_text(found.games), findings: as_text(found.findings) })
+        Ok(Icons { games: as_text(found.games), findings: as_text(found.findings), apps: as_text(found.apps) })
     };
     tauri::async_runtime::spawn_blocking(read).await.unwrap_or(Err(Problem::Failed))
 }
@@ -278,7 +279,7 @@ fn names_in(report: &Report) -> Vec<String> {
         let inside = f.inside.iter().map(|p| &p.name).chain(f.pieces.iter().map(|p| &p.name));
         std::iter::once(&f.name).chain(inside)
     });
-    let names = findings.chain(report.games.iter().map(|g| &g.name)).chain(report.drives.iter().map(|d| &d.label));
+    let names = findings.chain(report.games.iter().map(|g| &g.name)).chain(report.apps.iter().map(|a| &a.name)).chain(report.drives.iter().map(|d| &d.label));
     names.filter(|n| !n.eq_ignore_ascii_case("windows")).cloned().collect()
 }
 
@@ -302,7 +303,7 @@ fn cancel(app: State<'_, App>) {
 #[tauri::command]
 fn show(path: PathBuf, app: State<'_, App>) -> Result<(), Problem> {
     let listed = lock(&app.report).as_ref().is_some_and(|r| {
-        r.findings.iter().any(|f| f.paths.contains(&path)) || r.games.iter().any(|g| g.path == path)
+        r.findings.iter().any(|f| f.paths.contains(&path)) || r.games.iter().any(|g| g.path == path) || r.apps.iter().any(|a| a.path == path)
     });
     if !listed {
         return Err(Problem::NotListed);
@@ -398,6 +399,24 @@ async fn look_again_at_game(game: usize, finished_at: i64, app: State<'_, App>) 
     Ok(again)
 }
 
+/// The same for an app that isn't a game.
+#[tauri::command]
+async fn look_again_at_app(id: usize, finished_at: i64, app: State<'_, App>) -> Result<Again, Problem> {
+    let mut report = lock(&app.report).clone().filter(|r| r.finished_at == finished_at).ok_or(Problem::NotListed)?;
+    let path = report.apps.iter().find(|a| a.id == id).ok_or(Problem::NotListed)?.path.clone();
+    let map = app.map.clone();
+    let again = run(&app, "looking again at an app", move |_| {
+        let freed = report.look_again_at_app(&this_pc()?, id).ok_or(Problem::Failed)?;
+        if freed > 0 {
+            look_again_at(&map, &[path]);
+        }
+        Ok(Again { freed, report })
+    })
+    .await?;
+    *lock(&app.report) = Some(again.report.clone());
+    Ok(again)
+}
+
 #[tauri::command]
 fn open(page: Page) -> Result<(), Problem> {
     explorer(match page {
@@ -416,11 +435,16 @@ fn cleanup_page(build: Option<u32>) -> &'static str {
     }
 }
 
-/// Hands uninstalling a game to its launcher if Windows may not have it in its list of apps, or
-/// else to Windows.
+/// Hands uninstalling a game to its launcher if Windows may not have it in its list of apps, and
+/// everything else to Windows.
 #[tauri::command]
 fn uninstall(path: PathBuf, app: State<'_, App>) -> Result<(), Problem> {
-    let game = lock(&app.report).as_ref().and_then(|r| r.games.iter().find(|g| g.path == path).cloned());
+    let report = lock(&app.report);
+    let report = report.as_ref().ok_or(Problem::NotListed)?;
+    if report.apps.iter().any(|a| a.path == path) {
+        return open(Page::Apps);
+    }
+    let game = report.games.iter().find(|g| g.path == path).cloned();
     match game.ok_or(Problem::NotListed)? {
         Game { launcher: Launcher::Steam, steam_id: Some(id), .. } => explorer(&format!("steam://uninstall/{id}")),
         Game { launcher: Launcher::Epic, .. } => explorer("com.epicgames.launcher://store/library"),
@@ -566,6 +590,7 @@ fn main() {
             look_again,
             look_at_game,
             look_again_at_game,
+            look_again_at_app,
             resize_game,
             uninstall,
             minimise,

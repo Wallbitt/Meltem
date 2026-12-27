@@ -51,6 +51,7 @@ export default {
     clean: "Caches, temporary files and crash reports that come back by themselves show up here.",
     check: "Big things you may have forgotten show up here, for you to decide.",
     games: "Your games show up here, with their size and when you last played.",
+    apps: "Your biggest programs show up here, with a button to uninstall each one.",
     keep: "The big things your PC needs show up here, so you know where the space went.",
   },
 
@@ -131,7 +132,7 @@ export default {
   freed: {
     title: "You've got back {size}",
     cleared: "{size} cleared",
-    uninstalled: "{size} from uninstalled games",
+    uninstalled: "{size} from uninstalled games and apps",
     smaller: "{size} from smaller games",
     since: "Counted since {date}.",
     back: "Some of it comes back as programs fill their caches again.",
@@ -207,6 +208,11 @@ export default {
       name: "Games",
       text: "Every game Meltem found. Uninstall a game to remove it. Deleting its folder can leave things behind.",
       empty: "No games found.",
+    },
+    apps: {
+      name: "Apps",
+      text: "Your biggest programs, without games. Uninstall the ones you don't need any more. If you don't know what one is for, leave it: other programs may need it.",
+      empty: "No big programs found.",
     },
     keep: {
       name: "What must stay",
@@ -298,6 +304,14 @@ export default {
     uninstallNamed: "Uninstall {name}",
   },
 
+  apps: {
+    one: "Program",
+    store: "Apps from the Microsoft Store aren't listed here, because Windows keeps their folders closed.",
+    verdict: "Only if you don't use it any more, and you know what it's for.",
+    after: "You get the space back. Files you made with it usually stay, but programs that need it stop working.",
+    better: "Uninstall it in Windows, not by deleting the folder. Otherwise parts of it stay behind.",
+  },
+
   smaller: {
     button: "Make smaller",
     named: "Make {name} smaller, without deleting it",
@@ -365,6 +379,7 @@ export default {
     inUse: "{name}: {size} is being used by an open program.",
     denied: "{name}: Windows or your antivirus is protecting {size}.",
     failed: "{name}: Windows couldn't delete {size}. The error report in Settings says why.",
+    shared: "{name}: {size} still takes up space, because another folder uses the same files.",
   },
 
   report: {
@@ -720,6 +735,7 @@ export default {
     uninstallSteam: "Steam opens and asks you there.",
     uninstallLauncher: "Opens your games in {launcher}. Uninstall it there.",
     uninstallWindows: "Opens the list of apps in Windows. Find the game there.",
+    uninstallApp: "Opens the list of apps in Windows. Find the program there.",
     byWindows: "Opens Windows Settings, where you choose what to remove.",
     keep: "Hides it from this list. The files stay where they are.",
   },

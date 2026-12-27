@@ -1,4 +1,4 @@
-// The icons of games and programs, read by the Rust side from their own files. They come after the
+// The icons of games, apps and other programs, read by the Rust side from their own files. They come after the
 // report, so every place for one starts with a drawing and gets the icon once it's there.
 
 import * as api from "./api.js";
@@ -12,7 +12,7 @@ let found = new Map();
 /** Places on screen that still wait for their icon: [key, element]. */
 let waiting = [];
 
-const keyOf = ({ game, finding }) => (game ? `game ${game.id}` : `finding ${finding?.id}`);
+const keyOf = ({ game, program, finding }) => (game ? `game ${game.id}` : program ? `app ${program.id}` : `finding ${finding?.id}`);
 
 function show(place, data) {
   const image = h("img", { alt: "", src: `data:image/x-icon;base64,${data}` });
@@ -20,9 +20,9 @@ function show(place, data) {
   image.decode().then(() => place.replaceChildren(image), () => {});
 }
 
-/** The icon of a game or finding. */
+/** The icon of a game, program or finding. */
 export function picture(item) {
-  const place = h("span", { className: "picture", "aria-hidden": "true" }, icon(item.game ? "games" : item.finding?.kind ?? "unknown"));
+  const place = h("span", { className: "picture", "aria-hidden": "true" }, icon(item.game ? "games" : item.program ? "apps" : item.finding?.kind ?? "unknown"));
   const data = found.get(keyOf(item));
   if (data) show(place, data);
   else waiting.push([keyOf(item), place]);
@@ -34,11 +34,12 @@ export async function load(report) {
   found = new Map();
   waiting = [];
   const mine = found;
-  const { games, findings } = await api.icons(report).catch(() => ({ games: [], findings: [] }));
+  const { games, findings, apps } = await api.icons(report).catch(() => ({ games: [], findings: [], apps: [] }));
   // Another check came in between.
   if (found !== mine) return;
   for (const [id, data] of games) found.set(keyOf({ game: { id } }), data);
   for (const [id, data] of findings) found.set(keyOf({ finding: { id } }), data);
+  for (const [id, data] of apps) found.set(keyOf({ program: { id } }), data);
   for (const [key, place] of waiting) if (found.has(key)) show(place, found.get(key));
   waiting = [];
 }

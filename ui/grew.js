@@ -15,11 +15,12 @@ import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { resizeButton } from "./shrinking.js";
 import { app, canClear, state } from "./store.js";
+import { goneNote, uninstallButton } from "./uninstalling.js";
 
 /** The earlier check that was chosen to compare with, or null for the last one. */
 let since = null;
 
-const kindName = (kind) => t(kind === "game" ? "tabs.games.name" : `kinds.${kind}.name`);
+const kindName = (kind) => t({ game: "tabs.games.name", app: "apps.one" }[kind] ?? `kinds.${kind}.name`);
 
 /** What to call a finding or game when it isn't next to others of its kind. */
 export function names(change) {
@@ -43,8 +44,9 @@ export function grewShort() {
     (most.length > 0 || changes.unnamed > 0) && button(t("grew.see"), () => app.go("grew"), { id: "to-grew" }));
 }
 
-/** The button that fits a game or finding, if there is one. */
-export function actionFor({ game, finding }, name) {
+/** The button that fits a game, app or finding, if there is one. */
+export function actionFor({ game, program, finding }, name) {
+  if (program) return uninstallButton(program);
   if (game) return resizeButton(game) ?? act(t("list.showInFolder"), () => api.show(game.path), t("list.showNamed", { name }));
   if (!finding) return null;
   return canClear(finding) && !settings.isKept(finding) ? button(t("grew.toClean"), () => app.go("clean"), { "aria-label": `${t("grew.toClean")}: ${name}` }) : rowAction(finding, name);
@@ -61,6 +63,7 @@ function changeRow(change, biggest) {
   bar.style.width = `${(change.size / biggest) * 100}%`;
   const item = {
     game: state.report.games.find((g) => g.path.toLowerCase() === change.path),
+    program: state.report.apps.find((a) => a.path.toLowerCase() === change.path),
     finding: state.report.findings.find((f) => f.paths[0].toLowerCase() === change.path),
   };
   const action = actionFor(item, name);
@@ -92,6 +95,7 @@ export function grew() {
   const biggest = Math.max(...changes.grew.map((c) => c.size));
   return h("div", { className: "sheet" },
     head(h("div", { className: "lead", role: "status" }, h("p", {}, t("grew.title", { date: date(changes.since) })), driveLines(changes))),
+    goneNote(),
     dates.length > 1 && h("p", { className: "compare" }, h("label", { htmlFor: "since" }, t("grew.with")), choose),
     h("article", { className: "group" },
       changes.grew.length ? firstFew(`grew-${changes.since}`, changes.grew.map((c) => changeRow(c, biggest)), 10) : h("p", {}, t("grew.nothing")),

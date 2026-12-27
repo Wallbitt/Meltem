@@ -2,7 +2,7 @@
 
 import { fullCheck } from "./checking.js";
 import { clearThem, nameOf } from "./clearing.js";
-import { details, gameDetails } from "./details.js";
+import { appDetails, details, gameDetails } from "./details.js";
 import { button, h, s } from "./dom.js";
 import { driveName } from "./drives.js";
 import { estimates, findOut, isMissing } from "./estimates.js";
@@ -27,7 +27,7 @@ const LEAST_SEA = 0.1;
 const asked = { drive: null, need: null, isOwn: false, kept: new Set(), added: new Set() };
 
 /** Some only make sense together with what they are, such as the Recycle Bin of "C:". */
-const nameOfItem = ({ game, finding: f }) => game?.name ?? (["recycleBin", "tempFiles", "crashReports"].includes(f.kind) ? t(`kinds.${f.kind}.name`) : nameOf(f));
+const nameOfItem = ({ game, program, finding: f }) => (game ?? program)?.name ?? (["recycleBin", "tempFiles", "crashReports"].includes(f.kind) ? t(`kinds.${f.kind}.name`) : nameOf(f));
 
 const exampleButtons = (choose) => h("div", { className: "examples" }, Object.entries(EXAMPLES).map(([name, gb]) =>
   button(`${t(`room.examples.${name}`)}, ${size(gb * GB)}`, () => choose(gb), { id: `example-${name}` })));
@@ -157,14 +157,14 @@ function groupOf(group, items, chosen, update) {
 function itemRow(item, update) {
   const old = rows.get(item);
   if (old) return old.show();
-  const { finding: f, game: g } = item;
+  const { finding: f, game: g, program } = item;
   const name = nameOfItem(item);
   const now = state.report.finishedAt;
   const isYours = item.group === "yours";
   const set = isYours ? asked.added : asked.kept;
   const isSmaller = item.group === "smaller";
   const notes = g ? [isSmaller && t("room.staysInstalled", { size: size(g.size) }), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown")]
-    : [t(`kinds.${f.kind}.name`), isYours && f.touched > 0 && t("list.changed", { when: when(f.touched, now) })];
+    : program ? [t("apps.one"), program.publisher] : [t(`kinds.${f.kind}.name`), isYours && f.touched > 0 && t("list.changed", { when: when(f.touched, now) })];
   const change = button("", () => {
     if (!set.delete(item.key)) set.add(item.key);
     update();
@@ -172,8 +172,8 @@ function itemRow(item, update) {
   }, { id: `change-${item.key}` });
   const el = row({
     picture: picture(item), name, amount: item.size, notes: notes.filter((n) => n && n !== name), tags: f?.cautions.map((c) => pair(`cautions.${c}`)),
-    action: [isSmaller && resizeButton(g), g ? uninstallButton(g) : rowAction(f, name), change].filter(Boolean),
-    details: g ? gameDetails(g, isSteam(g)) : details(f, name),
+    action: [isSmaller && resizeButton(g), g || program ? uninstallButton(g ?? program) : rowAction(f, name), change].filter(Boolean),
+    details: g ? gameDetails(g, isSteam(g)) : program ? appDetails(program) : details(f, name),
   });
   const made = { show() {
     const word = t(`room.${isYours ? (set.has(item.key) ? "leaveOut" : "add") : set.has(item.key) ? "putBack" : "keep"}`);

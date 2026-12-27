@@ -212,8 +212,29 @@ const GAP = 0.3;
 
 const put = (el, x, y, width, height) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
 
+/** What the picture showed last: a report, the steps to a place, and where each block was, by its step. */
+let last = { report: null, steps: [], blocks: new Map() };
+
+const startsWith = (steps, others) => others.length < steps.length && others.every((step, n) => step === steps[n]);
+
+/** Going into a block makes it grow until it fills the picture, and going back shrinks it to its place again. */
+function zoom(el, now, width, height) {
+  const isIn = startsWith(now.steps, last.steps);
+  const isOut = startsWith(last.steps, now.steps);
+  const block = now.report === last.report && settings.mayMove()
+    && (isIn ? last.blocks.get(now.steps[last.steps.length]) : isOut && now.blocks.get(last.steps[now.steps.length]));
+  last = now;
+  if (!block) return;
+  const [x, y, w, tall] = block;
+  const from = isIn ? `translate(${x}px, ${y}px) scale(${w / width}, ${tall / height})` : `scale(${width / w}, ${height / tall}) translate(${-x}px, ${-y}px)`;
+  el.animate([{ transform: from, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "ease-out" });
+}
+
 function picture(items) {
-  const el = h("div", { className: "blocks", "aria-hidden": "true" });
+  const all = h("div", {});
+  const el = h("div", { className: "blocks", "aria-hidden": "true" }, all);
+  const { report, steps } = here;
+  let isNew = true;
   const label = (item) => `${nameOfBlock(item)}, ${size(item.size)}`;
 
   function block([item, x, y, width, height], em) {
@@ -235,7 +256,13 @@ function picture(items) {
   const watch = new ResizeObserver(() => {
     if (!el.isConnected) return watch.disconnect();
     const em = parseFloat(getComputedStyle(el).fontSize);
-    el.replaceChildren(...tiles(items, 0, 0, el.clientWidth, el.clientHeight).map((tile) => block(tile, em)));
+    const { clientWidth: width, clientHeight: height } = el;
+    const placed = tiles(items, 0, 0, width, height);
+    all.replaceChildren(...placed.map((tile) => block(tile, em)));
+    const now = { report, steps, blocks: new Map(placed.map(([item, ...where]) => [item.step, where])) };
+    if (isNew) zoom(all, now, width, height);
+    isNew = false;
+    last = now;
   });
   // It can only be measured once it's on the page.
   requestAnimationFrame(() => el.isConnected && watch.observe(el));

@@ -3,6 +3,7 @@
 //! Those files come from anywhere, so nothing in them is believed: every place and size is checked,
 //! and nothing is ever run. The screens get one picture of an icon, in the way .ico files keep it.
 
+use crate::apps::{entry_of, Installed};
 use crate::clear::reaches_too_far;
 use crate::games::{is_inside, same_path, App, Game};
 use crate::known::browser_program;
@@ -24,11 +25,12 @@ const MOST_ENTRIES: usize = 4096;
 const DEEPEST: usize = 4;
 const MOST_FOLDERS: usize = 300;
 
-/// Pictures by the number of their game or finding in the report.
+/// Pictures by the number of their game, finding or app in the report.
 #[derive(Default)]
 pub struct Icons {
     pub games: Vec<(usize, Vec<u8>)>,
     pub findings: Vec<(usize, Vec<u8>)>,
+    pub apps: Vec<(usize, Vec<u8>)>,
 }
 
 /// Reads what it can find. Whatever has no icon is left out.
@@ -36,6 +38,7 @@ pub fn find_icons(pc: &Pc, report: &Report) -> Icons {
     Icons {
         games: report.games.iter().filter_map(|g| Some((g.id, of_game(pc, g)?))).collect(),
         findings: report.findings.iter().filter_map(|f| Some((f.id, of_finding(pc, f)?))).collect(),
+        apps: report.apps.iter().filter_map(|a| Some((a.id, of_app(pc, a)?))).collect(),
     }
 }
 
@@ -45,6 +48,10 @@ fn of_game(pc: &Pc, game: &Game) -> Option<Vec<u8>> {
         steam.as_ref().is_some_and(|key| a.key == *key) || a.folder.as_ref().is_some_and(|f| same_path(f, &game.path))
     });
     listed.find_map(|a| shown_by_windows(pc, a)).or_else(|| in_folder(pc, &game.path, &game.name))
+}
+
+fn of_app(pc: &Pc, app: &Installed) -> Option<Vec<u8>> {
+    entry_of(pc, app).and_then(|entry| shown_by_windows(pc, entry)).or_else(|| in_folder(pc, &app.path, &app.name))
 }
 
 fn of_finding(pc: &Pc, finding: &Finding) -> Option<Vec<u8>> {

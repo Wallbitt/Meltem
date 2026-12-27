@@ -49,6 +49,7 @@ export default {
     clean: "Ici s'affichent les caches, fichiers temporaires et rapports d'erreurs qui se recréent tout seuls.",
     check: "Ici s'affichent les gros éléments que vous avez peut-être oubliés. C'est vous qui décidez.",
     games: "Ici s'affichent vos jeux, leur taille et la dernière fois que vous y avez joué.",
+    apps: "Vos plus gros programmes s'affichent ici, avec un bouton pour désinstaller chacun d'eux.",
     keep: "Ici s'affichent les gros éléments dont votre PC a besoin, pour savoir où est passé l'espace.",
   },
 
@@ -129,7 +130,7 @@ export default {
   freed: {
     title: "Vous avez récupéré {size}",
     cleared: "{size} nettoyés",
-    uninstalled: "{size} grâce aux jeux désinstallés",
+    uninstalled: "{size} grâce aux jeux et applications désinstallés",
     smaller: "{size} grâce aux jeux réduits",
     since: "Compté depuis le {date}.",
     back: "Une partie reviendra quand les programmes rempliront de nouveau leurs caches.",
@@ -205,6 +206,11 @@ export default {
       name: "Jeux",
       text: "Tous les jeux trouvés par Meltem. Pour enlever un jeu, désinstallez-le. Supprimer son dossier peut laisser des restes.",
       empty: "Aucun jeu trouvé.",
+    },
+    apps: {
+      name: "Applications",
+      text: "Vos plus gros programmes, sans les jeux. Désinstallez ceux dont vous n'avez plus besoin. Si vous ne savez pas à quoi sert l'un d'eux, laissez-le : d'autres programmes en ont peut-être besoin.",
+      empty: "Aucun gros programme trouvé.",
     },
     keep: {
       name: "À garder",
@@ -296,6 +302,14 @@ export default {
     uninstallNamed: "Désinstaller {name}",
   },
 
+  apps: {
+    one: "Programme",
+    store: "Les applications du Microsoft Store ne figurent pas ici, car Windows garde leurs dossiers fermés.",
+    verdict: "Seulement si vous ne l'utilisez plus et que vous savez à quoi il sert.",
+    after: "Vous récupérez l'espace. Les fichiers que vous avez créés avec lui restent en général, mais les programmes qui en ont besoin ne fonctionnent plus.",
+    better: "Désinstallez-le dans Windows, sans supprimer le dossier. Sinon, il en reste des morceaux.",
+  },
+
   smaller: {
     button: "Réduire",
     named: "Réduire {name} sans le supprimer",
@@ -362,7 +376,8 @@ export default {
     protected: "Impossible de supprimer {name}. Votre antivirus le protège peut-être, et mieux vaut le laisser activé.",
     inUse: "{name} : un programme ouvert utilise {size}.",
     denied: "{name} : Windows ou votre antivirus protège {size}.",
-    failed: "{name} : Windows n'a pas pu supprimer {size}. Le rapport d'erreurs dans les Paramètres dit pourquoi.",
+    failed: "{name} : Windows n'a pas pu supprimer {size}. Le rapport d'erreurs dans les Paramètres dit pourquoi.",
+    shared: "{name} : {size} occupent encore de la place, car un autre dossier utilise les mêmes fichiers.",
   },
 
   report: {
@@ -718,6 +733,7 @@ export default {
     uninstallSteam: "Steam s'ouvre et vous demande de confirmer.",
     uninstallLauncher: "Ouvre vos jeux dans {launcher}. Désinstallez-le là-bas.",
     uninstallWindows: "Ouvre la liste des applications de Windows. Cherchez-y le jeu.",
+    uninstallApp: "Ouvre la liste des applications de Windows. Cherchez-y le programme.",
     byWindows: "Ouvre les Paramètres de Windows, où vous choisissez ce qu'il faut supprimer.",
     keep: "Masque l'élément dans cette liste. Les fichiers restent où ils sont.",
   },

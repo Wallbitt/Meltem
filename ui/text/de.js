@@ -48,6 +48,7 @@ export default {
     clean: "Hier erscheinen Caches, temporäre Dateien und Absturzberichte, die von selbst wiederkommen.",
     check: "Hier erscheinen große Dinge, die Sie vielleicht vergessen haben. Sie entscheiden.",
     games: "Hier erscheinen Ihre Spiele, ihre Größe und wann Sie zuletzt gespielt haben.",
+    apps: "Hier erscheinen Ihre größten Programme, jeweils mit einer Schaltfläche zum Deinstallieren.",
     keep: "Hier erscheinen die großen Dinge, die Ihr PC braucht. So sehen Sie, wo der Platz geblieben ist.",
   },
 
@@ -128,7 +129,7 @@ export default {
   freed: {
     title: "Sie haben {size} zurückbekommen",
     cleared: "{size} geleert",
-    uninstalled: "{size} durch deinstallierte Spiele",
+    uninstalled: "{size} durch deinstallierte Spiele und Apps",
     smaller: "{size} durch kleinere Spiele",
     since: "Gezählt seit dem {date}.",
     back: "Ein Teil davon kommt wieder, wenn Programme ihre Caches neu füllen.",
@@ -204,6 +205,11 @@ export default {
       name: "Spiele",
       text: "Alle Spiele, die Meltem gefunden hat. Um ein Spiel zu entfernen, deinstallieren Sie es. Wird nur der Ordner gelöscht, können Reste bleiben.",
       empty: "Keine Spiele gefunden.",
+    },
+    apps: {
+      name: "Apps",
+      text: "Ihre größten Programme, ohne Spiele. Deinstallieren Sie, was Sie nicht mehr brauchen. Wenn Sie nicht wissen, wofür eines da ist, lassen Sie es: Vielleicht brauchen es andere Programme.",
+      empty: "Keine großen Programme gefunden.",
     },
     keep: {
       name: "Muss bleiben",
@@ -295,6 +301,14 @@ export default {
     uninstallNamed: "{name} deinstallieren",
   },
 
+  apps: {
+    one: "Programm",
+    store: "Apps aus dem Microsoft Store stehen hier nicht, weil Windows ihre Ordner verschlossen hält.",
+    verdict: "Nur wenn Sie es nicht mehr benutzen und wissen, wofür es da ist.",
+    after: "Sie bekommen den Platz zurück. Dateien, die Sie damit erstellt haben, bleiben meistens, aber Programme, die es brauchen, funktionieren nicht mehr.",
+    better: "Deinstallieren Sie es in Windows, statt den Ordner zu löschen. Sonst bleiben Teile davon zurück.",
+  },
+
   smaller: {
     button: "Verkleinern",
     named: "{name} verkleinern, ohne es zu löschen",
@@ -362,6 +376,7 @@ export default {
     inUse: "{name}: Ein offenes Programm benutzt gerade {size}.",
     denied: "{name}: Windows oder Ihr Virenschutz schützt {size}.",
     failed: "{name}: Windows konnte {size} nicht löschen. Warum, steht im Fehlerbericht in den Einstellungen.",
+    shared: "{name}: {size} belegen weiter Platz, weil ein anderer Ordner dieselben Dateien benutzt.",
   },
 
   report: {
@@ -717,6 +732,7 @@ export default {
     uninstallSteam: "Steam öffnet sich und fragt Sie dort.",
     uninstallLauncher: "Öffnet Ihre Spiele in {launcher}. Deinstallieren Sie es dort.",
     uninstallWindows: "Öffnet die Liste der Apps in Windows. Suchen Sie das Spiel dort.",
+    uninstallApp: "Öffnet die Liste der Apps in Windows. Suchen Sie das Programm dort.",
     byWindows: "Öffnet die Windows-Einstellungen. Dort wählen Sie aus, was entfernt wird.",
     keep: "Blendet es in dieser Liste aus. Die Dateien bleiben, wo sie sind.",
   },

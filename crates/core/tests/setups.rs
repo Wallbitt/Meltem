@@ -300,3 +300,98 @@ fn very_long_paths_are_counted_and_cleared() {
     assert_eq!((cleared.freed, cleared.left), (60 * MB, 0));
     assert!(!file.exists());
 }
+
+#[test]
+fn lists_installed_programs_with_what_is_theirs_alone() {
+    let made = MadeUp::new();
+    let folder = |file: &str, size| made.put(file, size * MB).parent().unwrap().to_path_buf();
+    let editor = folder("C/Program Files/Studio/Editor/data.bin", 150);
+    let suite = folder("C/Program Files/Studio/shared.bin", 120);
+    let steam = folder("C/Program Files (x86)/Steam/steam.dll", 200);
+    let trucks = folder("C/Program Files (x86)/Steam/steamapps/common/Trucks/data.pak", 150);
+    let guessed = folder("D/Tools/Painter/painter.exe", 130);
+    let shared = folder("C/Program Files/Common Files/Runtime/runtime.dll", 140);
+    let system = folder("C/Windows/Tool/tool.dll", 140);
+    let hidden = folder("C/Program Files/Driver/driver.sys", 140);
+    let small = folder("C/Program Files/Small/small.exe", 20);
+    let chat = folder(&format!("{LOCAL}/Chat/app/chat.exe"), 160);
+    made.web_cache(&format!("{LOCAL}/Chat/app"));
+
+    let mut pc = made.pc();
+    let app = |name: &str, folder: &Path| App::new(name.into(), "Maker".into(), Some(folder.into()));
+    pc.apps = vec![
+        app("Studio Suite Language Pack", &suite), app("Studio Suite", &suite), app("Editor", &editor), app("Steam", &steam),
+        app("Runtime", &shared), app("Tool", &system), app("Small", &small), app("Chat", &chat), app("Gone", &made.at("C/Gone")),
+        app("Everything", &made.at("C/Program Files")), app("The drive", &made.at("D")), app("Meltem", &hidden),
+        App { is_part: true, ..app("Driver", &hidden) },
+        App { icon: format!("{},0", guessed.join("painter.exe").display()), ..App::new("Painter".into(), String::new(), None) },
+        App { uninstall: "MsiExec.exe /X{1}".into(), ..App::new("Nowhere".into(), String::new(), None) },
+    ];
+    pc.gog = vec![("Trucks".into(), trucks.clone())];
+
+    let mut report = look(&pc);
+    let told = |report: &Report| report.apps.iter().map(|a| (a.name.clone(), a.size / MB)).collect::<Vec<_>>();
+    let all = [("Chat", 160), ("Editor", 150), ("Painter", 130), ("Studio Suite", 120)].map(|(n, s)| (n.to_owned(), s));
+    // The cache of the chat program is on its own page already.
+    assert_eq!(find(&report, Kind::AppCache).size, 100 * MB);
+    assert_eq!(told(&report), all);
+    assert!(quick_check(&pc, &Progress::default()).unwrap().apps.is_empty());
+
+    // Uninstalled in the meantime, with a few settings left behind.
+    fs::remove_file(editor.join("data.bin")).unwrap();
+    made.put("C/Program Files/Studio/Editor/settings.ini", 10);
+    let id = |report: &Report, name: &str| report.apps.iter().find(|a| a.name == name).unwrap().id;
+    let (painter, gone) = (id(&report, "Painter"), id(&report, "Editor"));
+    assert_eq!(report.look_again_at_app(&pc, gone), Some(150 * MB - 10));
+    assert_eq!(report.look_again_at_app(&pc, painter), Some(0));
+    assert_eq!(report.look_again_at_app(&pc, gone), None);
+    assert_eq!(told(&report), [&all[0], &all[2], &all[3]].map(Clone::clone));
+    assert_eq!(id(&report, "Painter"), painter, "numbers stay the same");
+
+    // Without any games, the launcher is a program like others.
+    fs::remove_dir_all(&trucks).unwrap();
+    pc.gog.clear();
+    assert!(told(&look(&pc)).contains(&("Steam".to_owned(), 200)));
+}
+
+/// On a drive that was unplugged, everything looks deleted.
+#[test]
+fn a_drive_that_goes_away_does_not_count_as_freed() {
+    let made = MadeUp::new();
+    let game = made.put("D/GOG/Trucks/data.pak", 60 * MB);
+    let tool = made.put("D/Tools/Painter/painter.exe", 130 * MB);
+    let mut pc = made.pc();
+    pc.gog = vec![("Trucks".into(), game.parent().unwrap().into())];
+    pc.apps = vec![App::new("Painter".into(), String::new(), tool.parent().map(PathBuf::from))];
+    let cache = made.put("D/npm/_cacache/content-v2/a", 60 * MB);
+    let mut report = look(&pc);
+    assert_eq!((report.games.len(), report.apps.len()), (1, 1));
+
+    let away = made.folder.path().with_extension("away");
+    fs::rename(made.at("D"), &away).unwrap();
+    assert_eq!(report.look_again_at_game(&pc, report.games[0].id), None);
+    assert_eq!(report.look_again_at_app(&pc, report.apps[0].id), None);
+    assert_eq!((report.games.len(), report.apps.len()), (1, 1));
+    assert!(look(&pc).games.is_empty(), "a check still works");
+    fs::rename(&away, made.at("D")).unwrap();
+    assert!([game, tool, cache].iter().all(|f| f.exists()));
+}
+
+/// A file can have a second name somewhere else. Then it's still there, and so is the space it takes.
+#[test]
+fn files_kept_by_another_name_do_not_count_as_freed() {
+    let made = MadeUp::new();
+    let shared = made.put(&format!("{LOCAL}/NVIDIA/DXCache/a.bin"), 60 * MB);
+    let own = made.put(&format!("{LOCAL}/NVIDIA/DXCache/b.bin"), 70 * MB);
+    let other = made.at("C/Users/Sam/Documents/kept.bin");
+    if fs::hard_link(&shared, &other).is_err() {
+        return println!("skipped: files on this drive have one name only");
+    }
+    // Two names for the same file, and both go.
+    fs::hard_link(&own, own.with_file_name("c.bin")).unwrap();
+    let pc = made.pc();
+    let cleared = empty(&pc, find(&look(&pc), Kind::ShaderCache));
+    assert!(!shared.exists() && !own.exists() && other.exists());
+    assert_eq!((cleared.freed, cleared.shared, cleared.left), (70 * MB, 130 * MB, 0));
+    assert_eq!(fs::metadata(other).unwrap().len(), 60 * MB);
+}

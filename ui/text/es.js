@@ -48,6 +48,7 @@ export default {
     clean: "Aquí verás cachés, archivos temporales e informes de errores que se vuelven a crear solos.",
     check: "Aquí verás cosas grandes que quizá olvidaste, para que decidas tú.",
     games: "Aquí verás tus juegos, cuánto ocupan y cuándo jugaste por última vez.",
+    apps: "Aquí aparecen tus programas más grandes, con un botón para desinstalar cada uno.",
     keep: "Aquí verás las cosas grandes que tu PC necesita, para que sepas en qué se va el espacio.",
   },
 
@@ -128,7 +129,7 @@ export default {
   freed: {
     title: "Has recuperado {size}",
     cleared: "{size} limpiados",
-    uninstalled: "{size} de juegos desinstalados",
+    uninstalled: "{size} de juegos y aplicaciones desinstalados",
     smaller: "{size} de juegos más pequeños",
     since: "Contado desde el {date}.",
     back: "Una parte vuelve cuando los programas llenan otra vez sus cachés.",
@@ -204,6 +205,11 @@ export default {
       name: "Juegos",
       text: "Todos los juegos que encontró Meltem. Para quitar un juego, desinstálalo. Si borras su carpeta, pueden quedar restos.",
       empty: "No se encontraron juegos.",
+    },
+    apps: {
+      name: "Aplicaciones",
+      text: "Tus programas más grandes, sin los juegos. Desinstala los que ya no necesites. Si no sabes para qué sirve uno, déjalo: puede que otros programas lo necesiten.",
+      empty: "No se encontraron programas grandes.",
     },
     keep: {
       name: "Lo que debe quedarse",
@@ -295,6 +301,14 @@ export default {
     uninstallNamed: "Desinstalar {name}",
   },
 
+  apps: {
+    one: "Programa",
+    store: "Las aplicaciones de Microsoft Store no aparecen aquí, porque Windows mantiene cerradas sus carpetas.",
+    verdict: "Solo si ya no lo usas y sabes para qué sirve.",
+    after: "Recuperas el espacio. Los archivos que hiciste con él suelen quedarse, pero los programas que lo necesitan dejan de funcionar.",
+    better: "Desinstálalo en Windows, no borrando la carpeta. Si no, quedan restos.",
+  },
+
   smaller: {
     button: "Reducir",
     named: "Reducir {name} sin borrarlo",
@@ -362,6 +376,7 @@ export default {
     inUse: "{name}: un programa abierto está usando {size}.",
     denied: "{name}: Windows o tu antivirus está protegiendo {size}.",
     failed: "{name}: Windows no pudo borrar {size}. El informe de errores en Configuración dice por qué.",
+    shared: "{name}: {size} siguen ocupando espacio, porque otra carpeta usa los mismos archivos.",
   },
 
   report: {
@@ -717,6 +732,7 @@ export default {
     uninstallSteam: "Se abre Steam y te pregunta ahí.",
     uninstallLauncher: "Abre tus juegos en {launcher}. Desinstálalo ahí.",
     uninstallWindows: "Abre la lista de aplicaciones de Windows. Busca el juego ahí.",
+    uninstallApp: "Abre la lista de aplicaciones de Windows. Busca el programa ahí.",
     byWindows: "Abre la Configuración de Windows, donde eliges qué quitar.",
     keep: "Lo oculta de esta lista. Los archivos se quedan donde están.",
   },

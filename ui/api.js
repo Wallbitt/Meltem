@@ -38,7 +38,7 @@ const preview = {
     if (!finished) return null;
     if (!quick) return structuredClone(report);
     const own = (f) => f.verdict === "safe" && f.how && f.how !== "windows";
-    return { ...structuredClone(report), findings: report.findings.filter(own), games: [] };
+    return { ...structuredClone(report), findings: report.findings.filter(own), games: [], apps: [] };
   },
   async clear({ chosen: choices }) {
     const report = structuredClone(await this.load());
@@ -71,7 +71,7 @@ const preview = {
   /** Made-up ones: the first letter on a colour. */
   async icons() {
     await wait(200);
-    const { games, findings } = await this.load();
+    const { games, findings, apps } = await this.load();
     const draw = ({ id, name }, at) => {
       const canvas = Object.assign(document.createElement("canvas"), { width: 48, height: 48 });
       const pen = canvas.getContext("2d");
@@ -83,7 +83,7 @@ const preview = {
       return [id, canvas.toDataURL().split(",")[1]];
     };
     // Not every game has one.
-    return { games: games.slice(0, -1).map(draw), findings: findings.filter((f) => ["browserCache", "appCache", "installer"].includes(f.kind)).map(draw) };
+    return { games: games.slice(0, -1).map(draw), findings: findings.filter((f) => ["browserCache", "appCache", "installer"].includes(f.kind)).map(draw), apps: apps.map(draw) };
   },
   async progress() {
     if (!this.job) return null;
@@ -145,14 +145,20 @@ const preview = {
     console.info("uninstall", path);
     this.uninstalled = path;
   },
-  async look_again_at_game({ game: id }) {
+  async lookIfGone(list, id) {
     const report = structuredClone(await this.load());
-    const game = report.games.find((g) => g.id === id);
-    if (game.path !== this.uninstalled) return { freed: 0, report };
-    report.games = report.games.filter((g) => g !== game);
-    report.drives.find((d) => game.path.startsWith(d.path)).free += game.size;
+    const item = report[list].find((i) => i.id === id);
+    if (item.path !== this.uninstalled) return { freed: 0, report };
+    report[list] = report[list].filter((i) => i !== item);
+    report.drives.find((d) => item.path.startsWith(d.path)).free += item.size;
     this.report = report;
-    return { freed: game.size, report: structuredClone(report) };
+    return { freed: item.size, report: structuredClone(report) };
+  },
+  async look_again_at_game({ game }) {
+    return this.lookIfGone("games", game);
+  },
+  async look_again_at_app({ id }) {
+    return this.lookIfGone("apps", id);
   },
   async note_error({ text }) {
     this.errors = `${this.errors ?? SAMPLE_ERRORS}\n\n${text}`;
@@ -238,7 +244,7 @@ export const check = (quick, skip, tempDays) => job("check", { quick, skip, temp
 /** Clears findings of a report, or only some pieces of them, by their numbers. Resolves to what happened and the new report. */
 export const clear = (findings, { finishedAt }) =>
   job("clear", { chosen: findings.map(({ id, pieces }) => ({ id, pieces: pieces.length ? pieces.map((p) => p.id) : null })), finishedAt });
-/** The icons of games and programs, as [number in the report, .ico file as base64]. */
+/** The icons of games, findings and apps, as [number in the report, .ico file as base64]. */
 export const icons = ({ finishedAt }) => call("icons", { finishedAt });
 export const progress = () => call("progress");
 export const cancel = () => call("cancel");
@@ -255,9 +261,10 @@ export const openBrowser = ({ id }, { finishedAt }) => call("open_browser", { id
 export const lookAgain = ({ id }, { finishedAt }) => job("look_again", { id, finishedAt });
 /** Looks how much smaller a game could get. `number` is its number in the report. */
 export const lookAtGame = (number, { finishedAt }) => job("look_at_game", { game: number, finishedAt });
-/** The same on the side, and whether a game is still there. Only for `onTheSide`. */
+/** The same on the side, and whether a game or app is still there. Only for `onTheSide`. */
 export const sampleGame = (number, { finishedAt }) => call("look_at_game", { game: number, finishedAt });
 export const lookAgainAtGame = (number, { finishedAt }) => call("look_again_at_game", { game: number, finishedAt });
+export const lookAgainAtApp = (number, { finishedAt }) => call("look_again_at_app", { id: number, finishedAt });
 /** Makes a game smaller or big again. Resolves to { result, report }. */
 export const resizeGame = (number, smaller, { finishedAt }) => job("resize_game", { game: number, smaller, finishedAt });
 export const uninstall = (path) => call("uninstall", { path });

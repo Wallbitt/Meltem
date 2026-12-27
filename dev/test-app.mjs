@@ -373,6 +373,31 @@ try {
   rmSync(records, { recursive: true });
   step("finds a game by the new Epic launcher's records, shows its own icon, and leads there to uninstall it");
 
+  // A program from Windows' list of apps: its size, the way to Windows, and noticing that it's gone.
+  const editor = dirname(put("C/Program Files/Studio/Editor/data.bin", 1100));
+  copyFileSync(process.execPath, join(editor, "Editor.exe"));
+  writeFileSync(`${pc}.apps`, "Editor|Studio Ltd|C/Program Files/Studio/Editor\nGone|Nobody|C/Program Files/Gone\n");
+  await checkGames();
+  await js("document.querySelector('#nav-apps').click()");
+  const appRows = () => js("return [...document.querySelectorAll('.rows > li')].map(e => e.innerText)");
+  assert.equal((await appRows()).length, 1);
+  assert.match((await appRows())[0], /Editor[^]*Studio Ltd[^]*1\.\d GB[^]*Uninstall/);
+  await until("document.querySelector('.rows .picture img')?.naturalWidth >= 32", "the program's own icon");
+  await shot("4-apps");
+  output = "";
+  await js("document.querySelector('.rows .row-action button').click()");
+  await wait(300);
+  assert.match(output, /open: ms-settings:appsfeatures/);
+  rmSync(editor, { recursive: true });
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  await js("window.dispatchEvent(new Event('focus'))");
+  await until("/Editor is gone/.test(document.querySelector('.gone')?.innerText)", "the uninstalled program");
+  await send("Emulation.setFocusEmulationEnabled", { enabled: false });
+  assert.equal((await appRows()).length, 0);
+  assert.equal((await invoke("look_again_at_app", { id: 99, finishedAt: 1 })).error, "notListed");
+  rmSync(`${pc}.apps`);
+  step("lists programs with their real size, leads to Windows, and notices an uninstalled one");
+
   // A fresh check becomes one from two days ago, and then something big turns up.
   await js("localStorage.removeItem('checks')");
   await checkGames();
@@ -466,7 +491,7 @@ try {
     for (const [width, height, size] of sizes) {
       await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
       await js(`document.querySelector('#nav-settings').click(); const s = document.querySelector('#language'); s.value = '${language}'; s.dispatchEvent(new Event('change')); localStorage.setItem('size', '"${size}"'); document.documentElement.dataset.size = '${size}'`);
-      for (const tab of ["overview", "room", "clean", "check", "games", "keep", "settings"]) {
+      for (const tab of ["overview", "room", "clean", "check", "games", "apps", "keep", "settings"]) {
         const problems = await js(`document.querySelector('#nav-${tab}').click(); document.querySelectorAll('.opener[aria-expanded=false]').forEach(b => b.click());
           document.querySelectorAll('details').forEach(d => d.open = true);
           const wide = document.documentElement.clientWidth;

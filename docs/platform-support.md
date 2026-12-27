@@ -51,6 +51,8 @@ All of it on made-up PCs, on GitHub's newest Windows and on Windows Server 2022.
 - Another person's files on the same PC, personal folders on another drive or in OneDrive
 - Chrome, Edge, Brave, Vivaldi, Opera, Opera GX, Yandex, Chromium and Firefox, also with several people
 - A locked browser folder, as some antivirus programs do it, and files or folders without the right to change them
+- Programs from Windows' list of apps, also without a folder written down, several in one folder, and one inside another
+- OneDrive files that are only online, files with a second name in another folder, and a drive that goes away after a check
 - A drive in exFAT, the format of many external drives. Clearing has to work there
 
 **Not covered yet, most important first**
@@ -63,11 +65,10 @@ All of it on made-up PCs, on GitHub's newest Windows and on Windows Server 2022.
 5. **Playing a game that was made smaller**, and how much slower it loads, above all from a hard disk
 6. **Slow PCs:** hard disks, 4 GB of memory, millions of files
 7. **A drive that's completely full** while clearing
-8. **OneDrive files that are only online.** The code leaves them alone, but no test has any
-9. **Windows on Arm**, and drives in FAT32 or ReFS (a "Dev Drive")
-10. **A drive locked by BitLocker**, or unplugged in the middle of a check
-11. **Display scaling** of 125 to 200 percent and two screens with different scaling, in the real window
-12. **Windows in another language.** Folders are asked from Windows itself, so it should work
+8. **Windows on Arm**, and drives in FAT32 or ReFS (a "Dev Drive")
+9. **A drive locked by BitLocker**, or unplugged in the middle of a check
+10. **Display scaling** of 125 to 200 percent and two screens with different scaling, in the real window
+11. **Windows in another language.** Folders are asked from Windows itself, so it should work
 
 Games from other launchers, such as Wargaming or Minecraft, and itch games outside of its usual folder, count as programs or
 folders. They're never cleared, but Meltem doesn't call them games.
@@ -113,6 +114,7 @@ Not recommended for now: the audience is mostly on Windows, and BleachBit alread
 |---|---|---|
 | `places.rs` | Known Folders API; `detect()` returns nothing elsewhere | XDG folders: `~/.cache`, `~/.config`, `~/.local/share` |
 | `known.rs` | Every cache path and `.exe` name | A new table, with each entry researched. Not everything in `~/.cache` is certain to be disposable |
+| `apps.rs` | Folders from Windows' list of apps | The package manager's own list and sizes |
 | `icons.rs` | Reads .exe and .ico files, and where Windows' list of apps says an icon is | `.desktop` files and the icon folders they name; games keep their .exe under Proton |
 | `launchers.rs` | Registry; the records of all launchers | Steam's Linux folders and Proton prefixes, Flatpak Steam, Heroic, Lutris. Proton prefixes can hold the only copy of game saves |
 | `pc.rs` | Drive letters, installed programs from the registry | Mount points without virtual or network drives; apt, dnf, pacman, Flatpak and Snap |

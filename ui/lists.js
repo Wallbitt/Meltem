@@ -3,7 +3,7 @@
 import * as api from "./api.js";
 import { fullCheck } from "./checking.js";
 import { nameOf } from "./clearing.js";
-import { act, details, gameDetails, whatIs, whatItemIs } from "./details.js";
+import { act, appDetails, details, gameDetails, whatIs, whatItemIs } from "./details.js";
 import { button, h, icon } from "./dom.js";
 import { compare, count, pair, size, t, when } from "./i18n.js";
 import { mayHaveOne, picture } from "./icons.js";
@@ -16,7 +16,7 @@ import { goneNote, isSteam, uninstallButton, whereItOpens } from "./uninstalling
 
 const FIRST_ITEMS = 5;
 
-/** One of the pages "check", "games" and "keep". */
+/** One of the pages "check", "games", "apps" and "keep". */
 export function list(page) {
   const items = lists()[page];
   const head = (...rest) => h("header", { className: "page-head" }, h("div", {}, h("h1", { tabIndex: -1 }, t(`tabs.${page}.name`)), ...rest));
@@ -27,8 +27,9 @@ export function list(page) {
   }
   return h("div", { className: "sheet" },
     head(items.length > 0 && h("p", { className: "page-size" }, size(total(items))), h("p", { className: "lead" }, t(`tabs.${page}.${items.length ? "text" : "empty"}`))),
-    page === "games" && goneNote(),
-    items.length > 0 && (page === "games" ? games(items) : groups(items)),
+    ["games", "apps"].includes(page) && goneNote(),
+    items.length > 0 && ({ games, apps }[page] ?? groups)(items),
+    page === "apps" && h("p", { className: "with-button" }, act(t("list.openApps"), () => api.open("apps")), h("span", { className: "muted" }, t("apps.store"))),
     page === "check" && keptList());
 }
 
@@ -115,6 +116,18 @@ function games(items) {
     });
   });
   return [items.length > 1 && order, h("article", { className: "group" }, firstFew("games", rows, 10))];
+}
+
+function apps(items) {
+  const rows = items.map((program) => row({
+    picture: picture({ program }),
+    name: program.name,
+    amount: program.size,
+    notes: [program.publisher].filter(Boolean),
+    action: explain(uninstallButton(program), () => whereItOpens(program)),
+    details: appDetails(program),
+  }));
+  return h("article", { className: "group" }, firstFew("apps", rows, 10));
 }
 
 export function row({ box, picture: image, name, amount, notes, tags = [], action, details: more }) {

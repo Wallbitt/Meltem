@@ -2,6 +2,8 @@
 // It only makes a plan. It knows nothing about the screens, so dev/test-plan.mjs can try it alone.
 
 const A_YEAR = 365 * 24 * 60 * 60;
+/** Most programs are small, and there are many of them. */
+const APP_WORTH_LISTING = 2 ** 30;
 /** Smaller things would only make the plan longer. */
 const WORTH_LISTING = 50 * 2 ** 20;
 
@@ -19,7 +21,7 @@ export function candidates(report, drive, { isKept = () => false, isFirst = () =
     if (!isOn(drive, f.paths[0]) || f.verdict === "keep" || f.kind === "personal" || isKept(f)) return [];
     const byMeltem = f.verdict === "safe" && ["everything", "oldThings"].includes(f.how);
     const group = f.verdict === "safe" ? "leftovers" : "yours";
-    return [{ key: `${f.kind}/${f.paths[0]}`, group, by: byMeltem ? "meltem" : "you", later: !byMeltem || !isFirst(f.kind), size: f.size, finding: f }];
+    return [{ key: `${f.kind}/${f.paths[0]}`, group, by: byMeltem ? "meltem" : "you", later: group === "leftovers" && (!byMeltem || !isFirst(f.kind)), size: f.size, finding: f }];
   });
   const games = report.games.flatMap((g) => {
     if (!isOn(drive, g.path)) return [];
@@ -31,8 +33,11 @@ export function candidates(report, drive, { isKept = () => false, isFirst = () =
     if (isKnown && !isUnplayed) return [];
     return [{ key: `game/${g.path}`, group: isKnown ? "unplayed" : "yours", by: "you", later: false, size: g.size, game: g }];
   });
+  // Nobody can tell from here which programs are used.
+  const apps = report.apps.filter((a) => isOn(drive, a.path) && a.size >= APP_WORTH_LISTING)
+    .map((a) => ({ key: `app/${a.path}`, group: "yours", by: "you", later: false, size: a.size, program: a }));
   const rank = (i) => GROUPS.indexOf(i.group) * 2 + i.later;
-  return [...findings, ...games].filter((i) => i.size >= WORTH_LISTING).sort((a, b) => rank(a) - rank(b) || b.size - a.size);
+  return [...findings, ...games, ...apps].filter((i) => i.size >= WORTH_LISTING).sort((a, b) => rank(a) - rank(b) || b.size - a.size);
 }
 
 /** Picks from `items` until `missing` bytes are covered. Things only the owner can judge are never picked,

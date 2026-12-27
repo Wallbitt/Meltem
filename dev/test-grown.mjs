@@ -9,8 +9,9 @@ const step = (text) => console.log("ok  ", text);
 
 const finding = (kind, path, gb, inside = {}) => ({ kind, name: path.split("\\").at(-1), paths: [path], size: gb * GB, stays: 0, touched: 0, inside: Object.entries(inside).map(([name, n]) => ({ name, size: n * GB })) });
 const game = (name, gb) => ({ name, path: `D:\\Games\\${name}`, size: gb * GB });
-const check = (at, { findings = [], games = [], free = { "C:\\": 100 } }) =>
-  snapshot({ finishedAt: at, findings, games, drives: Object.entries(free).map(([path, gb]) => ({ path, free: gb * GB })) });
+const app = (name, gb, path = `C:\\Program Files\\${name}`) => ({ name, path, size: gb * GB });
+const check = (at, { findings = [], games = [], apps = [], free = { "C:\\": 100 } }) =>
+  snapshot({ finishedAt: at, findings, games, apps, drives: Object.entries(free).map(([path, gb]) => ({ path, free: gb * GB })) });
 const short = (list) => list.map((c) => [c.name, Math.round((c.by / GB) * 100) / 100]);
 
 const before = check(0, {
@@ -63,6 +64,19 @@ const temp = (old, fresh) => ({ ...finding("tempFiles", "C:\\Temp", old), stays:
 const setting = compare(check(0, { findings: [temp(1, 5)] }), check(DAY, { findings: [temp(6, 0)] }));
 assert.deepEqual([setting.grew, setting.shrank], [[], []]);
 step("isn't fooled by a moved folder or by another choice of days for temporary files");
+
+const programs = (gb, inside) => finding("programs", "C:\\Program Files", gb, inside);
+const old = check(0, { findings: [programs(30, { Editor: 5, Odds: 2 })], apps: [app("Editor", 5), app("Gone", 3)], free: { "C:\\": 50 } });
+const newer = check(DAY, { findings: [programs(38, { Editor: 9, Odds: 5 })], apps: [app("Editor", 9), app("Fresh", 4), app("Far", 2, "D:\\Apps\\Far")], free: { "C:\\": 42, "D:\\": 5 } });
+const byApp = compare(old, newer);
+assert.deepEqual(short(byApp.grew), [["Editor", 4], ["Fresh", 3.9], ["Program Files", 3], ["Far", 1.9]]);
+assert.deepEqual(byApp.grew.find((c) => c.name === "Program Files").inside, ["Odds"], "without what's named already");
+assert.deepEqual(byApp.grew.filter((c) => c.isAtLeast).map((c) => c.name), ["Fresh", "Far"], "it may have been there, but too small to list");
+assert.deepEqual(short(byApp.shrank), [["Gone", -2.9]]);
+assert.equal(byApp.unnamed, 0);
+const { apps: _, ...older } = old;
+assert.deepEqual(short(compare(older, newer).grew), [["Program Files", 8]], "a check by an older version");
+step("names the app that grew instead of the folder all of them are in");
 
 const how = { day: DAY, most: 4 };
 const at = (day, skipped = "") => ({ at: day * DAY, skipped });

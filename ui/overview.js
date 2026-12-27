@@ -44,13 +44,17 @@ function ways() {
 }
 
 function tiles(all) {
-  const biggest = [...all.games].sort((a, b) => b.size - a.size)[0];
+  const biggest = (items, empty) => {
+    const [first] = [...items].sort((a, b) => b.size - a.size);
+    return first ? t("home.biggest", { name: first.name, size: size(first.size) }) : t(empty);
+  };
   const words = {
     check: () => t("home.check"),
-    games: () => (biggest ? t("home.biggest", { name: biggest.name, size: size(biggest.size) }) : t("tabs.games.empty")),
+    games: () => biggest(all.games, "tabs.games.empty"),
+    apps: () => biggest(all.apps, "tabs.apps.empty"),
     keep: () => t("home.keep"),
   };
-  return h("div", { className: "tiles" }, ["check", "games", "keep"].map((page) =>
+  return h("div", { className: "tiles" }, ["check", "games", "apps", "keep"].map((page) =>
     h("button", { type: "button", className: "tile", id: `tile-${page}`, onclick: () => app.go(page) },
       h("span", { className: "tile-name" }, icon(page), t(`tabs.${page}.name`)),
       state.full && h("strong", {}, size(total(all[page]))),

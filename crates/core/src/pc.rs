@@ -63,7 +63,7 @@ impl Pc {
         Pc {
             places: Places::usual(&windows_drive, "Sam"),
             drives: pretend_drives(root),
-            apps: Vec::new(),
+            apps: pretend_apps(root),
             steam: steam.is_dir().then_some(steam),
             gog: Vec::new(),
             old_after: OldAfter::default(),
@@ -88,6 +88,17 @@ fn built_in_drives(places: &Places) -> Vec<Drive> {
         .collect();
     out.sort_by(|a, b| a.path.cmp(&b.path));
     out
+}
+
+/// Windows' list of apps for a made-up PC: a file next to it, with a name, a maker and a folder on each line.
+#[cfg(any(test, feature = "pretend"))]
+fn pretend_apps(root: &std::path::Path) -> Vec<App> {
+    let list = std::fs::read_to_string(root.with_extension("apps")).unwrap_or_default();
+    let app = |line: &str| {
+        let mut parts = line.split('|');
+        Some(App::new(parts.next()?.into(), parts.next()?.into(), Some(root.join(parts.next()?))))
+    };
+    list.lines().filter_map(app).collect()
 }
 
 #[cfg(any(test, feature = "pretend"))]

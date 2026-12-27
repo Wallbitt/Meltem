@@ -20,7 +20,7 @@ import { close as closeTip, setUpTips } from "./tips.js";
 import { drawTitlebar, overPicture, setUpTitlebar } from "./titlebar.js";
 import { setUpUpdates } from "./updates.js";
 
-const PAGES = { overview, room, grew, map, clean, check: () => list("check"), games: () => list("games"), keep: () => list("keep"), settings: settingsPage };
+const PAGES = { overview, room, grew, map, clean, check: () => list("check"), games: () => list("games"), apps: () => list("apps"), keep: () => list("keep"), settings: settingsPage };
 const root = document.getElementById("app");
 const side = h("nav", { className: "side", "data-tauri-drag-region": "" });
 const main = h("main", { id: "page" });

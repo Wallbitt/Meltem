@@ -77,6 +77,8 @@ pub struct Cleared {
     pub denied: u64,
     /// Skipped because something else went wrong.
     pub failed: u64,
+    /// Gone here, but still taking up space, because the same files have another name somewhere else.
+    pub shared: u64,
     /// Set when nothing was touched at all.
     pub refused: Option<Refused>,
     /// How often each thing went wrong, for the error report.
@@ -132,6 +134,7 @@ pub fn clear(pc: &Pc, finding: &Finding, pieces: Option<&[usize]>, checked_at: i
         in_use: AtomicU64::new(0),
         denied: AtomicU64::new(0),
         failed: AtomicU64::new(0),
+        shared: AtomicU64::new(0),
         troubles: Mutex::default(),
     };
     deep(|| {
@@ -170,13 +173,15 @@ pub fn clear(pc: &Pc, finding: &Finding, pieces: Option<&[usize]>, checked_at: i
             }
             (before, size())
         };
+        let shared = job.shared.into_inner();
         Cleared {
             id: finding.id,
-            freed: before.saturating_sub(left),
+            freed: before.saturating_sub(left).saturating_sub(shared),
             left,
             in_use: job.in_use.into_inner(),
             denied: job.denied.into_inner(),
             failed: job.failed.into_inner(),
+            shared,
             refused: None,
             troubles: job.troubles.into_inner().unwrap_or_else(PoisonError::into_inner),
         }
@@ -349,6 +354,8 @@ struct Job<'a> {
     in_use: AtomicU64,
     denied: AtomicU64,
     failed: AtomicU64,
+    /// Sizes of what's gone from here but kept by another name.
+    shared: AtomicU64,
     troubles: Mutex<BTreeMap<Trouble, u64>>,
 }
 
@@ -381,7 +388,10 @@ impl Job<'_> {
     }
 
     fn remove(&self, path: &Path, meta: &Metadata) -> io::Result<()> {
-        remove_file(path, meta).inspect_err(|error| self.skip("deleting a file", error, meta.len()))?;
+        let was_last = remove_file(path, meta).inspect_err(|error| self.skip("deleting a file", error, meta.len()))?;
+        if !was_last {
+            self.shared.fetch_add(meta.len(), Relaxed);
+        }
         self.progress.files.fetch_add(1, Relaxed);
         self.progress.bytes.fetch_add(meta.len(), Relaxed);
         Ok(())
@@ -538,7 +548,8 @@ fn may_be_removed(_: &Path) -> io::Result<()> {
 #[cfg(windows)]
 const DELETE: u32 = 0x0001_0000;
 
-fn remove_file(path: &Path, meta: &Metadata) -> io::Result<()> {
+/// Says whether that was the file's last name. Until then its space stays taken.
+fn remove_file(path: &Path, meta: &Metadata) -> io::Result<bool> {
     let mut permissions = meta.permissions();
     match remove_if_unused(path) {
         Err(error) if !is_in_use(&error) && permissions.readonly() => {
@@ -556,16 +567,34 @@ fn remove_file(path: &Path, meta: &Metadata) -> io::Result<()> {
 
 /// Deletes a file only if no program has it open, in one step so nothing can slip in between.
 #[cfg(windows)]
-fn remove_if_unused(path: &Path) -> io::Result<()> {
+fn remove_if_unused(path: &Path) -> io::Result<bool> {
     use std::os::windows::fs::OpenOptionsExt;
     const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
     const DELETE_ON_CLOSE: u32 = 0x0400_0000;
     let mut options = OpenOptions::new();
     options.access_mode(DELETE).custom_flags(DELETE_ON_CLOSE | OPEN_REPARSE_POINT);
-    alone(&mut options).open(path).map(drop)
+    alone(&mut options).open(path).map(|file| other_names(&file) == 0)
+}
+
+/// How many other names a file has that's about to go. 0 if Windows won't say, as on drives without them.
+#[cfg(windows)]
+fn other_names(file: &File) -> u32 {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{FileStandardInfo, GetFileInformationByHandleEx, FILE_STANDARD_INFO};
+    let mut info = FILE_STANDARD_INFO::default();
+    // SAFETY: the file is open, and Windows is told the real size of `info`.
+    let worked = unsafe {
+        let size = size_of::<FILE_STANDARD_INFO>() as u32;
+        GetFileInformationByHandleEx(file.as_raw_handle(), FileStandardInfo, (&raw mut info).cast(), size)
+    };
+    // Windows leaves out a name that's already on its way out.
+    let own = u32::from(!info.DeletePending);
+    if worked == 0 { 0 } else { info.NumberOfLinks.saturating_sub(own) }
 }
 
 #[cfg(not(windows))]
-fn remove_if_unused(path: &Path) -> io::Result<()> {
-    fs::remove_file(path)
+fn remove_if_unused(path: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    let names = fs::symlink_metadata(path)?.nlink();
+    fs::remove_file(path).map(|()| names < 2)
 }

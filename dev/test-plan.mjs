@@ -11,6 +11,7 @@ const step = (text) => console.log("ok  ", text);
 let id = 0;
 const finding = (kind, verdict, how, gb, path = `C:\\${kind}${id}`) => ({ id: id++, kind, verdict, how, size: gb * GB, paths: [path], pieces: [] });
 const game = (name, gb, daysAgo, path = `C:\\Games\\${name}`) => ({ id: id++, name, size: gb * GB, path, lastPlayed: daysAgo === null ? null : NOW - daysAgo * DAY });
+const app = (name, gb, path = `C:\\Program Files\\${name}`) => ({ id: id++, name, size: gb * GB, path });
 const drive = { path: "C:\\" };
 const report = {
   finishedAt: NOW,
@@ -20,13 +21,14 @@ const report = {
     finding("personal", "check", null, 40), finding("appCache", "safe", "everything", 0.01), finding("appCache", "safe", "everything", 9, "D:\\cache"),
   ],
   games: [game("old", 41, 800), game("older", 33, 400), game("current", 60, 3), game("unknown", 20, null), game("elsewhere", 50, 900, "D:\\elsewhere")],
+  apps: [app("editor", 7), app("tiny", 0.5), app("far", 9, "D:\\far")],
 };
 const isFirst = (kind) => kind !== "shaderCache";
 const items = candidates(report, drive, { isFirst });
-const names = (list) => list.map((i) => i.game?.name ?? i.finding.kind);
+const names = (list) => list.map((i) => (i.game ?? i.program)?.name ?? i.finding.kind);
 const sum = (list) => list.reduce((n, i) => n + i.size / GB, 0);
 
-assert.deepEqual(names(items), ["appCache", "tempFiles", "shaderCache", "windowsUpdate", "old", "older", "unknown", "phoneBackup"]);
+assert.deepEqual(names(items), ["appCache", "tempFiles", "shaderCache", "windowsUpdate", "old", "older", "unknown", "phoneBackup", "editor"]);
 step("lists what could go, least missed first, and nothing that's in use, needed or on another drive");
 
 assert.deepEqual(items.filter((i) => i.by === "meltem").map((i) => i.finding.kind), ["appCache", "tempFiles", "shaderCache"]);

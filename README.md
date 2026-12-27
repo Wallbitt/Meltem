@@ -10,15 +10,17 @@ A Windows app that shows what's filling up your drives, says in plain words whet
   - **Worth a look:** things only you can decide about, such as unpacked archives, copies, old phone backups and data from old programs. It warns you about game saves or documents inside. Meltem never deletes these.
   - **Games:** from Steam, Epic, Riot, EA, GOG, Ubisoft Connect, Battle.net, Rockstar, Xbox, Amazon Games, itch.io and
     folders called "Games", with a button to uninstall.
+  - **Apps:** your biggest programs, with the space each one really takes and a button that leads to uninstalling it in
+    Windows. Apps from the Microsoft Store aren't listed, because Windows keeps their folders closed.
   - **What must stay:** Windows and your installed programs.
 - **Make room:** the first page asks how much space you need. Name an amount, and it shows what could go for it, starting with what you'd miss least:
   leftovers first, then games that could get smaller and stay installed, then games you haven't played for a year. What only
-  you can judge is never picked for you. Once you've uninstalled a game, it notices without a new check.
+  you can judge, big programs for example, is never picked for you. Once you've uninstalled a game or app, it notices without a new check.
 - **Smaller games:** makes a game take up less space without deleting it, after trying a small sample to see what it would
   give. You can go on playing it, and make it big again at any time.
 - **Space map:** everything on a drive as blocks, true to size, to look into. The colours show what Meltem knows about each
   thing: safe to clear, worth a look, a game, or better left alone. Ctrl+F finds big folders and files by name, on all drives.
-- **What grew:** names the games, folders and files that took up more space since an earlier check, by how much, and gives you
+- **What grew:** names the games, apps, folders and files that took up more space since an earlier check, by how much, and gives you
   a button for each. It also says how much it can't name.
 - **Free space over time:** a line for each drive. If one fills up steadily, Meltem says when it will be full, months or weeks
   before. One big game doesn't count as steadily.
@@ -59,7 +61,8 @@ how much space came back.
 - In the temporary folder, only things untouched for a week go, or for 14 or 30 days if you choose that. Anything a person could have made stays: documents,
   pictures, videos, music, saves, code and zip files, whatever was opened from an archive, and installed programs.
 - Each temporary thing gets a second look right before it goes, and folders are held in place while they're emptied.
-- Known limit: a file that exists under two names (a hard link) is counted as freed space even if the other name keeps it.
+- Some files have a second name in another folder (a hard link) and stay there. What came back is counted without them, and
+  Meltem says so. The size shown before clearing still includes them.
 - It never asks for administrator rights. What needs them is left to Windows' own cleanup page.
 - The first page adds up how much you got back so far. Only totals are kept, never names, and they stay on your PC.
 - Cleared files skip the Recycle Bin, so this can't be undone. The app says that before you confirm.
@@ -105,6 +108,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `crates/core/src/icons.rs`, `ui/icons.js` | Reads the icons of games and programs from their own files, and shows them |
 | `crates/core/src/launchers.rs` | Reads the launchers' own records of what they installed |
 | `crates/core/src/games.rs` | Finds the games those name, and the ones in folders called "Games" |
+| `crates/core/src/apps.rs` | Finds the other programs, and how much space each one takes by itself |
 | `src-tauri` | The desktop window |
 | `src-tauri/src/errors.rs` | The error report, and what's taken out of it |
 | `src-tauri/src/place.rs` | Remembers where the window was |
@@ -117,7 +121,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `ui/freed.js` | Adds up what came back so far |
 | `ui/map.js` | "Space map": the page, its picture, and finding things by name |
 | `ui/shrinking.js`, `ui/estimates.js` | The window for making a game smaller, and samples of how much that would give |
-| `ui/uninstalling.js` | Notices when a game was uninstalled |
+| `ui/uninstalling.js` | Notices when a game or app was uninstalled |
 | `ui/clearing.js` | The window that asks, clears and says what happened |
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |
 | `dev` | Design preview, tests for the screens, sample data and the icon script |
