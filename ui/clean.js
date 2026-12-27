@@ -2,8 +2,8 @@
 
 import * as api from "./api.js";
 import { fullCheck, quickClean } from "./checking.js";
-import { askAndClear, nameOf } from "./clearing.js";
-import { about, act, details, whatIsPlain, whatItemIs, windowsOnly } from "./details.js";
+import { askAndClear, fullNameOf, nameOf } from "./clearing.js";
+import { about, act, details, inTheApp, whatIsPlain, whatItemIs, windowsOnly } from "./details.js";
 import { button, h, icon } from "./dom.js";
 import * as history from "./history.js";
 import { size, t, when } from "./i18n.js";
@@ -105,14 +105,22 @@ const byWindows = (f) => h("li", { className: "kind" }, h("div", { className: "k
   h("details", {}, h("summary", { "aria-label": `${t("list.details")}: ${t(`kinds.${f.kind}.name`)}` }, t("list.details")),
     about(f.kind, "safe"), h("div", { className: "answers" }, windowsOnly(f.kind))));
 
+/** What Windows or an antivirus protects, and how to clear it in the program itself. */
+const byItself = (f) => h("li", { className: "kind" }, h("div", { className: "kind-head for-windows" }, icon(f.kind),
+  h("div", {}, h("span", { className: "row-name" }, fullNameOf(f)), h("p", { className: "muted" }, `${size(f.size)}. ${t("list.inTheApp", { name: f.name })}`))),
+  h("details", {}, h("summary", { "aria-label": `${t("list.details")}: ${fullNameOf(f)}` }, t("list.details")),
+    about(f.kind, "safe"), h("div", { className: "answers" }, inTheApp(f))));
+
+const byOthers = (f) => (f.how === "inTheApp" ? byItself(f) : byWindows(f));
+
 export function clean() {
-  const { clean: items, byWindows: others } = lists();
+  const { clean: items, byOthers: others } = lists();
   if (!items.length) {
     return h("div", { className: "sheet" },
       h("h1", { tabIndex: -1 }, state.report ? t("clear.nothing") : t("pages.clean")),
       h("p", { className: "lead" }, t(state.report ? "clear.nothingText" : "before.clean")),
       problemLine(state.problem),
-      h("ul", { className: "kinds" }, others.map(byWindows)),
+      h("ul", { className: "kinds" }, others.map(byOthers)),
       !state.full && h("div", { className: "buttons" },
         button(t("app.quick"), quickClean, { className: "primary", id: "quick" }),
         button(t("app.full"), fullCheck, { id: "full" })));
@@ -152,6 +160,6 @@ export function clean() {
         pick("recommended", settings.chooseRecommended),
         pick("all", () => settings.choose(items, true)),
         pick("none", () => settings.choose(items, false)))),
-    h("ul", { className: "kinds" }, groups.map((g) => g.el), others.map(byWindows)),
+    h("ul", { className: "kinds" }, groups.map((g) => g.el), others.map(byOthers)),
     h("div", { className: "clear-bar" }, h("div", {}, sum, h("p", { className: "muted" }, t("clean.once"))), go));
 }

@@ -50,7 +50,7 @@ const preview = {
     });
     await this.work(1500, 100, chosen.reduce((n, f) => n + f.size, 0));
     const results = chosen.map((f, i) => {
-      const base = { id: f.id, freed: f.size, left: 0, inUse: 0, denied: 0, refused: null };
+      const base = { id: f.id, freed: f.size, left: 0, inUse: 0, denied: 0, failed: 0, refused: null };
       if (f.kind === "browserCache") return { ...base, freed: 0, left: f.size, refused: "open" };
       if (i === 0) return { ...base, freed: f.size * 0.9, left: f.size * 0.1, inUse: f.size * 0.1 };
       return base;

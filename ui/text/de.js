@@ -64,6 +64,7 @@ export default {
     madeBy: "Woher es kommt",
     better: "Besser so",
     whyWindows: "Warum das nur Windows kann",
+    whyApp: "Warum Meltem das nicht löschen kann",
     press: "Was Sie drücken",
   },
 
@@ -178,6 +179,7 @@ export default {
     copies: { one: "{n} identische Datei", other: "{n} identische Dateien" },
     stays: "{size} bleiben, weil sie neuer sind oder Ihnen wichtig sein könnten.",
     byWindows: "Das kann nur Windows löschen.",
+    inTheApp: "Das ist geschützt, also kann es nur {name} selbst löschen.",
     openCleanup: "Windows-Bereinigung öffnen",
     openBin: "Papierkorb öffnen",
     openApps: "App-Liste öffnen",
@@ -213,8 +215,10 @@ export default {
     open: "{name}: Bitte zuerst schließen, dann noch einmal versuchen. Vielleicht läuft das Programm noch unten neben der Uhr.",
     changed: "{name}: Seit der Prüfung hat sich etwas geändert. Bitte zuerst erneut prüfen.",
     notAllowed: "{name}: Das kann Meltem nicht löschen.",
+    protected: "{name}: Windows oder Ihr Virenschutz lässt keine anderen Programme heran. Löschen Sie es im Programm selbst. Unter „Aufräumen“ steht, wie das geht.",
     inUse: "{name}: Ein offenes Programm benutzt gerade {size}.",
     denied: "{name}: Windows oder Ihr Virenschutz schützt {size}.",
+    failed: "{name}: Windows konnte {size} nicht löschen. Warum, steht im Fehlerbericht in den Einstellungen.",
   },
 
   report: {
@@ -455,6 +459,21 @@ export default {
     discord: {
       what: "Bilder und Videos, die Discord Ihnen schon gezeigt hat. Ihre Nachrichten sind online gespeichert, nicht hier.",
     },
+    spotify: {
+      what: "Bilder und Seiten, die Spotify Ihnen gezeigt hat. Die Lieder sind hier nicht dabei: Nach einer vollständigen Prüfung stehen sie unter „Einen Blick wert“.",
+    },
+    spotifyCache: {
+      what: "Teile von Liedern, die Sie gehört haben, damit sie beim nächsten Mal sofort starten.",
+      verdict: "Nur in Spotify selbst, damit Ihre Downloads sicher sind.",
+      after: "Lieder, die Sie noch einmal hören, werden wieder aus dem Internet geladen.",
+      better: "Öffnen Sie in Spotify die Einstellungen, gehen Sie zu Speicher und leeren Sie den Cache. Ihre Downloads bleiben.",
+    },
+    spotifyDownloads: {
+      what: "Lieder und Podcasts, die Sie heruntergeladen haben, um sie ohne Internet zu hören. Sie haben ein eigenes Format, also kann nur Spotify sie abspielen.",
+      verdict: "Nur wenn Sie sie nicht ohne Internet hören. Entfernen Sie sie in Spotify, nicht hier.",
+      after: "Mit Internet können Sie sie weiter hören, und Sie können sie wieder herunterladen.",
+      better: "Schalten Sie den Download bei Playlists aus, die Sie nicht ohne Internet brauchen. Um alles zu entfernen, öffnen Sie in Spotify die Einstellungen und gehen Sie zu Speicher.",
+    },
     whatsapp: {
       what: "Ihre Chats, Fotos und Videos aus WhatsApp auf diesem PC.",
       better: "Öffnen Sie in WhatsApp die Einstellungen und suchen Sie den Speicher. Dort können Sie große Videos einzeln löschen.",
@@ -494,6 +513,11 @@ export default {
       oldWindows: "Wählen Sie die vorherige Version von Windows aus.",
     },
   },
+  protected: {
+    why: "Windows oder Ihr Virenschutz lässt nur {name} an diese Dateien. Das hält auch schädliche Programme von Ihren Passwörtern fern. Lassen Sie es deshalb eingeschaltet.",
+    browser: "Öffnen Sie {name} und drücken Sie Strg + Umschalt + Entf. Wählen Sie den gesamten Zeitraum und nur die Dateien im Cache aus. Alles andere wählen Sie ab, sonst verlieren Sie Ihren Verlauf und müssen sich neu anmelden.",
+    other: "Öffnen Sie {name} und suchen Sie in den Einstellungen, wie man den Cache leert.",
+  },
   gameHelp: {
     what: "Ein Spiel, das Sie installiert haben.",
     verdict: "Nur, wenn Sie es erst einmal nicht mehr spielen. Sie können es jederzeit wieder installieren.",
@@ -514,6 +538,8 @@ export default {
     videos: "Videos",
     music: "Musik",
     oneDrive: "OneDrive",
+    spotifyCache: "Spotify (gehörte Lieder)",
+    spotifyDownloads: "Spotify (Downloads)",
   },
 
   /** Short tags on a row, each with an explanation. */

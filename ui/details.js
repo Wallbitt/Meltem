@@ -20,9 +20,12 @@ const ITEMS = {
   "packageCache/pip": "pip",
   "packageCache/cargo": "cargo",
   "appCache/discord": "discord",
+  "appCache/spotify": "spotify",
   "appStorage/whatsapp": "whatsapp",
   "appStorage/google chrome (ai)": "chromeAi",
   "appStorage/capcut": "capcut",
+  "appStorage/spotifycache": "spotifyCache",
+  "appStorage/spotifydownloads": "spotifyDownloads",
   "systemFile/pagefile.sys": "pagefile",
   "systemFile/hiberfil.sys": "hiberfil",
   "systemFile/swapfile.sys": "swapfile",
@@ -63,9 +66,9 @@ export function details(f, name, { short = false } = {}) {
     h("summary", { "aria-label": `${t("list.details")}: ${name}` }, t("list.details")),
     h("div", { className: "answers" },
       item ? answer("clean.what", rich(`items.${item}.what`)) : !short && answer("clean.what", whatIs(f.kind)),
-      has(`kinds.${f.kind}.madeBy`) && answer("clean.madeBy", rich(`kinds.${f.kind}.madeBy`, { name })),
-      !short && verdict(f.verdict, rich(`kinds.${f.kind}.verdict`)),
-      !short && answer("clean.after", rich(`kinds.${f.kind}.after`)),
+      has(`kinds.${f.kind}.madeBy`) && answer("clean.madeBy", rich(`kinds.${f.kind}.madeBy`, { name: name.split(" (")[0] })),
+      !short && verdict(f.verdict, rich(own("verdict"))),
+      !short && answer("clean.after", rich(own("after"))),
       better && answer("clean.better", rich(better)),
       f.how === "windows" && windowsOnly(f.kind),
       // Things to look at already say this next to their name.
@@ -87,6 +90,12 @@ export function details(f, name, { short = false } = {}) {
 export const windowsOnly = (kind) => [
   answer("clean.whyWindows", t("windowsOnly.why")),
   answer("clean.press", t("windowsOnly.press", { tick: t(`windowsOnly.tick.${kind}`) })),
+];
+
+/** Why Meltem is kept away from it, and how to clear it in the program itself. */
+export const inTheApp = (f) => [
+  answer("clean.whyApp", t("protected.why", { name: f.name })),
+  answer("clean.press", t(f.kind === "browserCache" ? "protected.browser" : "protected.other", { name: f.name })),
 ];
 
 export function gameDetails(game, isSteam) {

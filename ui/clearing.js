@@ -14,8 +14,8 @@ const REPORT_FROM = 2 ** 20;
 
 /** Some names are the same on every PC and get translated. The rest are the folder's own. */
 export const nameOf = (f) =>
-  ["personal", "tempFiles", "crashReports", "programs"].includes(f.kind) && has(`names.${f.name}`) ? t(`names.${f.name}`) : f.name;
-const fullNameOf = (f) =>
+  ["personal", "tempFiles", "crashReports", "programs", "appStorage"].includes(f.kind) && has(`names.${f.name}`) ? t(`names.${f.name}`) : f.name;
+export const fullNameOf = (f) =>
   ["tempFiles", "crashReports"].includes(f.kind) ? t(`kinds.${f.kind}.name`) : `${nameOf(f)} (${t(`kinds.${f.kind}.name`)})`;
 
 /** What's chosen of one kind. Names what goes if that's only a part of it. */
@@ -93,7 +93,7 @@ export function askAndClear(report, findings) {
       const f = chosen.find((c) => c.id === r.id);
       const name = fullNameOf(f);
       if (r.refused) return [t(`clear.${r.refused}`, { name })];
-      return ["inUse", "denied"].filter((why) => r[why] >= REPORT_FROM).map((why) => t(`clear.${why}`, { name, size: size(r[why]) }));
+      return ["inUse", "denied", "failed"].filter((why) => r[why] >= REPORT_FROM).map((why) => t(`clear.${why}`, { name, size: size(r[why]) }));
     });
     const drives = after.drives.filter((d) => chosen.some((f) => f.paths[0].startsWith(d.path)));
     const words = freed < REPORT_FROM ? "clear.doneNone" : stopped ? "clear.stopped" : "clear.done";

@@ -612,7 +612,7 @@ impl<'a> Finder<'a> {
             let files = dir.big_files.iter().map(|f| (&f.name, f.size));
             let own = dirs.chain(files).filter(|(name, _)| {
                 let here = path.join(name);
-                !self.is_listed(&here) && !self.is_game(&here)
+                !known::is_numbered(name) && !self.is_listed(&here) && !self.is_game(&here)
             });
             out.extend(own.map(|(name, size)| Part { name: name.clone(), size }));
         }

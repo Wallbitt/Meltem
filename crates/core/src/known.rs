@@ -5,6 +5,7 @@
 
 use crate::games::{is_inside, same_path, steam_libraries};
 use crate::pc::Pc;
+use crate::places::{as_on_drive, Places};
 use crate::rules::{Finding, Kind};
 use crate::running::Owner;
 use crate::scan::same_name;
@@ -22,6 +23,8 @@ pub enum How {
     OldThings,
     /// It takes administrator rights, so that's left to Windows itself.
     Windows,
+    /// Windows or an antivirus lets only the program it belongs to touch it.
+    InTheApp,
 }
 
 #[derive(Debug, Clone)]
@@ -99,6 +102,10 @@ pub fn table(pc: &Pc) -> Vec<Known> {
     add(AppStorage, "WhatsApp", None, &[], &[p.local.join("Packages/5319275A.WhatsAppDesktop_cv1g1gvanyjgm")]);
     add(AppStorage, "Google Chrome (AI)", None, &[], &[p.local.join("Google/Chrome/User Data/OptGuideOnDeviceModel")]);
     add(AppStorage, "CapCut", None, &[], &[p.local.join("CapCut/Apps")]);
+    // Everything Spotify saves could be a download, so it's only shown.
+    let spotify = spotify_folders(p);
+    add(AppStorage, "spotifyCache", None, &[], &spotify.iter().map(|(data, _)| data.join("Data")).collect::<Vec<_>>());
+    add(AppStorage, "spotifyDownloads", None, &[], &spotify.iter().flat_map(|(data, settings)| song_stores(data, settings)).collect::<Vec<_>>());
     for drive in &pc.drives {
         add(RecycleBin, &drive_name(&drive.path), None, &[], &[drive.path.join("$Recycle.Bin")]);
     }
@@ -125,6 +132,36 @@ pub fn table(pc: &Pc) -> Vec<Known> {
         profiles,
     });
     out
+}
+
+/// Where Spotify keeps its songs and its settings: the usual version, and the one from the Microsoft Store.
+fn spotify_folders(p: &Places) -> [(PathBuf, PathBuf); 2] {
+    let store = p.local.join("Packages/SpotifyAB.SpotifyMusic_zpdnekdrzrea0");
+    [(p.local.join("Spotify"), p.roaming.join("Spotify/prefs")), (store.join("LocalCache/Spotify"), store.join("LocalState/Spotify/prefs"))]
+}
+
+/// Downloaded songs, also when somebody told Spotify to keep them somewhere else.
+fn song_stores(data: &Path, settings: &Path) -> Vec<PathBuf> {
+    let settings = fs::read_to_string(settings).unwrap_or_default();
+    let chosen = settings.lines().find_map(|line| line.strip_prefix("storage.location="));
+    let chosen = chosen.and_then(|text| serde_json::from_str::<PathBuf>(text.trim()).ok());
+    let chosen = chosen.filter(|p| p.is_absolute()).map(as_on_drive);
+    let mut out = vec![data.join("Storage")];
+    out.extend(chosen.filter(|p| !same_path(p, &out[0])));
+    // That could be any folder, so it only counts with nothing else in it.
+    out.retain(|p| holds_only_songs(p));
+    out
+}
+
+/// Spotify sorts songs into folders called 00 to ff.
+fn holds_only_songs(folder: &Path) -> bool {
+    let inside = folders(folder);
+    !inside.is_empty() && inside.iter().all(|f| is_numbered(&file_name(f)))
+}
+
+/// Whether a name is only a number from 00 to ff, which says nothing about what's in there.
+pub fn is_numbered(name: &str) -> bool {
+    name.len() == 2 && name.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// Browsers keep one cache for each person using them, shown together.

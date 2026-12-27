@@ -67,6 +67,7 @@ export default {
     madeBy: "What made it",
     better: "A better way",
     whyWindows: "Why only Windows can clear it",
+    whyApp: "Why Meltem can't clear it",
     press: "What to press",
   },
 
@@ -181,6 +182,7 @@ export default {
     copies: { one: "{n} identical file", other: "{n} identical files" },
     stays: "{size} is newer or may matter to you, so it stays.",
     byWindows: "Only Windows can clear this.",
+    inTheApp: "This is protected, so only {name} itself can clear it.",
     openCleanup: "Open Windows cleanup",
     openBin: "Open the Recycle Bin",
     openApps: "Open the list of apps",
@@ -216,8 +218,10 @@ export default {
     open: "{name}: close it first, then try again. It may still be running next to the clock.",
     changed: "{name}: something changed since the check. Check again first.",
     notAllowed: "{name}: Meltem can't clear this.",
+    protected: "{name}: Windows or your antivirus keeps other programs out. Clear it in the program itself. Clean says how.",
     inUse: "{name}: {size} is being used by an open program.",
     denied: "{name}: Windows or your antivirus is protecting {size}.",
+    failed: "{name}: Windows couldn't delete {size}. The error report in Settings says why.",
   },
 
   report: {
@@ -458,6 +462,21 @@ export default {
     discord: {
       what: "Pictures and videos Discord has already shown you. Your messages are stored online, not here.",
     },
+    spotify: {
+      what: "Pictures and pages Spotify has shown you. Its songs aren't in here: after a full check they're under Worth a look.",
+    },
+    spotifyCache: {
+      what: "Parts of songs you've played, so they start right away next time.",
+      verdict: "Only in Spotify itself, so your downloads stay safe.",
+      after: "Songs you play again are loaded from the internet once more.",
+      better: "Open Spotify's settings, go to Storage and press Clear cache. Your downloads stay.",
+    },
+    spotifyDownloads: {
+      what: "Songs and podcasts you downloaded to play without internet. They're in Spotify's own format, so nothing else can play them.",
+      verdict: "Only if you don't listen to them offline. Remove them in Spotify, not here.",
+      after: "You can still play them with internet, and download them again.",
+      better: "Turn off Download for playlists you don't need offline. To remove everything, open Spotify's settings and go to Storage.",
+    },
     whatsapp: {
       what: "Your chats, photos and videos from WhatsApp on this PC.",
       better: "In WhatsApp, open Settings and look for storage. There you can delete big videos one by one.",
@@ -497,6 +516,11 @@ export default {
       oldWindows: "Tick the previous version of Windows.",
     },
   },
+  protected: {
+    why: "Windows or your antivirus lets only {name} touch these files. That also keeps harmful programs away from your passwords, so leave it on.",
+    browser: "Open {name} and press Ctrl + Shift + Delete. Choose all time and tick only the cached files. Untick everything else, or you lose your history and have to sign in again.",
+    other: "Open {name} and look in its settings for a way to clear the cache.",
+  },
   gameHelp: {
     what: "A game you installed.",
     verdict: "Only if you're done playing it for now. You can always install it again.",
@@ -517,6 +541,8 @@ export default {
     videos: "Videos",
     music: "Music",
     oneDrive: "OneDrive",
+    spotifyCache: "Spotify (songs you played)",
+    spotifyDownloads: "Spotify (downloads)",
   },
 
   /** Short tags on a row, each with an explanation. */

@@ -24,7 +24,7 @@ export const state = {
 export const app = { go: null, redraw: null };
 
 export const total = (items) => items.reduce((sum, item) => sum + item.size, 0);
-export const canClear = (f) => f.verdict === "safe" && f.how !== null && f.how !== "windows";
+export const canClear = (f) => f.verdict === "safe" && ["everything", "oldThings"].includes(f.how);
 
 /** The latest report, sorted into the pages that show it. */
 export function lists() {
@@ -33,7 +33,7 @@ export function lists() {
   const by = (verdict) => shown.filter((f) => f.verdict === verdict);
   return {
     clean: by("safe").filter(canClear),
-    byWindows: by("safe").filter((f) => !canClear(f)),
+    byOthers: by("safe").filter((f) => !canClear(f)),
     check: by("check"),
     games,
     keep: by("keep"),

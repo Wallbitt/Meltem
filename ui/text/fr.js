@@ -65,6 +65,7 @@ export default {
     madeBy: "Qui l'a créé",
     better: "Une meilleure façon",
     whyWindows: "Pourquoi seul Windows peut le faire",
+    whyApp: "Pourquoi Meltem ne peut pas le supprimer",
     press: "Où appuyer",
   },
 
@@ -179,6 +180,7 @@ export default {
     copies: { one: "{n} fichier identique", other: "{n} fichiers identiques" },
     stays: "Meltem garde {size} de fichiers plus récents ou peut-être importants pour vous.",
     byWindows: "Seul Windows peut supprimer ceci.",
+    inTheApp: "C'est protégé : seul {name} peut le supprimer.",
     openCleanup: "Ouvrir le nettoyage de Windows",
     openBin: "Ouvrir la Corbeille",
     openApps: "Ouvrir la liste des applications",
@@ -214,8 +216,10 @@ export default {
     open: "{name} : fermez d'abord le programme, puis réessayez. Il est peut-être encore ouvert à côté de l'horloge.",
     changed: "{name} : quelque chose a changé depuis l'analyse. Relancez-la d'abord.",
     notAllowed: "{name} : Meltem ne peut pas supprimer ceci.",
+    protected: "{name} : Windows ou votre antivirus tient les autres programmes à l'écart. Supprimez-le dans le programme lui-même. La page « Nettoyer » explique comment.",
     inUse: "{name} : un programme ouvert utilise {size}.",
     denied: "{name} : Windows ou votre antivirus protège {size}.",
+    failed: "{name} : Windows n'a pas pu supprimer {size}. Le rapport d'erreurs dans les Paramètres dit pourquoi.",
   },
 
   report: {
@@ -456,6 +460,21 @@ export default {
     discord: {
       what: "Images et vidéos que Discord vous a déjà montrées. Vos messages sont enregistrés en ligne, pas ici.",
     },
+    spotify: {
+      what: "Images et pages que Spotify vous a montrées. Les titres ne sont pas ici : après une vérification complète, ils sont dans « À vérifier ».",
+    },
+    spotifyCache: {
+      what: "Des morceaux de titres que vous avez écoutés, pour qu'ils démarrent tout de suite la prochaine fois.",
+      verdict: "Seulement dans Spotify, pour que vos téléchargements restent à l'abri.",
+      after: "Les titres que vous réécoutez sont de nouveau chargés depuis internet.",
+      better: "Ouvrez les paramètres de Spotify, allez à Stockage et videz le cache. Vos téléchargements restent.",
+    },
+    spotifyDownloads: {
+      what: "Des titres et des podcasts que vous avez téléchargés pour les écouter sans internet. Ils ont un format propre à Spotify : rien d'autre ne peut les lire.",
+      verdict: "Seulement si vous ne les écoutez pas sans internet. Retirez-les dans Spotify, pas ici.",
+      after: "Vous pouvez toujours les écouter avec internet, et les télécharger à nouveau.",
+      better: "Désactivez le téléchargement des playlists dont vous n'avez pas besoin sans internet. Pour tout retirer, ouvrez les paramètres de Spotify et allez à Stockage.",
+    },
     whatsapp: {
       what: "Vos discussions, photos et vidéos WhatsApp sur ce PC.",
       better: "Dans WhatsApp, ouvrez les Paramètres et cherchez le stockage. Vous pouvez y supprimer les grosses vidéos une par une.",
@@ -495,6 +514,11 @@ export default {
       oldWindows: "Cochez la version précédente de Windows.",
     },
   },
+  protected: {
+    why: "Windows ou votre antivirus ne laisse que {name} toucher ces fichiers. Cela tient aussi les programmes malveillants loin de vos mots de passe, alors laissez-le activé.",
+    browser: "Ouvrez {name} et appuyez sur Ctrl + Maj + Suppr. Choisissez toute la période et cochez seulement les fichiers en cache. Décochez tout le reste, sinon vous perdez votre historique et devrez vous reconnecter.",
+    other: "Ouvrez {name} et cherchez dans ses paramètres comment vider le cache.",
+  },
   gameHelp: {
     what: "Un jeu que vous avez installé.",
     verdict: "Seulement si vous ne comptez pas y jouer pour l'instant. Vous pourrez toujours le réinstaller.",
@@ -515,6 +539,8 @@ export default {
     videos: "Vidéos",
     music: "Musique",
     oneDrive: "OneDrive",
+    spotifyCache: "Spotify (titres écoutés)",
+    spotifyDownloads: "Spotify (téléchargements)",
   },
 
   /** Short tags on a row, each with an explanation. */

@@ -79,7 +79,7 @@ function checking() {
 /** Totals to send to someone who's helping. No file names. */
 function summary() {
   const all = lists();
-  const groups = { safe: [...all.clean, ...all.byWindows], check: all.check, games: all.games, keep: all.keep };
+  const groups = { safe: [...all.clean, ...all.byOthers], check: all.check, games: all.games, keep: all.keep };
   return [
     t("summary.title", { date: date(state.report.finishedAt) }),
     ...state.report.drives.map((d) => `${driveName(d)} ${t("drives.free", { free: size(d.free), total: size(d.total) })} (${percent(d.free / d.total)})`),

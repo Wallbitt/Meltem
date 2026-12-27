@@ -64,6 +64,7 @@ export default {
     madeBy: "Chi l'ha creato",
     better: "Un modo migliore",
     whyWindows: "Perché può farlo solo Windows",
+    whyApp: "Perché Meltem non può eliminarlo",
     press: "Cosa premere",
   },
 
@@ -178,6 +179,7 @@ export default {
     copies: { one: "{n} file identico", other: "{n} file identici" },
     stays: "{size} non verranno eliminati: sono più recenti o potrebbero servirti.",
     byWindows: "Solo Windows può eliminare questi dati.",
+    inTheApp: "È protetto, quindi solo {name} può eliminarlo.",
     openCleanup: "Apri la pulizia di Windows",
     openBin: "Apri il Cestino",
     openApps: "Apri l'elenco delle app",
@@ -213,8 +215,10 @@ export default {
     open: "{name}: chiudi prima il programma, poi riprova. Potrebbe essere ancora aperto vicino all'orologio.",
     changed: "{name}: qualcosa è cambiato dopo il controllo. Prima controlla di nuovo.",
     notAllowed: "{name}: Meltem non può eliminare questi dati.",
+    protected: "{name}: Windows o il tuo antivirus tiene fuori gli altri programmi. Elimina i dati dal programma stesso. In «Pulizia» trovi come fare.",
     inUse: "{name}: un programma aperto sta usando {size}.",
     denied: "{name}: Windows o il tuo antivirus sta proteggendo {size}.",
+    failed: "{name}: Windows non è riuscito a eliminare {size}. La segnalazione di errori nelle Impostazioni dice perché.",
   },
 
   report: {
@@ -455,6 +459,21 @@ export default {
     discord: {
       what: "Immagini e video che Discord ti ha già mostrato. I tuoi messaggi sono salvati online, non qui.",
     },
+    spotify: {
+      what: "Immagini e pagine che Spotify ti ha mostrato. I brani non sono qui: dopo un controllo completo li trovi in «Da controllare».",
+    },
+    spotifyCache: {
+      what: "Parti dei brani che hai ascoltato, così la prossima volta partono subito.",
+      verdict: "Solo da Spotify, così i tuoi download restano al sicuro.",
+      after: "I brani che riascolti vengono caricati di nuovo da internet.",
+      better: "Apri le impostazioni di Spotify, vai allo spazio di archiviazione e svuota la cache. I tuoi download restano.",
+    },
+    spotifyDownloads: {
+      what: "Brani e podcast che hai scaricato per ascoltarli senza internet. Sono in un formato di Spotify, quindi nessun altro programma può riprodurli.",
+      verdict: "Solo se non li ascolti senza internet. Rimuovili in Spotify, non qui.",
+      after: "Puoi ancora ascoltarli con internet e scaricarli di nuovo.",
+      better: "Disattiva il download nelle playlist che non ti servono senza internet. Per rimuovere tutto, apri le impostazioni di Spotify e vai allo spazio di archiviazione.",
+    },
     whatsapp: {
       what: "Le tue chat, foto e video di WhatsApp su questo PC.",
       better: "In WhatsApp, apri le Impostazioni e cerca lo spazio di archiviazione. Lì puoi eliminare uno per uno i video grandi.",
@@ -494,6 +513,11 @@ export default {
       oldWindows: "Seleziona la versione precedente di Windows.",
     },
   },
+  protected: {
+    why: "Windows o il tuo antivirus permette solo a {name} di toccare questi file. Così tiene anche i programmi dannosi lontani dalle tue password, quindi lascialo attivo.",
+    browser: "Apri {name} e premi Ctrl + Maiusc + Canc. Scegli tutto il periodo e seleziona solo i file nella cache. Deseleziona tutto il resto, altrimenti perdi la cronologia e devi accedere di nuovo.",
+    other: "Apri {name} e cerca nelle sue impostazioni come svuotare la cache.",
+  },
   gameHelp: {
     what: "Un gioco che hai installato.",
     verdict: "Solo se per ora non pensi di giocarci. Puoi sempre installarlo di nuovo.",
@@ -514,6 +538,8 @@ export default {
     videos: "Video",
     music: "Musica",
     oneDrive: "OneDrive",
+    spotifyCache: "Spotify (brani ascoltati)",
+    spotifyDownloads: "Spotify (download)",
   },
 
   /** Short tags on a row, each with an explanation. */

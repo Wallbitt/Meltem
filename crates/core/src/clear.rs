@@ -13,10 +13,12 @@ use crate::running::{alone, is_in_use, Running};
 use crate::scan::{dates, deep, holds, is_link, measure, Dir, Progress, MAX_DEPTH};
 use rayon::prelude::*;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::{Mutex, PoisonError};
 
 const DAY: i64 = 24 * 60 * 60;
 
@@ -51,6 +53,15 @@ pub enum Refused {
     Changed,
     /// It isn't something Meltem clears.
     NotAllowed,
+    /// Windows or an antivirus lets no other program touch it.
+    Protected,
+}
+
+/// What was going on when Windows said no, with its own number for the reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Trouble {
+    pub step: &'static str,
+    pub code: Option<i32>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -64,8 +75,13 @@ pub struct Cleared {
     pub in_use: u64,
     /// Skipped because Windows or an antivirus didn't allow it.
     pub denied: u64,
+    /// Skipped because something else went wrong.
+    pub failed: u64,
     /// Set when nothing was touched at all.
     pub refused: Option<Refused>,
+    /// How often each thing went wrong, for the error report.
+    #[serde(skip)]
+    pub troubles: BTreeMap<Trouble, u64>,
 }
 
 /// Something directly inside a temporary folder.
@@ -97,6 +113,10 @@ pub fn clear(pc: &Pc, finding: &Finding, pieces: Option<&[usize]>, checked_at: i
     if finding.paths.iter().any(|p| reaches_too_far(p, &pc.places)) {
         return refuse(Refused::NotAllowed);
     }
+    // Before looking for open programs: a file nobody may look at would count as open.
+    if finding.how == Some(How::InTheApp) || how == How::Everything && is_guarded(&finding.paths) {
+        return refuse(Refused::Protected);
+    }
     // From here on nobody can move these folders or put a link in their place.
     let held: io::Result<Vec<File>> = finding.paths.iter().map(|p| hold(p)).collect();
     if held.is_err() || !finding.paths.iter().all(|p| is_direct(p)) {
@@ -111,6 +131,8 @@ pub fn clear(pc: &Pc, finding: &Finding, pieces: Option<&[usize]>, checked_at: i
         only_older_than: (how == How::OldThings).then_some(checked_at - pc.old_after.0),
         in_use: AtomicU64::new(0),
         denied: AtomicU64::new(0),
+        failed: AtomicU64::new(0),
+        troubles: Mutex::default(),
     };
     deep(|| {
         // The sizes afterwards are measured, not assumed.
@@ -154,7 +176,9 @@ pub fn clear(pc: &Pc, finding: &Finding, pieces: Option<&[usize]>, checked_at: i
             left,
             in_use: job.in_use.into_inner(),
             denied: job.denied.into_inner(),
+            failed: job.failed.into_inner(),
             refused: None,
+            troubles: job.troubles.into_inner().unwrap_or_else(PoisonError::into_inner),
         }
     })
 }
@@ -324,12 +348,31 @@ struct Job<'a> {
     /// Sizes of what was skipped, by reason.
     in_use: AtomicU64,
     denied: AtomicU64,
+    failed: AtomicU64,
+    troubles: Mutex<BTreeMap<Trouble, u64>>,
 }
 
 impl Job<'_> {
-    fn skip(&self, error: &io::Error, size: u64) {
-        let which = if is_in_use(error) { &self.in_use } else { &self.denied };
+    fn skip(&self, step: &'static str, error: &io::Error, size: u64) {
+        let which = match error {
+            e if is_in_use(e) => &self.in_use,
+            e if is_denied(e) => &self.denied,
+            _ => &self.failed,
+        };
         which.fetch_add(size, Relaxed);
+        // An open program is nothing that went wrong.
+        if !is_in_use(error) {
+            let mut troubles = self.troubles.lock().unwrap_or_else(PoisonError::into_inner);
+            *troubles.entry(Trouble { step, code: error.raw_os_error() }).or_default() += 1;
+        }
+    }
+
+    /// Removes a folder that should be empty by now. If something in it was skipped, it stays.
+    fn remove_folder(&self, folder: &Path) {
+        match fs::remove_dir(folder) {
+            Err(error) if error.kind() != io::ErrorKind::DirectoryNotEmpty => self.skip("removing a folder", &error, 0),
+            _ => {}
+        }
     }
 
     /// A temporary folder that's half gone is no use to anyone, so those get finished.
@@ -338,7 +381,7 @@ impl Job<'_> {
     }
 
     fn remove(&self, path: &Path, meta: &Metadata) -> io::Result<()> {
-        remove_file(path, meta).inspect_err(|error| self.skip(error, meta.len()))?;
+        remove_file(path, meta).inspect_err(|error| self.skip("deleting a file", error, meta.len()))?;
         self.progress.files.fetch_add(1, Relaxed);
         self.progress.bytes.fetch_add(meta.len(), Relaxed);
         Ok(())
@@ -352,11 +395,15 @@ fn empty(folder: &Path, depth: usize, job: &Job) {
     }
     let _held = match hold(folder) {
         Ok(held) => held,
-        Err(error) => return job.skip(&error, measure(folder).size),
+        Err(error) => return job.skip("opening a folder", &error, measure(folder).size),
+    };
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) => return job.skip("listing a folder", &error, measure(folder).size),
     };
     let mut files = Vec::new();
     let mut folders = Vec::new();
-    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+    for entry in entries.flatten() {
         match entry.metadata() {
             Ok(meta) if is_link(&meta) => {}
             Ok(meta) if meta.is_dir() => folders.push(entry.path()),
@@ -384,8 +431,7 @@ fn empty(folder: &Path, depth: usize, job: &Job) {
     folders.into_par_iter().for_each(|below| {
         if !job.stopped() {
             empty(&below, depth + 1, job);
-            // This only works on an empty folder, so whatever was skipped stays.
-            let _ = fs::remove_dir(&below);
+            job.remove_folder(&below);
         }
     });
 }
@@ -398,7 +444,7 @@ fn remove_child(path: &Path, job: &Job) {
         Ok(meta) if is_link(&meta) => {}
         Ok(meta) if meta.is_dir() => {
             empty(path, 0, job);
-            let _ = fs::remove_dir(path);
+            job.remove_folder(path);
         }
         Ok(meta) => drop(job.remove(path, &meta)),
         Err(_) => {}
@@ -414,10 +460,10 @@ fn remove_thing(pc: &Pc, thing: &Thing, checked_at: i64, job: &Job) {
     if old_thing(pc, thing.path.clone(), checked_at).is_err() {
         job.in_use.fetch_add(thing.size, Relaxed);
     } else if let Err(error) = nothing_open(&thing.path, thing.is_dir, 0) {
-        job.skip(&error, thing.size);
+        job.skip("asking for a file", &error, thing.size);
     } else if thing.is_dir {
         empty(&thing.path, 0, job);
-        let _ = fs::remove_dir(&thing.path);
+        job.remove_folder(&thing.path);
     } else if let Ok(meta) = fs::symlink_metadata(&thing.path) {
         let _ = job.remove(&thing.path, &meta);
     }
@@ -440,12 +486,48 @@ fn nothing_open(path: &Path, is_dir: bool, depth: usize) -> io::Result<()> {
     alone(OpenOptions::new().write(true)).open(path).map(drop)
 }
 
-/// Asks Windows whether this folder could be removed right now, without doing it.
+/// Whether Windows or an antivirus keeps this app away from everything in these folders.
+/// Some guard the folders of browsers like that, although the rights look normal. It asks
+/// about a few files, without changing them. Being open somewhere is something else.
+pub fn is_guarded(folders: &[PathBuf]) -> bool {
+    const ENOUGH: usize = 5;
+    let mut files = Vec::new();
+    for folder in folders {
+        some_files(folder, ENOUGH, 0, &mut files);
+    }
+    !files.is_empty() && files.iter().all(|f| may_be_removed(f).is_err_and(|e| is_denied(&e)))
+}
+
+/// Adds up to `most` files from a folder and what's below it.
+fn some_files(folder: &Path, most: usize, depth: usize, out: &mut Vec<PathBuf>) {
+    let (mut found, mut below) = (Vec::new(), Vec::new());
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten().take(200) {
+        match entry.file_type() {
+            Ok(kind) if kind.is_file() && found.len() < most => found.push(entry.path()),
+            Ok(kind) if kind.is_dir() => below.push(entry.path()),
+            _ => {}
+        }
+    }
+    let left = most - found.len();
+    out.extend(found);
+    if left > 0 && depth < 3 {
+        below.iter().take(20).for_each(|f| some_files(f, left.min(2), depth + 1, out));
+    }
+}
+
+/// Windows' codes for "you may not", and for an antivirus that stepped in.
+fn is_denied(error: &io::Error) -> bool {
+    const VIRUS_INFECTED: i32 = 225;
+    const VIRUS_DELETED: i32 = 226;
+    error.kind() == io::ErrorKind::PermissionDenied || matches!(error.raw_os_error(), Some(VIRUS_INFECTED | VIRUS_DELETED))
+}
+
+/// Asks Windows whether this file or folder could be removed right now, without doing it.
 /// Programs that work in a folder don't allow it.
 #[cfg(windows)]
-fn may_be_removed(folder: &Path) -> io::Result<()> {
+fn may_be_removed(path: &Path) -> io::Result<()> {
     use std::os::windows::fs::OpenOptionsExt;
-    OpenOptions::new().access_mode(DELETE).custom_flags(THE_FOLDER_ITSELF).open(folder).map(drop)
+    OpenOptions::new().access_mode(DELETE).custom_flags(THE_FOLDER_ITSELF).open(path).map(drop)
 }
 
 #[cfg(not(windows))]

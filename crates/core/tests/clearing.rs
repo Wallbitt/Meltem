@@ -855,3 +855,112 @@ fn a_browser_cache_can_be_cleared_for_one_person() {
     assert_eq!(pc.clear_pieces(&finding, &["Alex"]).freed, 50 * MB);
     assert!(first.iter().all(|p| p.exists()) && second.iter().all(|p| !p.exists()) && login.exists());
 }
+
+/// Keeps every program away from these files, the way an antivirus does. Undone at the end, so the folder can go.
+struct Guard(PathBuf);
+
+impl Guard {
+    fn on(path: &Path) -> Self {
+        let guard = Guard(path.to_path_buf());
+        // For everyone. A file can also be deleted by whoever may change its folder, so that's refused as well.
+        guard.icacls(&["/deny", if path.is_dir() { "*S-1-1-0:(OI)(CI)(DE,DC)" } else { "*S-1-1-0:(DE)" }]);
+        guard
+    }
+
+    fn icacls(&self, what: &[&str]) {
+        let done = Command::new("icacls").arg(&self.0).args(what).stdout(Stdio::null()).status().unwrap();
+        assert!(done.success());
+    }
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        self.icacls(&["/remove:d", "*S-1-1-0"]);
+    }
+}
+
+#[test]
+fn a_guarded_browser_says_so_and_loses_nothing() {
+    let pc = MadeUp::new();
+    let profile = format!("{LOCAL}/Mozilla/Firefox/Profiles/ab12.default-release");
+    pc.put(&format!("{profile}/cache2/entries/A1"), 60 * MB);
+    pc.put(&format!("{profile}/cache2/index"), 10);
+    let before = pc.find(Kind::BrowserCache);
+    assert_eq!(before.how, Some(How::Everything));
+
+    let _guard = Guard::on(&pc.at(&profile));
+    let all = pc.everything();
+    let mut report = pc.check();
+    let found = report.findings.iter().find(|f| f.kind == Kind::BrowserCache).unwrap();
+    assert_eq!((found.how, found.size), (Some(How::InTheApp), before.size));
+    let quick = quick_check(&pc.pc, &Progress::default()).unwrap();
+    assert_eq!(quick.findings.iter().map(|f| f.how).collect::<Vec<_>>(), [Some(How::InTheApp)]);
+
+    // Also with a report from before it was guarded.
+    let id = found.id;
+    report.findings[id].how = before.how;
+    let cleared = report.clear(&pc.pc, &[all_of(id)], &Progress::default());
+    assert_eq!((cleared[0].refused, cleared[0].freed, cleared[0].left), (Some(Refused::Protected), 0, before.size));
+    assert_eq!(report.findings[id].how, Some(How::InTheApp));
+    assert_eq!(pc.everything(), all);
+}
+
+#[test]
+fn a_file_that_is_refused_stays_with_its_true_reason() {
+    let pc = MadeUp::new();
+    let entries = format!("{LOCAL}/Mozilla/Firefox/Profiles/ab12.default-release/cache2/entries");
+    let goes: Vec<PathBuf> = (0..9).map(|i| pc.put(&format!("{entries}/A{i}"), 10 * MB)).collect();
+    let guarded = pc.put(&format!("{entries}/guarded/B"), 5 * MB);
+    let open = pc.put(&format!("{entries}/C"), 7 * MB);
+    let finding = pc.find(Kind::BrowserCache);
+
+    let _guard = Guard::on(guarded.parent().unwrap());
+    let _open = File::open(&open).unwrap();
+    let cleared = pc.clear(&finding);
+    assert_eq!((cleared.freed, cleared.denied, cleared.in_use, cleared.failed), (90 * MB, 5 * MB, 7 * MB, 0));
+    let troubles: Vec<_> = cleared.troubles.iter().map(|(t, times)| (t.step, t.code, *times)).collect();
+    assert_eq!(troubles, [("deleting a file", Some(5), 1)]);
+    assert!(goes.iter().all(|p| !p.exists()) && guarded.exists() && open.exists());
+}
+
+#[test]
+fn spotify_shows_all_of_its_songs_and_clears_none() {
+    let mut pc = MadeUp::new();
+    let pages = ["index", "data_0", "data_1", "data_2", "data_3"].map(|f| pc.local(&format!("Spotify/Browser/Cache/Cache_Data/{f}"), 14 * MB));
+    pc.local("Spotify/Browser/Code Cache/js/page", MB);
+    pc.local("Spotify/Data/a1/a1ff.file", 80 * MB);
+    pc.put("D/Music/Spotify/00/00ab.file", 300 * MB);
+    pc.put("D/Music/Spotify/ff/ffab.file", 100 * MB);
+    pc.put("D/Music/Spotify/index.dat", 10);
+    pc.pc = Pc::pretend(pc.folder.path());
+    let settings = pc.at("C/Users/Sam/AppData/Roaming/Spotify/prefs");
+    let choose = |folder: &str| {
+        fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        let folder = serde_json::to_string(&pc.at(folder)).unwrap();
+        fs::write(&settings, format!("app.volume=50\r\nstorage.last-location={folder}\r\nstorage.location={folder}\r\n")).unwrap();
+    };
+    choose("D/Music/Spotify");
+
+    let report = pc.check();
+    let songs: Vec<_> = report.findings.iter().filter(|f| f.kind == Kind::AppStorage).collect();
+    let seen: Vec<_> = songs.iter().map(|f| (f.name.as_str(), f.size, f.verdict, f.how)).collect();
+    assert_eq!(seen, [("spotifyDownloads", 400 * MB + 10, Verdict::Check, None), ("spotifyCache", 80 * MB, Verdict::Check, None)]);
+    assert!(songs.iter().all(|f| f.inside.is_empty()), "numbers say nothing");
+
+    let all = pc.everything();
+    for finding in songs {
+        assert_eq!(pc.clear(finding).refused, Some(Refused::NotAllowed));
+    }
+    assert_eq!(pc.everything(), all);
+    // Its pages are a cache like any other.
+    let cleared = pc.clear(&pc.find(Kind::AppCache));
+    assert_eq!(cleared.freed, 71 * MB);
+    assert!(pages.iter().all(|p| !p.exists()));
+    let browser = pc.at(LOCAL).join("Spotify/Browser");
+    assert!(all.difference(&pc.everything()).all(|p| p.starts_with(&browser)), "nothing else went");
+
+    // A folder with other things in it isn't Spotify's, whatever the settings say.
+    pc.put("D/Music/holiday/song.mp3", 10);
+    choose("D/Music");
+    assert!(pc.check().findings.iter().all(|f| f.name != "spotifyDownloads"));
+}

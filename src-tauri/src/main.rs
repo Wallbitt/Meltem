@@ -4,7 +4,7 @@ mod errors;
 mod place;
 mod update;
 
-use cleanup_core::clear::{Cleared, OldAfter};
+use cleanup_core::clear::{Cleared, OldAfter, Refused, Trouble};
 use cleanup_core::games::Launcher;
 use cleanup_core::pc::{Drive, Pc};
 use cleanup_core::{scan::Progress, Chosen, Report};
@@ -173,11 +173,25 @@ async fn clear(chosen: Vec<Chosen>, finished_at: i64, app: State<'_, App>) -> Re
         let mut pc = this_pc()?;
         pc.old_after = OldAfter::days(report.temp_days);
         let results = report.clear(&pc, &chosen, progress);
+        for result in &results {
+            write_down(result);
+        }
         Ok(Outcome { results, report })
     })
     .await?;
     *lock(&app.report) = Some(outcome.report.clone());
     Ok(outcome)
+}
+
+/// Puts what went wrong while clearing in the error report, without saying where.
+fn write_down(result: &Cleared) {
+    if result.refused == Some(Refused::Protected) {
+        errors::note("Clearing: Windows or an antivirus keeps this app away from the files");
+    }
+    for (Trouble { step, code }, times) in &result.troubles {
+        let code = code.map_or("unknown".to_owned(), |c| c.to_string());
+        errors::note(&format!("Clearing: {step} went wrong {times} times, Windows error {code}"));
+    }
 }
 
 /// What the files, folders, games and drives in a report are called.
