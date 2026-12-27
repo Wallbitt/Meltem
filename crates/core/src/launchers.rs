@@ -81,13 +81,15 @@ fn steam(root: &Path) -> Vec<Game> {
 
 fn steam_game(manifest: &str, steamapps: &Path) -> Option<Game> {
     let first = |key| vdf_values(manifest, key).into_iter().next();
+    let time = |key| first(key).and_then(|t| t.parse().ok()).filter(|t| *t > 0);
     let name = first("name")?;
     if name.starts_with("Steamworks Common") || name.starts_with("Steam Linux Runtime") {
         return None;
     }
     let path = steamapps.join("common").join(first("installdir")?);
     Some(Game {
-        last_played: first("LastPlayed").and_then(|t| t.parse().ok()).filter(|t| *t > 0),
+        last_played: time("LastPlayed"),
+        updated: time("LastUpdated"),
         steam_id: first("appid").and_then(|id| id.parse().ok()),
         ..record(name, Launcher::Steam, path)
     })
@@ -338,10 +340,10 @@ mod tests {
 
     #[test]
     fn reads_a_steam_manifest() {
-        let text = "\"AppState\"\n{\n\t\"appid\"\t\t\"1142710\"\n\t\"name\"\t\t\"Total War: WARHAMMER III\"\n\t\"installdir\"\t\t\"Total War WARHAMMER III\"\n\t\"LastPlayed\"\t\t\"1781568000\"\n}";
+        let text = "\"AppState\"\n{\n\t\"appid\"\t\t\"1142710\"\n\t\"name\"\t\t\"Total War: WARHAMMER III\"\n\t\"installdir\"\t\t\"Total War WARHAMMER III\"\n\t\"LastPlayed\"\t\t\"1781568000\"\n\t\"LastUpdated\"\t\t\"1781000000\"\n}";
         let game = steam_game(text, Path::new("steamapps")).unwrap();
         assert_eq!(game.name, "Total War: WARHAMMER III");
-        assert_eq!((game.last_played, game.steam_id), (Some(1781568000), Some(1142710)));
+        assert_eq!((game.last_played, game.updated, game.steam_id), (Some(1781568000), Some(1781000000), Some(1142710)));
         assert!(game.path.ends_with("common/Total War WARHAMMER III"));
     }
 

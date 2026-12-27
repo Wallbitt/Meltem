@@ -398,18 +398,21 @@ try {
   rmSync(`${pc}.apps`);
   step("lists programs with their real size, leads to Windows, and notices an uninstalled one");
 
-  // A fresh check becomes one from two days ago, and then something big turns up.
+  // A fresh check becomes one from two days ago, and then something big turns up. The film was there, but it's new since then.
+  const recording = put("C/Users/Sam/Videos/film.mkv", 600);
   await js("localStorage.removeItem('checks')");
   await checkGames();
   await js("localStorage.setItem('checks', JSON.stringify(JSON.parse(localStorage.getItem('checks')).slice(-1).map(c => ({ ...c, at: c.at - 172800 }))))");
   const newcomer = put("C/Users/Sam/Downloads/newcomer.zip", 1100);
   await checkGames();
   await js("document.querySelector('#nav-grew').click()");
-  const rows = await js("return [...document.querySelectorAll('.grew .rows > li')].map(e => e.innerText)");
+  const rows = await js("return [...document.querySelectorAll('.grew .group:not(.turned-up) .rows > li')].map(e => e.innerText)");
   assert.equal(rows.length, 1, `only what's new: ${rows}`);
   assert.match(rows[0], /newcomer\.zip[^]*New since then[^]*\+1\.1 GB/);
+  await until("/Videos[^]*600 MB|film\\.mkv[^]*600 MB/.test(document.querySelector('.turned-up:not([hidden])')?.innerText)", "the new film");
   await shot("4-grew");
   rmSync(newcomer);
+  rmSync(recording);
   await js("localStorage.removeItem('checks')");
   await checkGames();
   step("names what grew since an earlier check, and only that");

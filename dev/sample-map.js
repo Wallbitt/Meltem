@@ -72,6 +72,20 @@ export function lookInside(report, [first, ...steps]) {
   return { name: dir.name, size: items.reduce((n, i) => n + i.size, 0), items };
 }
 
+/** What the preview says turned up lately. */
+const FRESH = ["C:\\Users\\Sam\\Pictures", "C:\\Users\\Sam\\Videos\\clip0001.mp4"];
+
+export function newSince(report) {
+  const found = [];
+  const look = (dir, path, steps, trail) => [...dir.dirs.values()].forEach((d, step) => {
+    const here = at(path, d.name);
+    if (FRESH.includes(here)) found.push({ steps: [...steps, step], trail, item: { ...itemOf(report, d, here), step, opens: d.dirs.size > 0 } });
+    look(d, here, [...steps, step], [...trail, d.name]);
+  });
+  report.drives.forEach((drive, n) => look(treeOf(report, drive), drive.path, [n], []));
+  return { found: found.sort((a, b) => b.item.size - a.item.size), all: found.length };
+}
+
 const bare = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export function find(report, words, findings, games) {

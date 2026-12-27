@@ -21,7 +21,8 @@ A Windows app that shows what's filling up your drives, says in plain words whet
 - **Space map:** everything on a drive as blocks, true to size, to look into. The colours show what Meltem knows about each
   thing: safe to clear, worth a look, a game, or better left alone. Ctrl+F finds big folders and files by name, on all drives.
 - **What grew:** names the games, apps, folders and files that took up more space since an earlier check, by how much, and gives you
-  a button for each. It also says how much it can't name.
+  a button for each. It also names big new things no list has, such as a film in Downloads, says when a Steam game that grew
+  was updated, and how much it can't name.
 - **Free space over time:** a line for each drive. If one fills up steadily, Meltem says when it will be full, months or weeks
   before. One big game doesn't count as steadily.
 - Games, browsers and apps show their own icons, read from their own files. Nothing is run or downloaded for that.

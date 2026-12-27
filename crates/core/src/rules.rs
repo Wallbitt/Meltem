@@ -1029,6 +1029,7 @@ mod tests {
             size: 900 * MB,
             saved: 0,
             last_played: None,
+            updated: None,
             added: 0,
             steam_id: None,
         };
@@ -1063,6 +1064,7 @@ mod tests {
             size: 6000 * MB,
             saved: 0,
             last_played: None,
+            updated: None,
             added: 0,
             steam_id: Some(1),
         };

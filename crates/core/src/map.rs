@@ -3,7 +3,8 @@
 //! The screens point at things with steps: first the drive's place in the report, then the
 //! place of each folder in the one before.
 
-use crate::rules::Kind;
+use crate::rules::{Kind, Verdict};
+use crate::games::is_inside;
 use crate::scan::{self, Dir};
 use crate::{Report, Tree};
 use serde::Serialize;
@@ -18,6 +19,8 @@ const MOST_BELOW: usize = 14;
 const LEAST_PART_BELOW: u64 = 50;
 /// How many things a search shows.
 const MOST_FOUND: usize = 50;
+/// Smaller new things don't explain where the space went.
+const BIG_AND_NEW: u64 = 500 * 1024 * 1024;
 
 pub struct Map {
     trees: Vec<Tree>,
@@ -153,6 +156,49 @@ impl Map {
             }
         }
         found.sort_by(|a, b| b.item.size.cmp(&a.item.size).then_with(|| a.steps.cmp(&b.steps)));
+        let all = found.len();
+        found.truncate(MOST_FOUND);
+        Search { found, all }
+    }
+
+    /// Big folders and files that turned up on these drives after `since`, biggest first. What the report lists
+    /// by itself is left out, and so is what's in games, programs and caches: those explain themselves.
+    pub fn new_since(&self, report: &Report, since: i64) -> Search {
+        let known = Known::new(report);
+        let speaks_for_itself = |path: &Path, item: &Item| {
+            let finding = report.findings.iter().find(|f| Some(f.id) == item.finding);
+            let is_yours = finding.is_none_or(|f| f.verdict == Verdict::Check && matches!(f.kind, Kind::Personal | Kind::Unknown));
+            item.game.is_some() || !is_yours || report.apps.iter().any(|a| is_inside(path, &a.path))
+        };
+        // Then what's in it is listed, not the folder.
+        let holds_listed = |path: &Path| {
+            let path = plain(path);
+            known.places.iter().any(|(listed, ..)| is_in(listed, &path)) || report.apps.iter().any(|a| is_in(&plain(&a.path), &path))
+        };
+
+        let mut found = Vec::new();
+        for (drive, root) in report.drives.iter().map(|d| &d.path).enumerate() {
+            let Some(tree) = self.trees.iter().find(|t| t.root == *root) else { continue };
+            let mut open = vec![(root.clone(), vec![drive], Vec::new(), &tree.dir)];
+            while let Some((path, steps, trail, dir)) = open.pop() {
+                for entry in known.entries(&path, dir, BIG_AND_NEW) {
+                    let item = known.item(&entry);
+                    if speaks_for_itself(&entry.path, &item) {
+                        continue;
+                    }
+                    let steps = [steps.as_slice(), &[entry.step]].concat();
+                    let created = entry.dir.map_or_else(|| dir.big_files[entry.step - dir.dirs.len()].created, |d| d.created);
+                    if created > since && !item.is_all && !holds_listed(&entry.path) {
+                        let item = Item { step: Some(entry.step), opens: entry.dir.is_some_and(can_be_opened), ..item };
+                        found.push(Found { steps, trail: trail.clone(), item });
+                    } else if let Some(inside) = entry.dir {
+                        let trail = [trail.as_slice(), &[item.name]].concat();
+                        open.push((entry.path, steps, trail, inside));
+                    }
+                }
+            }
+        }
+        found.sort_by_key(|f| std::cmp::Reverse(f.item.size));
         let all = found.len();
         found.truncate(MOST_FOUND);
         Search { found, all }

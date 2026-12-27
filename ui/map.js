@@ -126,11 +126,13 @@ function finder(around) {
   return [box, around, results];
 }
 
-function foundRow({ steps, trail, item }) {
+/** Something on the map, seen from elsewhere: with where it is, and a way there. */
+export function foundRow({ steps, trail, item }) {
   const above = [driveName(state.report.drives[steps[0]]), ...trail];
-  return blockRow(item, steps, [above.join(" › ")], () => {
+  return blockRow(item, steps, [above.join(" › ")], async () => {
     query = "";
-    goTo(steps, [...above, nameOfBlock(item)]);
+    await goTo(steps, [...above, nameOfBlock(item)]);
+    if (state.page !== "map") app.go("map");
   });
 }
 

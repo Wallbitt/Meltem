@@ -323,6 +323,12 @@ fn find_on_map(words: String, findings: Vec<usize>, games: Vec<usize>, finished_
     on_map(&app, finished_at, |map, report| Some(map.find(report, &words, &findings, &games)))
 }
 
+/// Big things that turned up on the drives after `since` and aren't in the report by themselves.
+#[tauri::command(async)]
+fn new_since(since: i64, finished_at: i64, app: State<'_, App>) -> Result<Search, Problem> {
+    on_map(&app, finished_at, |map, report| Some(map.new_since(report, since)))
+}
+
 /// Opens the folder something on the map is in, with it selected.
 #[tauri::command(async)]
 fn show_on_map(steps: Vec<usize>, finished_at: i64, app: State<'_, App>) -> Result<(), Problem> {
@@ -585,6 +591,7 @@ fn main() {
             look_inside,
             show_on_map,
             find_on_map,
+            new_since,
             open,
             open_browser,
             look_again,

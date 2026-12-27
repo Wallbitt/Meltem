@@ -772,6 +772,7 @@
    "size": 98784247808,
    "saved": 0,
    "lastPlayed": 1762000000,
+   "updated": null,
    "added": 1750000000,
    "steamId": 1
   },
@@ -783,6 +784,7 @@
    "size": 65498251264,
    "saved": 0,
    "lastPlayed": 1798167200,
+   "updated": 1798180000,
    "added": 1763780000,
    "steamId": 2
   },
@@ -794,6 +796,7 @@
    "size": 40802189312,
    "saved": 0,
    "lastPlayed": null,
+   "updated": null,
    "added": 1763780000,
    "steamId": null
   },
@@ -805,6 +808,7 @@
    "size": 2040109465,
    "saved": 0,
    "lastPlayed": null,
+   "updated": null,
    "added": 1763780000,
    "steamId": null
   },
@@ -816,6 +820,7 @@
    "size": 41875931136,
    "saved": 0,
    "lastPlayed": 1797900000,
+   "updated": null,
    "added": 1763780000,
    "steamId": 3
   }

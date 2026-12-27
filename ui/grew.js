@@ -8,9 +8,10 @@ import { button, h } from "./dom.js";
 import { freeSpace } from "./free-space.js";
 import { driveName } from "./drives.js";
 import * as history from "./history.js";
-import { date, size, t } from "./i18n.js";
+import { date, size, t, when } from "./i18n.js";
 import { picture } from "./icons.js";
 import { firstFew, rowAction } from "./lists.js";
+import { foundRow } from "./map.js";
 import { problemLine } from "./problems.js";
 import * as settings from "./settings.js";
 import { resizeButton } from "./shrinking.js";
@@ -52,9 +53,11 @@ export function actionFor({ game, program, finding }, name) {
   return canClear(finding) && !settings.isKept(finding) ? button(t("grew.toClean"), () => app.go("clean"), { "aria-label": `${t("grew.toClean")}: ${name}` }) : rowAction(finding, name);
 }
 
-function changeRow(change, biggest) {
+function changeRow(change, biggest, since) {
   const { name, kind } = names(change);
-  const notes = [kind !== name && kind, t("grew.now", { size: size(change.size) }), change.isNew && !change.isAtLeast && t("grew.new")].filter(Boolean);
+  const game = state.report.games.find((g) => g.path.toLowerCase() === change.path);
+  const wasUpdated = !change.isNew && game?.updated > since;
+  const notes = [kind !== name && kind, t("grew.now", { size: size(change.size) }), change.isNew && !change.isAtLeast && t("grew.new"), wasUpdated && t("grew.updated", { when: when(game.updated, state.report.finishedAt) })].filter(Boolean);
   const was = h("span", { className: "was" });
   const more = h("span", { className: "extra" });
   was.style.flexGrow = Math.max(0, change.size - change.by);
@@ -62,7 +65,7 @@ function changeRow(change, biggest) {
   const bar = h("div", { className: "growth", "aria-hidden": "true" }, was, more);
   bar.style.width = `${(change.size / biggest) * 100}%`;
   const item = {
-    game: state.report.games.find((g) => g.path.toLowerCase() === change.path),
+    game,
     program: state.report.apps.find((a) => a.path.toLowerCase() === change.path),
     finding: state.report.findings.find((f) => f.paths[0].toLowerCase() === change.path),
   };
@@ -76,6 +79,29 @@ function changeRow(change, biggest) {
     h("strong", { className: "row-size" }, t(change.isAtLeast ? "grew.atLeast" : "grew.by", { size: size(change.by) })),
     action && h("div", { className: "row-action" }, action),
     bar);
+}
+
+/** The answer for one check and one date, so the page doesn't jump when it's drawn again. */
+let fresh = {};
+
+/** Big new folders and files no list has, such as a film in Downloads. They're looked up on the side. */
+function turnedUp(since) {
+  const { report } = state;
+  const el = h("article", { className: "group turned-up", hidden: true });
+  const fill = () => {
+    const shown = fresh.found.filter(({ steps }) => !settings.isSkipped(report.drives[steps[0]]));
+    if (!shown.length) return;
+    el.append(h("h2", {}, t("grew.fresh")), h("p", { className: "about" }, t("grew.freshWhy")), ...[firstFew(`fresh-${since}`, shown.map(foundRow))].flat());
+    el.hidden = false;
+  };
+  if (fresh.report === report && fresh.since === since) fill();
+  // Without an answer the page is still right, only shorter.
+  else api.newSince(since, report).then(({ found }) => {
+    if (!el.isConnected) return;
+    fresh = { report, since, found };
+    fill();
+  }, () => {});
+  return el;
 }
 
 export function grew() {
@@ -98,8 +124,9 @@ export function grew() {
     goneNote(),
     dates.length > 1 && h("p", { className: "compare" }, h("label", { htmlFor: "since" }, t("grew.with")), choose),
     h("article", { className: "group" },
-      changes.grew.length ? firstFew(`grew-${changes.since}`, changes.grew.map((c) => changeRow(c, biggest)), 10) : h("p", {}, t("grew.nothing")),
+      changes.grew.length ? firstFew(`grew-${changes.since}`, changes.grew.map((c) => changeRow(c, biggest, changes.since)), 10) : h("p", {}, t("grew.nothing")),
       changes.unnamed > 0 && h("p", { className: "muted" }, t("grew.unnamed", { size: size(changes.unnamed) }))),
+    turnedUp(changes.since),
     changes.shrank.length > 0 && h("p", { className: "muted" }, t("grew.shrank"), " ",
       changes.shrank.slice(0, 5).map((c) => `${names(c).name} −${size(-c.by)}`).join(", ")),
     freeSpace());

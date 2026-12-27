@@ -1,11 +1,12 @@
 //! Looks around on the map of a made-up PC in a temporary folder.
 #![cfg(feature = "pretend")]
 
+use cleanup_core::games::App;
 use cleanup_core::map::{Item, Map, Place, What};
 use cleanup_core::pc::Pc;
 use cleanup_core::rules::Kind;
 use cleanup_core::scan::Progress;
-use cleanup_core::{check_and_map, Report};
+use cleanup_core::{check_and_map, now, Report};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
@@ -218,4 +219,34 @@ fn finds_things_by_name() {
     let nvidia = report.findings.iter().find(|f| f.kind == Kind::ShaderCache).unwrap().id;
     let cache = map.find(&report, "graphics", &[nvidia], &[]).found;
     assert_eq!((cache.len(), cache[0].item.name.as_str(), cache[0].item.finding, cache[0].item.is_all), (1, "DXCache", Some(nvidia), true));
+}
+
+#[test]
+fn names_big_new_things_that_no_list_has() {
+    let folder = tempfile::tempdir().unwrap();
+    let film = put(folder.path(), "C/Users/Sam/Downloads/film.mkv", 700 * MB);
+    put(folder.path(), "C/Users/Sam/Downloads/small.mkv", 90 * MB);
+    put(folder.path(), "C/Work/project/scenes/a.bin", 400 * MB);
+    put(folder.path(), "C/Work/project/scenes/b.bin", 200 * MB);
+    // All of these have a list of their own.
+    put(folder.path(), &format!("{NVIDIA}/data"), 600 * MB);
+    put(folder.path(), "C/Games/Boats/world.pak", 600 * MB);
+    put(folder.path(), "C/Windows/new.bin", 600 * MB);
+    put(folder.path(), "C/Tools/Painter/painter.dll", 600 * MB);
+    for folder_name in ["C/Windows", "C/Users/Sam/Documents"] {
+        fs::create_dir_all(folder.path().join(folder_name)).unwrap();
+    }
+    let mut pc = Pc::pretend(folder.path());
+    pc.apps = vec![App::new("Painter".into(), String::new(), Some(folder.path().join("C/Tools/Painter")))];
+    let (report, map) = check_and_map(&pc, &Progress::default()).unwrap();
+    assert_eq!((report.games.len(), report.apps.len()), (1, 1));
+
+    // Everything here is new, so a folder is named once, where nothing listed is in it.
+    let new = map.new_since(&report, 0);
+    let told: Vec<_> = new.found.iter().map(|f| (f.trail.join("/"), f.item.name.as_str(), f.item.size / MB)).collect();
+    assert_eq!(told, [("Users/Sam".into(), "Downloads", 790), (String::new(), "Work", 600)]);
+    let same = map.path(&report, &new.found[0].steps).unwrap();
+    assert_eq!(same.canonicalize().unwrap(), film.parent().unwrap().canonicalize().unwrap());
+
+    assert_eq!(map.new_since(&report, now() + 60).all, 0, "nothing turned up since then");
 }

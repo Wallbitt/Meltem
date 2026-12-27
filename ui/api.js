@@ -102,6 +102,9 @@ const preview = {
   async find_on_map({ words, findings, games }) {
     return (await import("../dev/sample-map.js")).find(await this.load(), words, findings, games);
   },
+  async new_since() {
+    return (await import("../dev/sample-map.js")).newSince(await this.load());
+  },
   async show_on_map({ steps }) {
     console.info("show_on_map", steps);
   },
@@ -254,6 +257,8 @@ export const lookInside = (steps, { finishedAt }) => call("look_inside", { steps
 export const showOnMap = (steps, { finishedAt }) => call("show_on_map", { steps, finishedAt });
 /** Finds folders and files by name, and the findings and games with these numbers. */
 export const findOnMap = (words, findings, games, { finishedAt }) => call("find_on_map", { words, findings, games, finishedAt });
+/** Finds big things that turned up after `since` and aren't in the report by themselves. */
+export const newSince = (since, { finishedAt }) => call("new_since", { since, finishedAt });
 export const open = (page) => call("open", { page });
 /** Opens the browser a finding belongs to. */
 export const openBrowser = ({ id }, { finishedAt }) => call("open_browser", { id, finishedAt });

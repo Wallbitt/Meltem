@@ -44,6 +44,8 @@ pub struct Game {
     pub saved: u64,
     /// Unix seconds. Only Steam keeps this.
     pub last_played: Option<i64>,
+    /// When it was last updated or installed. Only Steam keeps this as well.
+    pub updated: Option<i64>,
     pub added: i64,
     /// Steam's own number for the game.
     pub steam_id: Option<u32>,
@@ -134,7 +136,7 @@ fn loose_games(path: &Path, dir: &Dir, depth: u8, out: &mut Vec<Game>) {
 }
 
 pub fn record(name: String, launcher: Launcher, path: PathBuf) -> Game {
-    Game { id: 0, name, launcher, path, size: 0, saved: 0, last_played: None, added: 0, steam_id: None }
+    Game { id: 0, name, launcher, path, size: 0, saved: 0, last_played: None, updated: None, added: 0, steam_id: None }
 }
 
 #[cfg(test)]
