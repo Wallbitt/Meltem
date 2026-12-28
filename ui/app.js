@@ -60,10 +60,11 @@ function draw() {
 
 app.redraw = (focusId) => {
   const y = main.scrollTop;
-  const focused = focusId ?? document.activeElement?.id;
+  const before = document.activeElement?.id;
   draw();
   main.scrollTop = y;
-  if (focused) document.getElementById(focused)?.focus();
+  // Somebody may be on another page by now, without the thing that was meant.
+  [focusId, before].map((id) => id && document.getElementById(id)).find(Boolean)?.focus();
 };
 
 /** Shows a page from its top. */

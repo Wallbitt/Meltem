@@ -14,7 +14,8 @@ const LONG = 20;
 /** How far the running check is. It keeps itself up to date while it's on screen. */
 export function progress() {
   const { job } = state;
-  const used = total(state.drives.filter((d) => !settings.isSkipped(d)).map((d) => ({ size: d.total - d.free })));
+  const wanted = state.drives.filter((d) => !settings.isSkipped(d));
+  const used = total((wanted.length ? wanted : state.drives).map((d) => ({ size: d.total - d.free })));
   const title = t(job.quick ? "app.lookingQuick" : "app.looking");
   const counter = h("p", { className: "counter" });
   const fill = h("span", { className: "fill" });
@@ -31,7 +32,7 @@ export function progress() {
     counter.textContent = t("app.counter", { files: count(job.files), size: size(job.bytes) });
     // Some files are listed twice and add up to more than the drive holds, so stop short of the end.
     if (job.quick) return;
-    const part = Math.min(99, Math.round((job.bytes / used) * 100));
+    const part = Math.min(99, Math.round((job.bytes / Math.max(1, used)) * 100));
     fill.style.width = `${part}%`;
     bar.setAttribute("aria-valuenow", String(part));
   };
@@ -79,6 +80,8 @@ export async function quickClean() {
 export async function fullCheck() {
   if (!(await look(false))) return app.redraw("full");
   history.remember(state.report);
+  // The settings stay as they are, so whoever is busy there keeps their place.
+  if (state.page === "settings") return app.redraw();
   state.fresh = true;
   app.go(state.page);
   state.fresh = false;

@@ -173,7 +173,11 @@ export function erupt(freed) {
   }
   function draw(time) {
     if (ended) return;
-    started ??= time;
+    if (started === null) {
+      // The words go by the same clock. In a minimised window nothing is drawn until somebody comes back.
+      started = time;
+      all.classList.add("erupts");
+    }
     const now = time - started;
     if (now >= OVER) return end();
     pen.clearRect(0, 0, width, height);

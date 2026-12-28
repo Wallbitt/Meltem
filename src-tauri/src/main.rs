@@ -211,7 +211,7 @@ async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, A
         let mut pc = this_pc()?;
         pc.old_after = OldAfter::days(temp_days);
         if !quick {
-            pc.drives.retain(|d| !skip.contains(&d.path));
+            leave_out(&mut pc.drives, &skip);
         }
         Ok(if quick {
             cleanup_core::quick_check(&pc, progress).map(|report| (report, None))
@@ -226,6 +226,13 @@ async fn check(quick: bool, skip: Vec<PathBuf>, temp_days: u32, app: State<'_, A
         *lock(&app.map) = map;
         report
     }))
+}
+
+/// Not if nothing would be left: a check of no drives would say all is well.
+fn leave_out(drives: &mut Vec<Drive>, skip: &[PathBuf]) {
+    if !drives.iter().all(|d| skip.contains(&d.path)) {
+        drives.retain(|d| !skip.contains(&d.path));
+    }
 }
 
 /// Clears findings, or pieces of them, by their number in the report that was finished at `finished_at`.
@@ -636,6 +643,20 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_check_never_leaves_out_every_drive() {
+        let drive = |path: &str| Drive { path: path.into(), label: String::new(), total: 1, free: 0, has_windows: false };
+        let left = |skip: &[&str]| {
+            let mut drives = vec![drive("C:\\"), drive("D:\\")];
+            leave_out(&mut drives, &skip.iter().map(PathBuf::from).collect::<Vec<_>>());
+            drives.into_iter().map(|d| d.path.display().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(left(&[]), ["C:\\", "D:\\"]);
+        assert_eq!(left(&["D:\\"]), ["C:\\"]);
+        // Such as when the only other drive was unplugged.
+        assert_eq!(left(&["C:\\", "D:\\", "E:\\"]), ["C:\\", "D:\\"]);
+    }
 
     #[test]
     fn each_windows_version_gets_a_cleanup_page_it_has() {
