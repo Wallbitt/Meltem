@@ -141,16 +141,24 @@ fn set_read_only(path: &Path) {
     fs::set_permissions(path, permissions).unwrap();
 }
 
-/// A program that runs for half a minute unless it's stopped.
-fn ping(program: &Path, folder: &Path) -> Child {
+/// Starts a copy of this test program, or the program itself, which then only waits.
+fn start(program: &Path, folder: &Path) -> Child {
     let mut start = Command::new(program);
-    let mut child = start.args(["-n", "30", "127.0.0.1"]).current_dir(folder).stdout(Stdio::piped()).spawn().unwrap();
+    start.args(["waits_until_it_is_stopped", "--exact", "--ignored"]).current_dir(folder);
+    let mut child = start.stdout(Stdio::piped()).spawn().unwrap();
     // A new program takes hold of its folder a moment after it was started. Once it says something, it has.
     child.stdout.as_mut().unwrap().read_exact(&mut [0]).unwrap();
     child
 }
 
+#[test]
+#[ignore = "only runs as part of another test"]
+fn waits_until_it_is_stopped() {
+    std::thread::sleep(std::time::Duration::from_secs(60));
+}
+
 fn stop(mut program: Child) {
+    assert!(program.try_wait().unwrap().is_none(), "it ended by itself, so nothing was tested");
     program.kill().unwrap();
     program.wait().unwrap();
 }
@@ -308,11 +316,11 @@ fn keeps_all_of_an_old_temporary_folder_if_a_program_runs_from_it() {
     let pc = MadeUp::new();
     let data = pc.local("Temp/tool/data.bin", 60 * MB);
     let program = data.with_file_name("tool.exe");
-    fs::copy(r"C:\Windows\System32\PING.EXE", &program).unwrap();
+    fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
     age(&pc.at(LOCAL).join("Temp/tool"), 9);
     let finding = pc.find(Kind::TempFiles);
 
-    let running = ping(&program, &pc.at("C"));
+    let running = start(&program, &pc.at("C"));
     let cleared = pc.clear(&finding);
     stop(running);
 
@@ -518,32 +526,11 @@ fn temp_keeps_folders_that_a_program_works_in() {
     set_read_only(&locked);
     age(&pc.at(LOCAL).join("Temp"), 9);
 
-    let working = ping(Path::new(r"C:\Windows\System32\PING.EXE"), script.parent().unwrap());
+    let working = start(&std::env::current_exe().unwrap(), script.parent().unwrap());
     let _held = File::open(&locked).unwrap();
     let cleared = pc.temp_keeps(&[script, data, locked]);
     stop(working);
     assert_eq!((cleared.in_use, cleared.denied), (10, 20));
-}
-
-/// Only for finding out when Windows starts to protect a program's folder.
-#[test]
-#[ignore = "an experiment"]
-fn when_a_program_takes_hold_of_its_folder() {
-    use std::os::windows::fs::OpenOptionsExt;
-    let pc = MadeUp::new();
-    let folder = pc.at("C/Windows/work");
-    fs::create_dir_all(&folder).unwrap();
-    let may_go = || std::fs::OpenOptions::new().access_mode(0x1_0000).custom_flags(0x0220_0000).open(&folder).is_ok();
-    let (mut at_once, mut later) = (0, 0);
-    for _ in 0..300 {
-        let mut start = Command::new(r"C:\Windows\System32\PING.EXE");
-        let mut child = start.args(["-n", "30", "127.0.0.1"]).current_dir(&folder).stdout(Stdio::piped()).spawn().unwrap();
-        at_once += u32::from(may_go());
-        child.stdout.as_mut().unwrap().read_exact(&mut [0]).unwrap();
-        later += u32::from(may_go());
-        stop(child);
-    }
-    println!("of 300 programs, the folder was free right after starting {at_once} times, and after their first words {later} times");
 }
 
 #[test]

@@ -326,6 +326,27 @@ fn firefox_only_loses_its_cache() {
     clearing_keeps_everything_else("Firefox", "Mozilla/Firefox/Profiles/ab12.default-release");
 }
 
+/// These came with Windows' own installer, which doesn't write down where a program is.
+#[cfg(windows)]
+#[test]
+fn programs_are_found_where_they_are() {
+    if real("chrome.exe").is_none() {
+        return;
+    }
+    let mut pc = None;
+    for time in ["first", "second"] {
+        let started = Instant::now();
+        pc = Pc::this();
+        println!("asking Windows about the PC, the {time} time: {:.3} s", started.elapsed().as_secs_f32());
+    }
+    for (name, program) in [("Google Chrome", "chrome.exe"), ("PowerShell 7", "7/pwsh.exe")] {
+        let apps = &pc.as_ref().unwrap().apps;
+        let app = apps.iter().find(|a| !a.is_part && a.name.starts_with(name)).unwrap_or_else(|| panic!("no {name}"));
+        println!("{} is in {:?}", app.name, app.folder);
+        assert!(app.folder.as_ref().is_some_and(|f| f.join(program).is_file()));
+    }
+}
+
 /// Games can't be had without an account, so a copy of Firefox plays one. Its files are as real.
 #[cfg(windows)]
 #[test]

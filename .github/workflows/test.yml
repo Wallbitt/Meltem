@@ -51,20 +51,12 @@ jobs:
       - name: Engine and safety tests
         if: ${{ !cancelled() }}
         run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast
-      - name: Real browsers on a made-up PC
+      - name: Real programs on a made-up PC
         if: ${{ !cancelled() }}
         timeout-minutes: 12
         env:
           REAL_PROGRAMS: 1
         run: cargo test --locked -p cleanup-core --features pretend --test real_programs --no-fail-fast -- --nocapture --test-threads=1
-      - name: Where the time of a check goes
-        if: ${{ !cancelled() }}
-        timeout-minutes: 25
-        run: |
-          cargo test --locked -p cleanup-core --features pretend --test clearing when_a_program -- --ignored --nocapture
-          cargo build --locked --release -p cleanup-core --examples
-          target/release/examples/stages.exe more
-          target/release/examples/report.exe
       - name: Drives in exFAT, FAT32 and ReFS, a full one, and one that gets unplugged
         if: ${{ !cancelled() }}
         run: |
@@ -270,7 +262,7 @@ jobs:
           $env:LOCKED_DRIVE = "L"
           & (Get-Item target/passed/tests/real_drives-*.exe).FullName locked --nocapture
           if ($LASTEXITCODE) { throw "failed" }
-      - name: Real browsers on a made-up PC
+      - name: Real programs on a made-up PC
         if: ${{ !cancelled() }}
         timeout-minutes: 12
         env:

@@ -3,6 +3,8 @@
 //! Windows' own installer (.msi) keeps a list of every part of a program and one file that belongs to it.
 //! Many company versions of programs, such as Chrome's, only leave that.
 
+#[cfg(windows)]
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -72,17 +74,28 @@ fn parts(list: &str) -> Vec<String> {
 /// Adds the folders of programs that came without one.
 #[cfg(windows)]
 pub fn find_folders(apps: &mut [crate::games::App], program_files: &[PathBuf]) {
+    use crate::known::browser_program;
+    use crate::places::program;
+    use std::sync::{Mutex, PoisonError};
     use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
     /// Enough to see where a program is. Big ones have thousands of parts.
     const ENOUGH: usize = 400;
     const LIST: &str = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData";
 
+    // Looking takes a moment, and a program with this number doesn't move.
+    static KNOWN: Mutex<BTreeMap<String, Option<PathBuf>>> = Mutex::new(BTreeMap::new());
+
+    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
     let Ok(list) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(LIST) else { return };
     // One for everybody on the PC, and one for each person.
     let owners: Vec<RegKey> = list.enum_keys().flatten().filter_map(|owner| list.open_subkey(owner).ok()).collect();
     for app in apps.iter_mut().filter(|a| a.folder.as_ref().is_none_or(|f| f.as_os_str().is_empty()) && !a.is_part) {
         let Some(code) = packed(&app.key) else { continue };
-        app.folder = owners.iter().find_map(|owner| {
+        if let Some(folder) = known.get(&code) {
+            app.folder.clone_from(folder);
+            continue;
+        }
+        let by_files = owners.iter().find_map(|owner| {
             let features = owner.open_subkey(format!("Products\\{code}\\Features")).ok()?;
             let all = features.enum_values().flatten().filter_map(|(name, _)| features.get_value::<String, _>(name).ok());
             let files = all.flat_map(|list| parts(&list)).take(ENOUGH).filter_map(|part| {
@@ -93,6 +106,10 @@ pub fn find_folders(apps: &mut [crate::games::App], program_files: &[PathBuf]) {
             });
             own_folder(&app.name, &files.collect::<Vec<PathBuf>>(), program_files)
         });
+        // Chrome and Edge bring no files of their own to that list, but Windows knows how to start them.
+        let by_program = || Some(program(browser_program(&app.name)?)?.parent()?.to_path_buf());
+        app.folder = by_files.or_else(by_program);
+        known.insert(code, app.folder.clone());
     }
 }
 
