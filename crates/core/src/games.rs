@@ -4,7 +4,8 @@ use crate::clear::reaches_too_far;
 use crate::launchers::records;
 use crate::pc::Pc;
 use crate::places::as_on_drive;
-use crate::scan::{same_name, Dir};
+use crate::moving::COPY;
+use crate::scan::{is_link, same_name, Dir};
 use crate::shrink::saved_in;
 use crate::{look_up, Tree};
 use serde::Serialize;
@@ -115,7 +116,7 @@ fn loose_games(path: &Path, dir: &Dir, depth: u8, out: &mut Vec<Game>) {
     for child in &dir.dirs {
         let here = path.join(&child.name);
         if same_name(&child.name, "Games") {
-            for game in child.dirs.iter().filter(|g| g.size >= MIN_LOOSE_GAME) {
+            for game in child.dirs.iter().filter(|g| g.size >= MIN_LOOSE_GAME && !g.name.contains(COPY)) {
                 let path = here.join(&game.name);
                 if !out.iter().any(|g| is_inside(&g.path, &path)) {
                     out.push(Game {
@@ -133,6 +134,23 @@ fn loose_games(path: &Path, dir: &Dir, depth: u8, out: &mut Vec<Game>) {
             loose_games(&here, child, depth + 1, out);
         }
     }
+}
+
+/// The folders where `loose_games` looks, as they are right now.
+pub(crate) fn folders_for_games(drives: &[PathBuf]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for drive in drives {
+        out.push(drive.join("Games"));
+        let Ok(entries) = std::fs::read_dir(drive) else { continue };
+        for entry in entries.flatten().filter(|e| e.metadata().is_ok_and(|meta| meta.is_dir() && !is_link(&meta))) {
+            let name = entry.file_name();
+            if !["Games", "Windows"].iter().any(|n| same_name(&name.to_string_lossy(), n)) {
+                out.push(entry.path().join("Games"));
+            }
+        }
+    }
+    out.retain(|folder| std::fs::symlink_metadata(folder).is_ok_and(|meta| meta.is_dir() && !is_link(&meta)));
+    out
 }
 
 pub fn record(name: String, launcher: Launcher, path: PathBuf) -> Game {

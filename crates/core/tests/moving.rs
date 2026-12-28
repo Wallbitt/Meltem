@@ -16,6 +16,7 @@ use std::time::{Duration, SystemTime};
 
 const MB: usize = 1024 * 1024;
 const EPIC: &str = "C/Epic/Sky Islands";
+const LOOSE: &str = "C/Stuff/Games/Old Racer";
 const STEPS: std::ops::RangeInclusive<u8> = 1..=7;
 
 type Files = BTreeMap<PathBuf, (Vec<u8>, SystemTime)>;
@@ -78,17 +79,35 @@ impl MadeUp {
     }
 
     fn move_watched(&self, drive: &str, progress: &Progress) -> Moved {
+        self.move_named("Sky Islands", drive, progress)
+    }
+
+    fn move_named(&self, name: &str, drive: &str, progress: &Progress) -> Moved {
         let mut report = self.check();
-        let game = report.games.iter().find(|g| g.name == "Sky Islands").expect("the game is found").id;
+        let game = report.games.iter().find(|g| g.name == name).expect("the game is found").id;
         let drive = report.drives.iter().position(|d| d.path == self.at(drive)).unwrap();
         let moved = report.move_game(&self.pc(), game, drive, &self.note(), progress).unwrap();
         if let Some(to) = &moved.to {
             let game = report.games.iter().find(|g| g.id == game).unwrap();
-            let again = self.check().games.into_iter().find(|g| g.name == "Sky Islands").expect("a new check finds it too");
+            let again = self.check().games.into_iter().find(|g| g.name == name).expect("a new check finds it too");
             assert_eq!((&game.path, game.size), (to, again.size));
             assert_eq!(&again.path, to);
         }
         moved
+    }
+
+    /// Adds a game that no launcher knows.
+    fn with_loose(self) -> Self {
+        self.write(&format!("{LOOSE}/Racer.exe"), b"program");
+        self.write(&format!("{LOOSE}/saves/lap.sav"), b"my best lap");
+        self.write(&format!("{LOOSE}/tracks.pak"), &noise(2 * MB + 7, 5));
+        // Smaller folders aren't taken for games. This takes up nothing here.
+        File::create(self.at(LOOSE).join("video.pak")).unwrap().set_len(201 * MB as u64).unwrap();
+        self
+    }
+
+    fn move_loose(&self, drive: &str) -> Moved {
+        self.move_named("Old Racer", drive, &Progress::default())
     }
 
     /// The game the way its launcher finds it.
@@ -495,6 +514,73 @@ fn a_copy_that_got_mixed_with_something_else_keeps_that() {
     link(&old.join("mods"), mine.parent().unwrap());
     assert!(tidy_up(&pc.pc(), &pc.note()).is_err());
     assert!(mine.exists() && old.join("data/world.pak").exists() && pc.note().exists());
+}
+
+#[test]
+fn a_game_without_a_launcher_moves_on_and_back_to_where_it_was() {
+    if !has_links() {
+        return;
+    }
+    let pc = MadeUp::new().with_loose();
+    let before = files(&pc.at(LOOSE));
+    // Links to other things mustn't be taken for its old place.
+    fs::create_dir_all(pc.at("E/Games")).unwrap();
+    link(&pc.at("E/Games/Another"), &pc.at(EPIC));
+    for drive in ["D", "E"] {
+        assert_eq!(pc.move_loose(drive), done(pc.at(drive).join("Games/Old Racer")));
+        assert!(is_link(&pc.at(LOOSE)) && files(&pc.at(LOOSE)) == before, "shortcuts still find it");
+        assert_eq!(pc.check().games.iter().filter(|g| g.name == "Old Racer").count(), 1, "the link isn't a second game");
+    }
+    assert!(!pc.at("D/Games/Old Racer").exists());
+    assert_eq!(pc.move_loose("C"), done(pc.at(LOOSE)));
+    assert!(!is_link(&pc.at(LOOSE)) && files(&pc.at(LOOSE)) == before);
+    assert!(!pc.at("E/Games/Old Racer").exists() && is_link(&pc.at("E/Games/Another")) && !pc.note().exists());
+}
+
+#[test]
+fn a_cut_off_move_of_a_game_without_a_launcher_loses_nothing() {
+    // The copy is there, the old one is aside, the link stands, and before the old one goes.
+    for (step, drive) in [(3, "D"), (5, "D"), (6, "D"), (7, "D"), (5, "E"), (6, "C")] {
+        if !has_links() && (step > 5 || drive != "D") {
+            continue;
+        }
+        let pc = MadeUp::new().with_loose();
+        let before = files(&pc.at(LOOSE));
+        if drive != "D" {
+            assert!(pc.move_loose("D").to.is_some());
+        }
+        {
+            let _unset = trip(step, true);
+            assert!(catch_unwind(AssertUnwindSafe(|| pc.move_loose(drive))).is_err(), "step {step} is reached");
+        }
+        mend(&pc.pc(), &pc.note()).unwrap().expect("something to tidy up");
+        assert!(files(&pc.at(LOOSE)) == before, "step {step} to {drive}");
+        let names: Vec<_> = pc.check().games.into_iter().map(|g| g.name).filter(|n| n != "Sky Islands").collect();
+        assert_eq!(names, ["Old Racer"], "what's left over isn't a game");
+        assert_eq!(tidy_up(&pc.pc(), &pc.note()).unwrap(), 0);
+        assert!(files(&pc.at(LOOSE)) == before && !pc.note().exists());
+    }
+}
+
+#[test]
+fn a_game_without_a_launcher_is_refused_like_the_others() {
+    let pc = MadeUp::new().with_loose();
+    pc.write(&format!("{LOOSE}/bin/guard.sys"), b"x");
+    let before = pc.everything();
+    assert_eq!(pc.move_loose("D").refused, refused(Stays::AntiCheat));
+    assert!(pc.everything() == before);
+
+    // Nobody can move a folder by calling it a game.
+    let pc = MadeUp::new().with_loose();
+    let mut report = pc.check();
+    pc.write("C/Users/Sam/Documents/work/thesis.doc", b"mine");
+    let game = report.games.iter_mut().find(|g| g.name == "Old Racer").unwrap();
+    (game.path, game.size) = (pc.at("C/Users/Sam/Documents/work"), 4);
+    let (id, to) = (game.id, report.drives.iter().position(|d| d.path == pc.at("D")).unwrap());
+    let before = pc.everything();
+    let moved = report.move_game(&pc.pc(), id, to, &pc.note(), &Progress::default()).unwrap();
+    assert_eq!(moved.refused, refused(Stays::Changed));
+    assert!(pc.everything() == before && !pc.note().exists());
 }
 
 #[test]

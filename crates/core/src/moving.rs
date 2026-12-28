@@ -5,7 +5,7 @@
 //! goes off halfway, `mend` puts the whole copy back where the launcher looks for it.
 
 use crate::clear::{hold, is_direct, is_on_ntfs, may_be_removed, reaches_too_far, remove_file, Trouble};
-use crate::games::{is_inside, same_path, Game, Launcher};
+use crate::games::{folders_for_games, is_inside, same_path, Game, Launcher};
 use crate::launchers::written;
 use crate::pc::Pc;
 use crate::places::{as_on_drive, straight};
@@ -33,6 +33,8 @@ const BACK: &str = "putting the game back";
 const ASIDE: &str = "moving the old copy aside";
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 /// Ends of the names of a copy that isn't finished, and of an old one that's on its way out.
+/// In the name of every folder that's only there during a move.
+pub(crate) const COPY: &str = ".meltem-";
 const NEW: &str = ".meltem-new";
 const OLD: &str = ".meltem-old";
 
@@ -170,11 +172,13 @@ pub fn move_to(pc: &Pc, game: &Game, drive: &Path, note: &Path, progress: &Progr
 
 fn try_to(pc: &Pc, game: &Game, drive: &Path, note: &Path, progress: &Progress) -> Result<(PathBuf, u64), Halt> {
     let from = &game.path;
-    // The others move games themselves, or can't repair them.
-    if !matches!(game.launcher, Launcher::Epic | Launcher::Ea | Launcher::Gog | Launcher::Ubisoft | Launcher::Rockstar) {
+    // The others move games themselves, or may not cope with a link. Nothing looks for a game without a launcher but
+    // its shortcuts, and they follow the link. The screen warns that nothing can repair it.
+    use Launcher::{Ea, Epic, Folder, Gog, Rockstar, Ubisoft};
+    if !matches!(game.launcher, Epic | Ea | Gog | Ubisoft | Rockstar | Folder) {
         return Err(Stays::NotThis.into());
     }
-    let place = place_of(pc, from).ok_or(Stays::Changed)?;
+    let place = if game.launcher == Folder { loose_place_of(pc, from) } else { place_of(pc, from) }.ok_or(Stays::Changed)?;
     let name = from.file_name().ok_or(Stays::Changed)?.to_string_lossy().into_owned();
     if reaches_too_far(from, &pc.places) || is_inside(from, &pc.places.windows) || !is_direct(from) {
         return Err(Stays::Changed.into());
@@ -269,8 +273,24 @@ fn forget(note: &Path, noted: File, plan: &Note) {
 
 /// Where the launcher looks for the game that's in this folder: right there, or at a link that leads to it.
 fn place_of(pc: &Pc, folder: &Path) -> Option<PathBuf> {
-    let places: Vec<PathBuf> =
-        written(pc).into_iter().map(|g| tidy(&g.path)).filter(|p| same_path(&tidy(&as_on_drive(p.clone())), folder)).collect();
+    first_place(written(pc).into_iter().map(|g| tidy(&g.path)), folder)
+}
+
+/// The same for a game without a launcher. Nobody wrote down where it was, but a link in a folder for games says so.
+fn loose_place_of(pc: &Pc, folder: &Path) -> Option<PathBuf> {
+    let drives: Vec<PathBuf> = pc.drives_now().into_iter().map(|d| d.path).collect();
+    let around = folders_for_games(&drives);
+    if !around.iter().any(|f| folder.parent().is_some_and(|above| same_path(f, above))) {
+        return None;
+    }
+    let links = around.iter().filter_map(|f| fs::read_dir(f).ok()).flatten().flatten();
+    let links = links.filter(|e| e.metadata().is_ok_and(|meta| is_link(&meta))).map(|e| e.path());
+    first_place(links.chain([folder.to_path_buf()]), folder)
+}
+
+/// The first link that leads to the folder, or the folder itself if it's one of the places.
+fn first_place(places: impl Iterator<Item = PathBuf>, folder: &Path) -> Option<PathBuf> {
+    let places: Vec<PathBuf> = places.filter(|p| same_path(&tidy(&as_on_drive(p.clone())), folder)).collect();
     let link = places.iter().find(|p| fs::symlink_metadata(p).is_ok_and(|meta| is_link(&meta)));
     match link {
         Some(link) => {

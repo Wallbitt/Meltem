@@ -66,7 +66,7 @@ that people have at home. `crates/core/tests/setups.rs` has the unusual ones.
   browser is open, nothing goes
 - A real program made smaller like a game (a copy of Firefox). It starts as fast as before, and its files stay the same
 - Games moved to another drive, on from there and back, with a mistake and with the PC going off at every step
-  (`crates/core/tests/moving.rs`). The launcher always finds a whole game afterwards. Run on a Windows 11 PC and on
+  (`crates/core/tests/moving.rs`), with and without a launcher. There's always a whole game in its old place or at the link. Run on a Windows 11 PC and on
   Linux, not yet on the other systems above
 - Programs that came with Windows' own installer (.msi), which doesn't write down where they are
 - PCs made up at random, with cache folders in the wrong places, documents and links hidden in caches, and changes between the check and clearing (`crates/core/tests/anything.rs`). Afterwards only what may go is gone

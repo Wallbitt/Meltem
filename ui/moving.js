@@ -25,6 +25,9 @@ const driveOf = (game) => state.report.drives.find((d) => isOn(d, game.path));
 const fullSize = (game) => game.size + game.saved;
 const drivesFor = (game) => state.report.drives.filter((d) => !isOn(d, game.path) && d.free - fullSize(game) >= KEEP_FREE);
 
+/** No launcher knows it. Nothing could repair it, so the window warns about that. */
+const isLoose = (game) => game.launcher === "folder";
+
 /** The button for a game, or null if there's no other drive. If the game has to stay, the window says why. */
 export function moveButton(game) {
   if (state.report.drives.every((d) => isOn(d, game.path)) || !driveOf(game)) return null;
@@ -41,9 +44,8 @@ function staysFor(game) {
   if (game.launcher !== "steam") {
     if (state.leftByMove) return "unfinished";
     // The launchers whose games may get smaller are the ones that don't mind this either.
-    const why = whyNot(game, state.report);
-    if (["noLauncher", "antiCheat"].includes(why)) return why;
-    if (!mayShrink(game)) return "notThis";
+    if (whyNot(game, state.report) === "antiCheat") return "antiCheat";
+    if (!isLoose(game) && !mayShrink(game)) return "notThis";
   }
   return drivesFor(game).length ? null : "noRoom";
 }
@@ -56,7 +58,7 @@ function sayWhy(game) {
   fill(heading,
     why === "noRoom"
       ? [h("p", {}, t("moving.tight", { size: size(fullSize(game)), keep: size(KEEP_FREE) })), h("ul", { className: "stayed" }, state.report.drives.filter((d) => !isOn(d, game.path)).map((d) => h("li", {}, missing(d))))]
-      : h("p", {}, t(why === "noLauncher" ? "smaller.why.noLauncher" : `moving.why.${why}`)),
+      : h("p", {}, t(`moving.why.${why}`)),
     h("div", { className: "buttons" }, button(t("app.close"), () => close(), { className: "primary" })));
   heading.focus();
   return closed;
@@ -68,7 +70,7 @@ function askAndMove(game) {
   const from = driveOf(game);
   const drives = drivesFor(game);
   const launcher = t(`launchers.${game.launcher}`);
-  let to = drives[0];
+  let to = drives.reduce((most, d) => (d.free > most.free ? d : most));
   let isWorking = false;
   const { fill, title, close, closed } = openWindow({ mayClose: () => !isWorking });
   const closeButton = () => button(t("app.close"), () => close(), { className: "primary" });
@@ -99,8 +101,9 @@ function askAndMove(game) {
       isSteam && h("p", {}, t("moving.steam")),
       h("ol", {}, isSteam
         ? [step("steamOne"), step("steamTwo", { drive: driveName(from), name }), steamTo]
-        : [step("one"), step("two"), step("three", { launcher })]),
+        : [step("one"), step("two"), isLoose(game) ? step("threeLoose") : step("three", { launcher })]),
       !isSteam && careful,
+      isLoose(game) && h("p", {}, h("strong", {}, t("moving.loose")), " ", t("moving.looseText")),
       h("div", { className: "buttons" }, button(t("moving.no"), () => close()),
         isSteam ? button(t("moving.steamGo"), openSteam, { className: "primary" }) : button(t("moving.yes"), run, { className: "primary" })),
     );
@@ -184,7 +187,7 @@ function askAndMove(game) {
       heading,
       free > from.free && h("p", { className: "gain" }, t("moving.gain", { drive: driveName(from), size: size(free), more: size(free - from.free) })),
       left > 0 && h("p", {}, t("moving.left", { size: size(left) })),
-      h("p", {}, t("moving.start", { launcher })),
+      h("p", {}, isLoose(game) ? t("moving.startLoose") : t("moving.start", { launcher })),
       h("div", { className: "buttons" }, closeButton()),
     );
     heading.focus();

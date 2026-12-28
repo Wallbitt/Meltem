@@ -36,7 +36,8 @@ Meltem says so and only does the new files.
 ### Move a game to another drive
 
 Meltem copies the game, compares every file, and only then removes the old copy. A link stays in the old place, so the
-launcher and your shortcuts still find it. Steam moves its own games, and Meltem shows how.
+launcher and your shortcuts still find it. Steam moves its own games, and Meltem shows how. Games that no launcher knows
+can move too, after a warning that nothing can repair them.
 
 ![The question before a game is moved: how much is free on both drives now and afterwards, and the three steps](docs/pictures/move-game.webp)
 
@@ -115,7 +116,9 @@ unpacks it whenever the game reads it.
 
 Nobody has tried this with real launchers yet, only with made-up games. See [platform support](docs/platform-support.md).
 
-- Only for games from Epic, EA, GOG, Ubisoft Connect and Rockstar. Games with protection against cheating stay where they are.
+- Only for games from Epic, EA, GOG, Ubisoft Connect and Rockstar, and for games in a folder called "Games" that no launcher
+  knows. Nothing can repair or download those again, so Meltem says that first. Games with protection against cheating stay
+  where they are.
 - Every byte of the copy is read back from the drive and compared before anything else happens. You can stop until then.
 - The old copy goes file by file, and only what was copied. Anything that turned up since stays.
 - At every moment there's one whole copy. If the PC goes off halfway, Meltem puts the game back in its place the next time it
