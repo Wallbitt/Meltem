@@ -443,6 +443,8 @@ try {
   await shot("4-map");
   await js("[...document.querySelectorAll('.block.opens')].find(e => /Users/.test(e.textContent)).click()");
   await until("document.querySelector('.trail') && document.querySelector('h1').innerText === 'Sam'", "straight through to the only folder");
+  // Blocks are drawn once the page knows how big it is, a moment after the rest.
+  await until("document.querySelector('.block[title^=AppData]')", "its blocks");
   assert.match(await js("return document.querySelector('.block[title^=AppData]').innerHTML"), /plot safe" title="NVIDIA/, "the cache shows through");
   await js("document.querySelector('.trail button').click()");
   await until("!document.querySelector('.trail')", "the whole drive again");

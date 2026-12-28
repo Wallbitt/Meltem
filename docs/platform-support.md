@@ -61,6 +61,11 @@ that people have at home. `crates/core/tests/setups.rs` has the unusual ones.
 - A drive locked by BitLocker, and a drive unplugged in the middle of a check
 - A drive without a single free byte while clearing
 - An account without administrator rights
+- Real Chrome, Edge and Firefox on a made-up PC (`crates/core/tests/real_programs.rs`). Somebody signs in on a page, the cache
+  is cleared, and they come back: still signed in, everything the page saved is there, and no other file changed. While the
+  browser is open, nothing goes
+- A real program made smaller like a game (a copy of Firefox). It starts as fast as before, and its files stay the same
+- Programs that came with Windows' own installer (.msi), which doesn't write down where they are
 - PCs made up at random, with cache folders in the wrong places, documents and links hidden in caches, and changes between the check and clearing (`crates/core/tests/anything.rs`). Afterwards only what may go is gone
 
 **Not covered yet, most important first**
@@ -70,7 +75,9 @@ that people have at home. `crates/core/tests/setups.rs` has the unusual ones.
    programs read. None of them has been seen on a real PC
 3. **Real antivirus programs.** The locked folder only imitates one
 4. **Playing a game that was made smaller**, and how much slower it loads, above all from a hard disk
-5. **Slow PCs:** hard disks and 4 GB of memory. Many files, programs and games were only tried on a made-up PC
+5. **Slow PCs:** hard disks and 4 GB of memory. GitHub's PCs have very slow disks: the first full check there took 5 to 11 minutes
+   for 1.2 to 1.5 million files, and 8 to 15 s once the disk's contents were in memory. So it's the disk that takes the time, and
+   more threads don't help. After 20 s the screen says that this is normal
 6. **Two screens with different scaling.** The window is tried at the size a small laptop has left at 150 percent
 7. **Windows in another language.** Folders are asked from Windows itself, so it should work
 
