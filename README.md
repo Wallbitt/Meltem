@@ -9,7 +9,7 @@ It's made for people who don't know their way around a PC.
 
 ## Download
 
-There's no finished version to download yet. When there is, it will be on the [releases page](../../releases).
+**[Download Meltem from the releases page](../../releases/latest).** It's the file that ends in `setup.exe`.
 
 - **Windows 11, 64-bit.** Windows 10 should work too, but nobody has tried it yet.
 - It's small, needs no administrator rights, and never runs in the background.
@@ -116,7 +116,7 @@ unpacks it whenever the game reads it.
 
 ## How moving games stays safe
 
-Nobody has tried this with real launchers yet, only with made-up games. See [platform support](docs/platform-support.md).
+This has been tried a lot with made-up games, but hardly at all with real ones. Start with a small game. See [platform support](docs/platform-support.md).
 
 - Only for games from Epic, EA, GOG, Ubisoft Connect and Rockstar, and for games in a folder called "Games" that no launcher
   knows. Nothing can repair or download those again, so Meltem says that first. Games with protection against cheating stay
