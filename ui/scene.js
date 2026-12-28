@@ -26,15 +26,27 @@ function house(x, y, w, tall, dome) {
 // left, top, width, height, dome
 const HOUSES = [[668, 252, 44, 42], [716, 226, 54, 62, true], [700, 268, 52, 32], [818, 214, 46, 58], [764, 264, 58, 36], [826, 254, 46, 44], [912, 196, 60, 44], [880, 232, 50, 58], [934, 236, 40, 60]];
 
+const CONE = "M560 292C640 262 690 190 717 110Q742 122 767 110C790 186 850 250 940 292z";
+const stream = (thick, d) => s("path", { d, pathLength: 1, "stroke-width": thick });
+
 /** Sleeps, smokes, or runs over. The hill and the houses hide its foot. */
 function volcano(level) {
   return s("g", { class: `volcano level-${level}` },
     s("g", { class: "smoke" }, [[742, 92, 11], [752, 72, 15], [740, 48, 19], [757, 20, 24]].slice(0, level + 1).map(([cx, cy, r]) => s("circle", { cx, cy, r }))),
     s("ellipse", { class: "glow", cx: 742, cy: 110, rx: 25, ry: 7 }),
-    s("path", { class: "cone", d: "M560 292C640 262 690 190 717 110Q742 122 767 110C790 186 850 250 940 292z" }),
-    s("path", { class: "cone-shade", d: "M752 114.500Q760 113 767 110C790 186 850 250 940 292H850C800 230 768 170 752 114.500z" }),
-    s("path", { class: "lava", d: "M722 112Q742 121 762 112C765 122 762 134 757 133C752 132 754 124 749 125C744 126 748 160 741 160C734 160 738 128 733 127C729 126 730 146 725 145C720 144 720 124 722 112z" }),
-    s("path", { class: "lava more", d: "M744 116C750 150 758 176 756 206C755 214 747 214 746 206C745 180 738 150 736 117zM728 114C724 150 712 172 700 196C696 203 688 199 691 192C702 168 714 146 718 113z" }));
+    s("path", { class: "cone", d: CONE }),
+    s("path", { class: "cone-shade", d: "M752 115.1Q759.5 113.7 767 110C790 186 850 250 940 292H850C800 230 768 170 752 115.1z" }),
+    // Each stream of lava finds its own way down from the rim, see style.css. Only on the cone, not above it.
+    s("clipPath", { id: "cone" }, s("path", { d: CONE })),
+    s("g", { class: "lava", "clip-path": "url(#cone)" },
+      stream(9, "M742 118Q729 118 718 111"),
+      stream(9, "M742 118Q755 118 766 111"),
+      stream(12, "M740 104C742 124 740 138 741 154"),
+      stream(9, "M727 104C728 120 726 130 726 140"),
+      stream(10, "M758 104C758 116 759 122 758 129"),
+      s("g", { class: "more" },
+        stream(12, "M740 104C746 148 751 176 751 208"),
+        stream(11, "M724 104C719 146 706 170 695 196"))));
 }
 
 /** `level` says how much there is to clear, from 0 to 3. */

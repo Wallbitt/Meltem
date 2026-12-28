@@ -2313,7 +2313,10 @@ details h3 {
 }
 
 .lava {
-  fill: var(--lava);
+  fill: none;
+  stroke: var(--lava);
+  stroke-linecap: round;
+  stroke-dasharray: 1 2;
 }
 
 .eruption {
@@ -2569,16 +2572,22 @@ details h3 {
   }
 }
 
+/* From inside the crater up to where it stays. */
 @keyframes puff {
   from {
-    opacity: 0;
-    transform: translateY(1.5rem) scale(0.3);
+    transform: translate(var(--from)) scale(0.2);
   }
 }
 
 @keyframes run-down {
   from {
-    clip-path: inset(0 0 100% 0);
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes warm {
+  from {
+    fill: var(--cone-shade);
   }
 }
 
@@ -2667,34 +2676,70 @@ input[type="checkbox"]::after {
   animation: blow 1.8s linear infinite;
 }
 
+/* The volcano wakes up slowly: the crater warms up, smoke rises, and then the lava comes. */
+.fresh .glow {
+  animation: warm 1.6s ease-in-out 200ms backwards;
+}
+
 .fresh .smoke circle {
+  --from: 0, 20px;
+
   transform-box: fill-box;
-  transform-origin: center bottom;
-  animation: puff 900ms ease-out backwards;
+  transform-origin: center;
+  animation: puff 2.6s cubic-bezier(0.25, 0.5, 0.3, 1) 1.8s backwards;
 
   &:nth-child(2) {
-    animation-delay: 200ms;
+    --from: -10px, 40px;
+
+    animation-delay: 1.3s;
   }
 
   &:nth-child(3) {
-    animation-delay: 400ms;
+    --from: 2px, 64px;
+
+    animation-delay: 800ms;
   }
 
   &:nth-child(4) {
-    animation-delay: 600ms;
+    --from: -15px, 92px;
+
+    animation-delay: 300ms;
   }
 }
 
-.fresh .lava {
-  animation: run-down 1.6s ease-in backwards;
+/* Lava is thick: it swells over the rim, runs, and gets slower and slower. No two streams keep pace. */
+.fresh .lava path {
+  animation: run-down 1.8s ease-in-out 1.5s backwards;
+
+  &:nth-of-type(3) {
+    animation: run-down 3.6s cubic-bezier(0.35, 0.2, 0.35, 1) 1.6s backwards;
+  }
+
+  &:nth-of-type(4) {
+    animation: run-down 3s cubic-bezier(0.35, 0.2, 0.35, 1) 2.4s backwards;
+  }
+
+  &:nth-of-type(5) {
+    animation: run-down 2.8s cubic-bezier(0.35, 0.2, 0.35, 1) 2.8s backwards;
+  }
+}
+
+.fresh .more path {
+  &:nth-of-type(1) {
+    animation: run-down 5.6s cubic-bezier(0.35, 0.2, 0.35, 1) 2s backwards;
+  }
+
+  &:nth-of-type(2) {
+    animation: run-down 5s cubic-bezier(0.35, 0.2, 0.35, 1) 2.7s backwards;
+  }
 }
 
 body:has(.eruption) #app {
-  animation: shake 180ms linear 3 200ms;
+  animation: shake 220ms linear 4 500ms;
 }
 
 .eruption p {
-  animation: burst 350ms cubic-bezier(0.2, 1.4, 0.4, 1) 1.6s backwards, fade 300ms ease-in 3.2s reverse forwards;
+  animation: burst 350ms cubic-bezier(0.2, 1.4, 0.4, 1) 2.5s backwards, fade 300ms ease-in 4.1s reverse forwards;
 }
 
 .well-done .logo-wheel {
