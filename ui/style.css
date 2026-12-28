@@ -42,13 +42,10 @@
   --spoke: light-dark(#0b3570, #0c1d40);
   --sun: light-dark(#fff3c4, #f4f1dc);
   --cone: light-dark(#34629c, #223a6b);
-  --cone-light: light-dark(#4474b0, #2c477c);
-  --cone-shade: light-dark(#294f84, #1a2d56);
-  --cone-dark: light-dark(#1f406f, #132245);
-  --smoke: light-dark(#c3d4ea, #4a5d86);
-  --smoke-light: light-dark(#eef4fb, #667aa5);
-  --lava: #ff6a1f;
-  --glow: #ffd166;
+  --cone-shade: light-dark(#2a5288, #1b2f59);
+  --smoke: light-dark(#e6eef8, #5b6e97);
+  --lava: light-dark(#ff7a2e, #ff7a2e);
+  --glow: light-dark(#ffc34d, #ffc34d);
 }
 
 [data-theme="light"] {
@@ -2292,34 +2289,9 @@ details h3 {
   fill: var(--cone-shade);
 }
 
-.cone-light {
-  fill: var(--cone-light);
-}
-
-.cone-dark {
-  fill: var(--cone-dark);
-}
-
 .smoke {
   fill: var(--smoke);
-}
-
-.smoke-light {
-  fill: var(--smoke-light);
-}
-
-.heat-1 {
-  stop-color: #ff9a3d;
-  stop-opacity: 0.75;
-}
-
-.heat-2 {
-  stop-color: #ff9a3d;
-  stop-opacity: 0;
-}
-
-:is(.level-0, .level-1) .heat {
-  display: none;
+  opacity: 0.85;
 }
 
 .glow {
@@ -2340,23 +2312,8 @@ details h3 {
   fill: var(--glow);
 }
 
-.melt {
+.lava {
   fill: var(--lava);
-}
-
-.crust {
-  fill: #9c2410;
-}
-
-.plate {
-  fill: #7a1a0d;
-}
-
-.core {
-  fill: none;
-  stroke: var(--glow);
-  stroke-width: 2.6;
-  stroke-linecap: round;
 }
 
 .eruption {
@@ -2384,7 +2341,6 @@ details h3 {
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.1;
-    text-shadow: 0 0 0.5em rgb(30 4 2 / 0.9), 0 0.06em 0.12em rgb(30 4 2 / 0.8);
     text-align: center;
     text-wrap: balance;
     overflow-wrap: anywhere;
@@ -2711,7 +2667,7 @@ input[type="checkbox"]::after {
   animation: blow 1.8s linear infinite;
 }
 
-.fresh .smoke g {
+.fresh .smoke circle {
   transform-box: fill-box;
   transform-origin: center bottom;
   animation: puff 900ms ease-out backwards;
