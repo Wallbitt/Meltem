@@ -237,7 +237,7 @@ try {
   assert.match(await js("return document.querySelector('#page').innerText"), /OldFarmGame[\s\S]*Game saves inside/);
   await js("document.querySelector('.row-action button').click()");
   await js("document.querySelector('#nav-games').click()");
-  await js("document.querySelector('.row-action button').click()");
+  await js("[...document.querySelectorAll('.row-action button')].find(e => e.getAttribute('aria-label') === 'Uninstall Castle Quest').click()");
   await wait(300);
   assert.match(output, /open: \/select,".*OldFarmGame"/);
   assert.match(output, /open: ms-settings:appsfeatures/);
@@ -246,6 +246,13 @@ try {
   await wait(300);
   assert.match(output, /open: ms-settings:appsfeatures/, "the list of apps");
   step("opens folders and Windows settings");
+
+  // The made-up drives are too small to move a game, so the button only says why.
+  await js("document.querySelector('#nav-games').click(); document.querySelector('[id^=move-]').click()");
+  await until("/Castle Quest stays where it is[^]*too little/.test(document.querySelector('dialog')?.innerText)", "the reason");
+  await key("Escape", 27);
+  await until("!document.querySelector('dialog')", "the window to close");
+  step("says why a game can't move");
 
   // The window can't ask for anything that isn't in its report.
   const invoke = (name, args) => js(`return window.__TAURI__.core.invoke(${JSON.stringify(name)}, ${JSON.stringify(args)}).then((r) => ({ ok: r }), (e) => ({ error: e }))`);
@@ -327,7 +334,8 @@ try {
   await until("/normal size/.test(document.querySelector('dialog').innerText)", "the big game");
   assert(readFileSync(world).equals(pattern), "still the same inside");
   await js("document.querySelector('dialog .primary').click()");
-  const { finishedAt: checkedAt } = (await invoke("check", { quick: false, skip: [], tempDays: 7 })).ok;
+  // The page may be trying games on the side. Asked the page's own way, that makes room.
+  const { finishedAt: checkedAt } = await js("return (await import('/api.js')).check(false, [], 7)");
   assert.equal((await invoke("resize_game", { game: 99, smaller: true, finishedAt: checkedAt })).error, "notListed");
   assert.equal((await invoke("look_at_game", { game: 0, finishedAt: checkedAt - 1 })).error, "notListed");
   step(`makes a game smaller and big again, and its files stay the same (120 MB in ${took} ms)`);
@@ -350,7 +358,7 @@ try {
   // An update brings files at full size.
   writeFileSync(world, pattern);
   await checkGames();
-  await until("/grew/i.test(document.querySelector('.library')?.innerText)", "the game that grew back");
+  await until("/bigger again[^]*Space Truckers/.test(document.querySelector('.library')?.innerText)", "the game that grew back");
   await js("localStorage.removeItem('smaller')");
   step("makes all games smaller at once, and offers one that grew back again");
 
@@ -391,7 +399,7 @@ try {
   await until(`${image}?.naturalWidth >= 32`, "the game's own icon");
   await shot("4-icons");
 
-  // To the other drive and back. The made-up drives are too small for the button, so this goes the way it does after it.
+  // To the other drive and back. The made-up drives are too small for the window, so this goes the way it does after it.
   const inside = readFileSync(join(islands, "SkyIslands.exe"));
   const moveTo = (letter) => js(`const api = await import('/api.js');
     const report = await api.check(false, [], 7);
