@@ -3,9 +3,9 @@
 Shows what's filling up your Windows PC, says in plain words whether you need it, and clears what comes back by itself.
 It's made for people who don't know their way around a PC.
 
-![Meltem's first page: 14 GB is safe to clear, and two drives with what takes up their space](docs/pictures/first-page.webp)
+![Meltem's first page: 23 GB is safe to clear, and the drives with what takes up their space](docs/pictures/first-page.webp)
 
-*All pictures show a made-up PC.*
+*The pictures are from a real PC.*
 
 ## Download
 
@@ -25,7 +25,7 @@ You name an amount, and Meltem shows what could go for it, starting with what yo
 that can get smaller and stay installed, then games you haven't played for a year. Things only you can judge are never
 picked for you.
 
-![Make room: the things on a drive as white houses by the sea, and a handle to choose how much should be free](docs/pictures/make-room.webp)
+![Make room: the things on a drive as white houses by the sea, such as Discord and NVIDIA's files, and a handle to choose how much should be free](docs/pictures/make-room.webp)
 
 ### Make all your games smaller without deleting any
 
@@ -33,7 +33,11 @@ Meltem tries a small sample of each and says how much it would give. One button 
 whenever you like. You can go on playing them, and make each one big again at any time. If updates make games grow back,
 Meltem says so and only does the new files.
 
-![All games smaller at once: each game as a white house that gets lower, with its name and what it gives](docs/pictures/all-games.webp)
+How much that gives depends on the game: many are packed tightly already.
+
+![Counter-Strike 2 as a white house that gets lower: 70 GB now, about 65 GB after](docs/pictures/all-games.webp)
+
+![The list of games, with Total War: WARHAMMER III, EA SPORTS FC 27, Counter-Strike 2 and Path of Exile](docs/pictures/games.webp)
 
 ### Move a game to another drive
 
@@ -41,14 +45,12 @@ Meltem copies the game, compares every file, and only then removes the old copy.
 launcher and your shortcuts still find it. Steam moves its own games, and Meltem shows how. Games that no launcher knows
 can move too, after a warning that nothing can repair them.
 
-![The question before a game is moved: how much is free on both drives now and afterwards, and the three steps](docs/pictures/move-game.webp)
+<img src="docs/pictures/move-game.webp" width="540" alt="Moving Euro Truck Simulator 2: how much is free on both drives now and afterwards, and the three steps in Steam">
 
 ### See what ate your space
 
 Meltem names the games, apps, folders and files that grew since an earlier check, and by how much. If a drive fills up
 steadily, it says when it will be full.
-
-![What grew: a game with 3 GB more, a cache with 922 MB more, and new big folders and files](docs/pictures/what-grew.webp)
 
 ### Look around
 
