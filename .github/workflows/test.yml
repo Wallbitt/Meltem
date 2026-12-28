@@ -1,9 +1,8 @@
 # Runs every test on clean Windows PCs at GitHub. It only ever clears made-up files.
+# Only when somebody starts it (Actions, Tests, Run workflow): it uses up a lot of the account's minutes.
 name: Tests
 
 on:
-  push:
-    branches: [main, "0.*"]
   workflow_dispatch:
 
 permissions:

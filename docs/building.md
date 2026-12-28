@@ -100,7 +100,8 @@ cargo build -p spare-room --features pretend
 node dev/test-app.mjs
 ```
 
-GitHub runs all of this on every push, on clean Windows PCs. It also installs the real app over version 0.1 and removes it
+GitHub can run all of this on clean Windows PCs, but only when somebody starts it: it uses up a lot of the account's minutes.
+The button for it (Actions, Tests, Run workflow) shows up once `test.yml` is in `main`. It also installs the real app over version 0.1 and removes it
 again (`dev/test-installer.mjs`). That changes what's installed, so it refuses to run anywhere else.
 
 These two only read, so they're fine on a real PC. The first lists what the app finds, the second times it:
