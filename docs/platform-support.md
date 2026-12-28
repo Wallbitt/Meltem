@@ -73,7 +73,8 @@ that people have at home. `crates/core/tests/setups.rs` has the unusual ones.
 1. **Windows 10.** GitHub doesn't have it. Windows Server 2022 is close, but not the same
 2. **Real launchers.** The records of the six newest ones and of Epic's new launcher are made up after what other
    programs read. None of them has been seen on a real PC
-3. **Real antivirus programs.** The locked folder only imitates one
+3. **Real antivirus programs.** The locked folder only imitates one. Windows' own Defender answers the same when it protects
+   a folder ("Controlled folder access", tried on Windows 11 with a small program, not with Meltem): deleting is refused
 4. **Playing a game that was made smaller**, and how much slower it loads, above all from a hard disk
 5. **Slow PCs:** hard disks and 4 GB of memory. GitHub's PCs have very slow disks: the first full check there took 5 to 11 minutes
    for 1.2 to 1.5 million files, and 8 to 15 s once the disk's contents were in memory. So it's the disk that takes the time, and
@@ -81,10 +82,16 @@ that people have at home. `crates/core/tests/setups.rs` has the unusual ones.
 6. **Two screens with different scaling.** The window is tried at the size a small laptop has left at 150 percent
 7. **Windows in another language.** Folders are asked from Windows itself, so it should work
 
+**Fixed, but not tried on a real PC yet**
+
+- On Windows 11 on Arm, installing over the app while it was open closed it, but said it didn't. Windows' own service
+  "XtaCache", which translates new programs for the Arm processor, was reading the same file, and Windows can't close that.
+  The installer now closes the app itself and waits up to 15 s for whoever is left (`src-tauri/installer/hooks.nsh`).
+  Tried in Wine with an imitation of what Windows had answered. Run `dev/test-installer.mjs` on Arm before updates are
+  turned on, because they're installed the same way
+
 **Known and not solved**
 
-- On Windows 11 on Arm, installing over the app while it's open closes it, but says it didn't. It works on the second try.
-  The reason isn't known. Solve this before updates are turned on, because they're installed the same way
 - On a drive in ReFS on Windows Server 2022, a cache file goes even if a program only has it in memory. In NTFS, and in
   ReFS on newer versions, it stays. Browsers and apps that are open are skipped either way
 

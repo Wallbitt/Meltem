@@ -91,11 +91,7 @@ try {
   install(after);
 } catch (error) {
   console.log(whoUses(join(local, "Spare Room", "spare-room.exe")));
-  // On GitHub's Windows 11 on Arm the app is closed by now, but the installer was told it isn't. Nobody knows why yet.
-  if (process.arch !== "arm64") throw error;
-  await wait(1000);
-  install(after);
-  console.log("     It took a second try, as it says to the person.");
+  throw error;
 }
 for (let i = 0; i < 20 && old.exitCode === null && old.signalCode === null; i++) await wait(250);
 assert.ok(old.exitCode !== null || old.signalCode !== null, "the old app is still open");
