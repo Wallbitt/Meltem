@@ -4,7 +4,9 @@ use cleanup_core::{check, pc::Pc, places::program, scan, scan::Progress};
 use std::time::Instant;
 
 fn main() {
+    let started = Instant::now();
     let pc = Pc::this().expect("Windows didn't say where its folders are");
+    println!("asking Windows about the PC: {:.2} s", started.elapsed().as_secs_f64());
     for drive in &pc.drives {
         let started = Instant::now();
         let dir = scan::scan(&drive.path, &Progress::default());

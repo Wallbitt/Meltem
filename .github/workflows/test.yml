@@ -61,27 +61,10 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 25
         run: |
-          Add-Type 'using System; using System.Runtime.InteropServices;
-            public static class Mem {
-              [DllImport("ntdll.dll")] static extern int NtSetSystemInformation(int what, ref int value, int size);
-              [DllImport("ntdll.dll")] static extern int RtlAdjustPrivilege(int which, bool on, bool thread, out bool was);
-              [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetSystemFileCacheSize(IntPtr min, IntPtr max, int flags);
-              public static string Empty() {
-                bool was; string said = "";
-                foreach (int p in new[] { 5, 13 }) said += RtlAdjustPrivilege(p, true, false, out was) + " ";
-                said += SetSystemFileCacheSize((IntPtr)(-1), (IntPtr)(-1), 0) + " ";
-                foreach (int c in new[] { 2, 3, 4 }) { int value = c; said += NtSetSystemInformation(80, ref value, 4) + " "; }
-                return said; } }'
+          cargo test --locked -p cleanup-core --features pretend --test clearing when_a_program -- --ignored --nocapture
           cargo build --locked --release -p cleanup-core --examples
-          $first, $rest = if ("${{ matrix.windows }}" -eq "windows-2022") { 32, @(4, 16, 64) } else { 4, @(32, 16, 64) }
-          "== never read before, $first threads"
-          $env:RAYON_NUM_THREADS = $first
           target/release/examples/stages.exe more
-          foreach ($threads in $rest + $first) {
-            "== $threads threads, cache emptied: $([Mem]::Empty())"
-            $env:RAYON_NUM_THREADS = $threads
-            target/release/examples/stages.exe
-          }
+          target/release/examples/report.exe
       - name: Drives in exFAT, FAT32 and ReFS, a full one, and one that gets unplugged
         if: ${{ !cancelled() }}
         run: |

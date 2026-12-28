@@ -33,9 +33,13 @@ impl Pc {
     /// `None` when Windows won't say where its own folders are.
     pub fn this() -> Option<Self> {
         let places = Places::detect()?;
+        #[allow(unused_mut)]
+        let mut apps = launchers::installed_apps();
+        #[cfg(windows)]
+        crate::msi::find_folders(&mut apps, &places.program_files);
         Some(Pc {
             drives: built_in_drives(&places),
-            apps: launchers::installed_apps(),
+            apps,
             steam: launchers::steam_folder(),
             gog: launchers::gog_games(),
             old_after: OldAfter::default(),

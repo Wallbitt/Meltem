@@ -8,6 +8,9 @@ import * as icons from "./icons.js";
 import * as settings from "./settings.js";
 import { app, setReport, state, total } from "./store.js";
 
+/** After this many seconds it says why it takes so long. Most PCs are done by then. */
+const LONG = 20;
+
 /** How far the running check is. It keeps itself up to date while it's on screen. */
 export function progress() {
   const { job } = state;
@@ -21,7 +24,10 @@ export function progress() {
     stop.textContent = t("app.stopping");
     api.cancel();
   }, { id: "stop", disabled: job.stopping });
+  // It's there from the start, so screen readers notice when it gets its text.
+  const patience = h("p", { className: "patience", role: "status" });
   job.show = () => {
+    if (Date.now() - job.started > LONG * 1000 && !patience.textContent) patience.textContent = t("app.patience");
     counter.textContent = t("app.counter", { files: count(job.files), size: size(job.bytes) });
     // Some files are listed twice and add up to more than the drive holds, so stop short of the end.
     if (job.quick) return;
@@ -30,13 +36,13 @@ export function progress() {
     bar.setAttribute("aria-valuenow", String(part));
   };
   job.show();
-  return [bar, counter, stop];
+  return [bar, counter, patience, stop];
 }
 
 /** Resolves to whether the check finished. */
 async function look(quick) {
   if (state.job) return false;
-  const job = (state.job = { quick, files: 0, bytes: 0, stopping: false, show: null });
+  const job = (state.job = { quick, started: Date.now(), files: 0, bytes: 0, stopping: false, show: null });
   state.problem = null;
   app.redraw("stop");
   const timer = setInterval(async () => {

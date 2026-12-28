@@ -17,6 +17,7 @@ export default {
     looking: "Controllo delle unità in corso",
     lookingQuick: "Ricerca di cosa si può eliminare",
     counter: "{files} file, {size}",
+    patience: "Ci vuole un po', è normale con le unità meno recenti. Nel frattempo puoi usare il PC.",
     footnote: "Controllati {files} file in {time}.",
     unreadable: "Windows non ha lasciato aprire {folders} cartelle protette, quindi le loro dimensioni non sono incluse.",
   },

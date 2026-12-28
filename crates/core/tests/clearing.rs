@@ -16,6 +16,7 @@ use made_up::{age, junction, DAY};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::fs::{self, File, FileTimes, OpenOptions};
+use std::io::Read;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -142,7 +143,11 @@ fn set_read_only(path: &Path) {
 
 /// A program that runs for half a minute unless it's stopped.
 fn ping(program: &Path, folder: &Path) -> Child {
-    Command::new(program).args(["-n", "30", "127.0.0.1"]).current_dir(folder).stdout(Stdio::null()).spawn().unwrap()
+    let mut start = Command::new(program);
+    let mut child = start.args(["-n", "30", "127.0.0.1"]).current_dir(folder).stdout(Stdio::piped()).spawn().unwrap();
+    // A new program takes hold of its folder a moment after it was started. Once it says something, it has.
+    child.stdout.as_mut().unwrap().read_exact(&mut [0]).unwrap();
+    child
 }
 
 fn stop(mut program: Child) {
@@ -518,6 +523,27 @@ fn temp_keeps_folders_that_a_program_works_in() {
     let cleared = pc.temp_keeps(&[script, data, locked]);
     stop(working);
     assert_eq!((cleared.in_use, cleared.denied), (10, 20));
+}
+
+/// Only for finding out when Windows starts to protect a program's folder.
+#[test]
+#[ignore = "an experiment"]
+fn when_a_program_takes_hold_of_its_folder() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let pc = MadeUp::new();
+    let folder = pc.at("C/Windows/work");
+    fs::create_dir_all(&folder).unwrap();
+    let may_go = || std::fs::OpenOptions::new().access_mode(0x1_0000).custom_flags(0x0220_0000).open(&folder).is_ok();
+    let (mut at_once, mut later) = (0, 0);
+    for _ in 0..300 {
+        let mut start = Command::new(r"C:\Windows\System32\PING.EXE");
+        let mut child = start.args(["-n", "30", "127.0.0.1"]).current_dir(&folder).stdout(Stdio::piped()).spawn().unwrap();
+        at_once += u32::from(may_go());
+        child.stdout.as_mut().unwrap().read_exact(&mut [0]).unwrap();
+        later += u32::from(may_go());
+        stop(child);
+    }
+    println!("of 300 programs, the folder was free right after starting {at_once} times, and after their first words {later} times");
 }
 
 #[test]

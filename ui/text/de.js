@@ -17,6 +17,7 @@ export default {
     looking: "Ihre Laufwerke werden durchsucht",
     lookingQuick: "Suche nach Dingen, die gelöscht werden können",
     counter: "{files} Dateien, {size}",
+    patience: "Das dauert eine Weile, was bei älteren Laufwerken normal ist. Sie können den PC inzwischen benutzen.",
     footnote: "{files} Dateien in {time} geprüft.",
     unreadable: "Geschützte Ordner, die Windows nicht geöffnet hat: {folders}. Ihre Größe ist nicht mitgezählt.",
   },

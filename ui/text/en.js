@@ -20,6 +20,7 @@ export default {
     looking: "Looking through your drives",
     lookingQuick: "Looking for things to clear",
     counter: "{files} files, {size}",
+    patience: "This is taking a while, which is normal with older drives. You can use your PC meanwhile.",
     footnote: "Checked {files} files in {time}.",
     unreadable: "Windows kept {folders} protected folders closed, so their sizes aren't included.",
   },

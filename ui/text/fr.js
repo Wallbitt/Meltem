@@ -18,6 +18,7 @@ export default {
     looking: "Analyse de vos disques en cours",
     lookingQuick: "Recherche de ce qui peut être supprimé",
     counter: "{files} fichiers, {size}",
+    patience: "Cela prend un peu de temps, c'est normal avec des disques plus anciens. Vous pouvez utiliser votre PC en attendant.",
     footnote: "{files} fichiers analysés en {time}.",
     unreadable: "Dossiers protégés que Windows n'a pas laissé ouvrir : {folders}. Leur taille n'est pas comptée.",
   },

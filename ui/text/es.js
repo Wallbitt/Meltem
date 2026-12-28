@@ -17,6 +17,7 @@ export default {
     looking: "Revisando tus unidades",
     lookingQuick: "Buscando qué se puede borrar",
     counter: "{files} archivos, {size}",
+    patience: "Está tardando un poco, algo normal con unidades antiguas. Mientras tanto puedes usar el PC.",
     footnote: "Se revisaron {files} archivos en {time}.",
     unreadable: "Windows no dejó abrir {folders} carpetas protegidas, así que su tamaño no está incluido.",
   },

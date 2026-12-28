@@ -11,6 +11,8 @@ pub mod icons;
 pub mod known;
 pub mod launchers;
 pub mod map;
+#[cfg(any(windows, test))]
+mod msi;
 pub mod names;
 pub mod pc;
 pub mod places;

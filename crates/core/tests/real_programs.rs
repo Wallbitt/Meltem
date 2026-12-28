@@ -205,6 +205,10 @@ fn everything(folder: &Path, except: &[PathBuf]) -> BTreeMap<PathBuf, u64> {
     out
 }
 
+fn changes<'a>(before: &'a BTreeMap<PathBuf, u64>, after: &'a BTreeMap<PathBuf, u64>) -> Vec<&'a Path> {
+    before.keys().chain(after.keys()).filter(|p| before.get(*p) != after.get(*p)).map(PathBuf::as_path).collect()
+}
+
 /// Says in the log what's big in a browser's folder, to see what Meltem doesn't know yet.
 fn print_sizes(folder: &Path) {
     let mut sizes: BTreeMap<PathBuf, u64> = BTreeMap::new();
@@ -297,8 +301,8 @@ fn clearing_keeps_everything_else(name: &'static str, folder: &str) {
     assert_eq!((cleared.refused, cleared.left), (None, 0));
     assert!(cleared.freed > 100 * MB);
     let after = everything(&made.at("C"), &found.paths);
-    let changed: Vec<_> = before.keys().chain(after.keys()).filter(|p| before.get(*p) != after.get(*p)).collect();
-    assert!(changed.is_empty() && before.len() > 20, "something else changed: {changed:#?}");
+    assert_eq!(changes(&before, &after), [] as [&Path; 0], "something else changed");
+    assert!(before.len() > 20);
 
     let third = browser.visit(&site);
     println!("visit after clearing: {third:?}");
@@ -332,6 +336,9 @@ fn a_real_program_still_starts_when_it_is_smaller() {
     let steam = made.at("C/Program Files (x86)/Steam/steamapps");
     let game = steam.join("common/Fox");
     copy(program.parent().unwrap(), &game);
+    // It would change its own files in the middle of this.
+    fs::create_dir_all(game.join("distribution")).unwrap();
+    fs::write(game.join("distribution/policies.json"), r#"{"policies":{"DisableAppUpdate":true}}"#).unwrap();
     let record = "\"AppState\"\n{\n\t\"appid\"\t\t\"42\"\n\t\"name\"\t\t\"Fox\"\n\t\"installdir\"\t\t\"Fox\"\n}";
     fs::write(steam.join("appmanifest_42.acf"), record).unwrap();
 
@@ -354,14 +361,15 @@ fn a_real_program_still_starts_when_it_is_smaller() {
     let before = everything(&game, &[]);
     let could = look(&made.pc(), &find(), &Progress::default());
     let smaller = resize(&made.pc(), &find(), true, &Progress::default());
+    assert_eq!(changes(&before, &everything(&game, &[])), [] as [&Path; 0]);
     println!("{could:?}\n{smaller:?}");
     assert!(smaller.refused.is_none() && smaller.saved > 50 * MB);
     assert!(smaller.saved.abs_diff(could.could) < could.could / 4, "it said about how much");
-    assert!(everything(&game, &[]) == before);
     start("smaller");
+    let before = everything(&game, &[]);
     let big = resize(&made.pc(), &find(), false, &Progress::default());
     assert_eq!((big.refused, big.saved), (None, 0));
-    assert!(everything(&game, &[]) == before);
+    assert_eq!(changes(&before, &everything(&game, &[])), [] as [&Path; 0]);
     start("big again");
 }
 
