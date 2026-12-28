@@ -85,3 +85,10 @@ export const compare = (a, b) => a.localeCompare(b, format);
 /** "6 seconds", in the right form for the number and language. */
 export const seconds = (n) =>
   new Intl.NumberFormat(format, { style: "unit", unit: "second", unitDisplay: "long" }).format(Math.max(1, Math.round(n)));
+
+/** "25 minutes" or "2 hours", rounded, because nobody can know it to the minute. */
+export function duration(seconds) {
+  const minutes = seconds / 60;
+  const [n, unit] = minutes > 90 ? [Math.round(minutes / 30) / 2, "hour"] : [minutes > 8 ? Math.round(minutes / 5) * 5 : Math.max(1, Math.round(minutes)), "minute"];
+  return new Intl.NumberFormat(format, { style: "unit", unit, unitDisplay: "long" }).format(n);
+}

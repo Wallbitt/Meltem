@@ -33,13 +33,13 @@ impl Running {
     }
 }
 
-/// Whether a program from this folder is running. Says yes when it can't tell.
+/// Whether a program from one of these folders is running. Says yes when it can't tell.
 /// `names` are the programs in there, in lowercase: Windows doesn't always say where one is from.
-pub(crate) fn is_program_in(folder: &Path, names: &HashSet<String>) -> bool {
+pub(crate) fn is_program_in(folders: &[&Path], names: &HashSet<String>) -> bool {
     let wanted = RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing().with_exe(UpdateKind::Always));
     System::new_with_specifics(wanted).map_or(true, |system| {
         system.processes().values().any(|p| match p.exe() {
-            Some(program) => is_inside(program, folder),
+            Some(program) => folders.iter().any(|folder| is_inside(program, folder)),
             None => names.contains(&p.name().to_string_lossy().to_lowercase()),
         })
     })

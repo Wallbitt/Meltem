@@ -2,7 +2,7 @@
 
 import * as api from "./api.js";
 import { button, h } from "./dom.js";
-import { mayShrink, WORTH_IT } from "./estimates.js";
+import { mayShrink, noteResized, WORTH_IT, whyNot } from "./estimates.js";
 import { add } from "./freed.js";
 import * as history from "./history.js";
 import { size, t } from "./i18n.js";
@@ -14,6 +14,8 @@ const REPORT_FROM = 2 ** 20;
 
 /** The button for a game, or null if it should stay as it is. Whatever made one smaller, it can go back. */
 export function resizeButton(game) {
+  // When it was tried, it said why it stays.
+  if (!game.saved && state.report && ![null, "tight", "open", "changed"].includes(whyNot(game, state.report))) return null;
   if (!mayShrink(game) && (game.launcher === "folder" || !game.saved)) return null;
   const number = game.id;
   const id = `resize-${number}`;
@@ -79,8 +81,9 @@ function askAndResize(game, number) {
     const done = h("span", { className: "fill" });
     const soFar = h("p", { className: "muted counter" }, "\u00a0");
     const bar = h("div", { className: "progress", role: "progressbar", "aria-label": words, "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" }, done);
+    let isStopped = false;
     const stop = button(t("app.stop"), () => {
-      stop.disabled = true;
+      isStopped = stop.disabled = true;
       stop.textContent = t("app.stopping");
       note.textContent = t("smaller.stopping");
       api.cancel();
@@ -101,6 +104,7 @@ function askAndResize(game, number) {
       setReport(outcome.report);
       history.remember(outcome.report, { cleared: true });
       add("smaller", outcome.result.saved - outcome.result.before);
+      noteResized(game, outcome.result, outcome.report, { smaller, isStopped });
       finished(outcome.result, smaller);
     } catch (problem) {
       failed(problem);

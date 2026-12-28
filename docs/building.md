@@ -27,6 +27,7 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `crates/core/src/clear.rs` | Clears them |
 | `crates/core/src/map.rs` | What a check saw, folder by folder, for the space map |
 | `crates/core/src/shrink.rs` | Makes games smaller and big again |
+| `crates/core/src/moving.rs` | Moves games to another drive, and puts them back if that was cut off |
 | `crates/core/src/icons.rs`, `ui/icons.js` | Reads the icons of games and programs from their own files, and shows them |
 | `crates/core/src/launchers.rs` | Reads the launchers' own records of what they installed |
 | `crates/core/src/games.rs` | Finds the games those name, and the ones in folders called "Games" |
@@ -43,6 +44,8 @@ Version 0.1 was called "Spare Room". The installer removes it and keeps its sett
 | `ui/freed.js` | Adds up what came back so far |
 | `ui/map.js` | "Space map": the page, its picture, and finding things by name |
 | `ui/shrinking.js`, `ui/estimates.js` | The window for making a game smaller, and samples of how much that would give |
+| `ui/library.js` | All games smaller at once: the card, the page and what runs in the background |
+| `ui/moving.js` | The window for moving a game, and the note about a move that was cut off |
 | `ui/uninstalling.js` | Notices when a game or app was uninstalled |
 | `ui/clearing.js` | The window that asks, clears and says what happened |
 | `ui/problems.js`, `ui/updates.js` | What went wrong with the error report, and new versions |

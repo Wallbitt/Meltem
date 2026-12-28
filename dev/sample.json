@@ -866,6 +866,42 @@
    "updated": null,
    "added": 1763780000,
    "steamId": 3
+  },
+  {
+   "id": 5,
+   "name": "Galaxy Drift",
+   "launcher": "ubisoft",
+   "path": "D:\\Ubisoft\\Galaxy Drift",
+   "size": 76235669504,
+   "saved": 0,
+   "lastPlayed": null,
+   "updated": null,
+   "added": 1763780000,
+   "steamId": null
+  },
+  {
+   "id": 6,
+   "name": "Iron Valley",
+   "launcher": "gog",
+   "path": "C:\\GOG Games\\Iron Valley",
+   "size": 51539607552,
+   "saved": 0,
+   "lastPlayed": null,
+   "updated": null,
+   "added": 1763780000,
+   "steamId": null
+  },
+  {
+   "id": 7,
+   "name": "Nightfall Arena",
+   "launcher": "ea",
+   "path": "D:\\EA Games\\Nightfall Arena",
+   "size": 36507222016,
+   "saved": 0,
+   "lastPlayed": null,
+   "updated": null,
+   "added": 1763780000,
+   "steamId": null
   }
  ],
  "apps": [

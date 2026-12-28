@@ -7,6 +7,8 @@ import { h, icon } from "./dom.js";
 import { grew } from "./grew.js";
 import { noteSpace } from "./history.js";
 import { size, t } from "./i18n.js";
+import { smaller } from "./library.js";
+import { lookForLeft } from "./moving.js";
 import { list } from "./lists.js";
 import { map } from "./map.js";
 import { overview } from "./overview.js";
@@ -20,19 +22,22 @@ import { close as closeTip, setUpTips } from "./tips.js";
 import { drawTitlebar, overPicture, setUpTitlebar } from "./titlebar.js";
 import { setUpUpdates } from "./updates.js";
 
-const PAGES = { overview, room, grew, map, clean, check: () => list("check"), games: () => list("games"), apps: () => list("apps"), keep: () => list("keep"), settings: settingsPage };
+const PAGES = { overview, room, grew, map, clean, check: () => list("check"), games: () => list("games"), smaller, apps: () => list("apps"), keep: () => list("keep"), settings: settingsPage };
+/** Pages without a place at the side, and the one they belong to. */
+const PART_OF = { smaller: "games" };
 const root = document.getElementById("app");
 const side = h("nav", { className: "side", "data-tauri-drag-region": "" });
 const main = h("main", { id: "page" });
 
-const pageName = (page) => t({ overview: "pages.overview", clean: "pages.clean", room: "room.name", grew: "grew.name", map: "map.name", settings: "settings.title" }[page] ?? `tabs.${page}.name`);
+const sidePage = (page) => PART_OF[page] ?? page;
+const pageName = (page) => t({ overview: "pages.overview", clean: "pages.clean", room: "room.name", grew: "grew.name", map: "map.name", settings: "settings.title" }[page] ?? `tabs.${sidePage(page)}.name`);
 
 function drawSide() {
   const all = lists();
   const amount = { clean: state.report && total(all.clean), check: state.full && total(all.check) };
   const link = (page) => {
     const name = h("span", { className: "name" }, pageName(page));
-    return h("button", { type: "button", id: `nav-${page}`, className: "nav", "aria-current": page === state.page ? "page" : null, onclick: () => app.go(page),
+    return h("button", { type: "button", id: `nav-${page}`, className: "nav", "aria-current": page === sidePage(state.page) ? "page" : null, onclick: () => app.go(page),
       // With only the icons showing, pointing at one says its name.
       onpointerenter: (event) => (event.currentTarget.title = name.offsetWidth > 1 ? "" : pageName(page)) },
       icon(page), name, amount[page] > 0 && h("span", { className: "amount" }, size(amount[page])));
@@ -41,7 +46,7 @@ function drawSide() {
   side.classList.toggle("working", state.job !== null);
   side.replaceChildren(
     h("button", { type: "button", className: "brand", "aria-label": `${t("app.name")}, ${t("pages.overview")}`, onclick: () => app.go("overview") }, logo(), h("span", { className: "name" }, t("app.name"))),
-    ...Object.keys(PAGES).map(link));
+    ...Object.keys(PAGES).filter((page) => !(page in PART_OF)).map(link));
 }
 
 function barOverPicture() {
@@ -96,6 +101,7 @@ try {
 } catch (problem) {
   state.problem = problem;
 }
+await lookForLeft();
 state.crashed = await api.crashed().catch(() => false);
 draw();
 setUpUpdates();

@@ -373,7 +373,7 @@ fn a_real_program_still_starts_when_it_is_smaller() {
         assert_eq!(browser.visit(&site).pictures, PICTURES, "{when}");
         println!("{when}: started and loaded the page in {:.1} s", started.elapsed().as_secs_f32() - 3.0);
         // While it's open, none of it may change.
-        let while_open = resize(&made.pc(), &find(), true, &Progress::default());
+        let while_open = resize(&made.pc(), &find(), true, None, &Progress::default());
         assert!(while_open.refused.is_some(), "{while_open:?}");
         browser.close();
         fs::remove_dir_all(&browser.data).unwrap();
@@ -381,14 +381,14 @@ fn a_real_program_still_starts_when_it_is_smaller() {
     start("as it was");
     let before = everything(&game, &[]);
     let could = look(&made.pc(), &find(), &Progress::default());
-    let smaller = resize(&made.pc(), &find(), true, &Progress::default());
+    let smaller = resize(&made.pc(), &find(), true, None, &Progress::default());
     assert_eq!(changes(&before, &everything(&game, &[])), [] as [&Path; 0]);
     println!("{could:?}\n{smaller:?}");
     assert!(smaller.refused.is_none() && smaller.saved > 50 * MB);
     assert!(smaller.saved.abs_diff(could.could) < could.could / 4, "it said about how much");
     start("smaller");
     let before = everything(&game, &[]);
-    let big = resize(&made.pc(), &find(), false, &Progress::default());
+    let big = resize(&made.pc(), &find(), false, None, &Progress::default());
     assert_eq!((big.refused, big.saved), (None, 0));
     assert_eq!(changes(&before, &everything(&game, &[])), [] as [&Path; 0]);
     start("big again");

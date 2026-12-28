@@ -65,6 +65,9 @@ that people have at home. `crates/core/tests/setups.rs` has the unusual ones.
   is cleared, and they come back: still signed in, everything the page saved is there, and no other file changed. While the
   browser is open, nothing goes
 - A real program made smaller like a game (a copy of Firefox). It starts as fast as before, and its files stay the same
+- Games moved to another drive, on from there and back, with a mistake and with the PC going off at every step
+  (`crates/core/tests/moving.rs`). The launcher always finds a whole game afterwards. **Not run on Windows yet:** so far only on
+  Linux with its own links, and in Wine without the link
 - Programs that came with Windows' own installer (.msi), which doesn't write down where they are
 - PCs made up at random, with cache folders in the wrong places, documents and links hidden in caches, and changes between the check and clearing (`crates/core/tests/anything.rs`). Afterwards only what may go is gone
 
@@ -76,11 +79,13 @@ that people have at home. `crates/core/tests/setups.rs` has the unusual ones.
 3. **Real antivirus programs.** The locked folder only imitates one. Windows' own Defender answers the same when it protects
    a folder ("Controlled folder access", tried on Windows 11 with a small program, not with Meltem): deleting is refused
 4. **Playing a game that was made smaller**, and how much slower it loads, above all from a hard disk
-5. **Slow PCs:** hard disks and 4 GB of memory. GitHub's PCs have very slow disks: the first full check there took 5 to 11 minutes
+5. **Launchers and moved games.** Whether each launcher starts, updates, repairs and uninstalls a game through a link, and
+   whether an update keeps the link
+6. **Slow PCs:** hard disks and 4 GB of memory. GitHub's PCs have very slow disks: the first full check there took 5 to 11 minutes
    for 1.2 to 1.5 million files, and 8 to 15 s once the disk's contents were in memory. So it's the disk that takes the time, and
    more threads don't help. After 20 s the screen says that this is normal
-6. **Two screens with different scaling.** The window is tried at the size a small laptop has left at 150 percent
-7. **Windows in another language.** Folders are asked from Windows itself, so it should work
+7. **Two screens with different scaling.** The window is tried at the size a small laptop has left at 150 percent
+8. **Windows in another language.** Folders are asked from Windows itself, so it should work
 
 **Fixed, but not tried on a real PC yet**
 

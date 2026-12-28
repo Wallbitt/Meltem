@@ -329,6 +329,21 @@ fn is_ntfs(file: &File) -> bool {
     worked != 0 && format.starts_with(&"NTFS\0".encode_utf16().collect::<Vec<_>>())
 }
 
+/// Whether a folder is on a drive with Windows' own file system.
+#[cfg(windows)]
+pub(crate) fn is_on_ntfs(folder: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES};
+    let mut options = OpenOptions::new();
+    options.access_mode(FILE_READ_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    options.open(folder).is_ok_and(|folder| is_ntfs(&folder))
+}
+
+#[cfg(not(windows))]
+pub(crate) fn is_on_ntfs(_: &Path) -> bool {
+    true
+}
+
 #[cfg(not(windows))]
 fn arrived(_: &Path) -> i64 {
     0
@@ -583,13 +598,13 @@ fn is_denied(error: &io::Error) -> bool {
 /// Asks Windows whether this file or folder could be removed right now, without doing it.
 /// Programs that work in a folder don't allow it.
 #[cfg(windows)]
-fn may_be_removed(path: &Path) -> io::Result<()> {
+pub(crate) fn may_be_removed(path: &Path) -> io::Result<()> {
     use std::os::windows::fs::OpenOptionsExt;
     OpenOptions::new().access_mode(DELETE).custom_flags(THE_FOLDER_ITSELF).open(path).map(drop)
 }
 
 #[cfg(not(windows))]
-fn may_be_removed(_: &Path) -> io::Result<()> {
+pub(crate) fn may_be_removed(_: &Path) -> io::Result<()> {
     Ok(())
 }
 
@@ -600,7 +615,7 @@ const DELETE: u32 = 0x0001_0000;
 const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 
 /// Says whether that was the file's last name. Until then its space stays taken.
-fn remove_file(path: &Path, meta: &Metadata) -> io::Result<bool> {
+pub(crate) fn remove_file(path: &Path, meta: &Metadata) -> io::Result<bool> {
     let mut permissions = meta.permissions();
     match remove_if_unused(path) {
         Err(error) if !is_in_use(&error) && permissions.readonly() => {

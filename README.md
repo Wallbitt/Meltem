@@ -25,12 +25,20 @@ picked for you.
 
 ![Make room: the things on a drive as white houses by the sea, and a handle to choose how much should be free](docs/pictures/make-room.webp)
 
-### Make games smaller without deleting them
+### Make all your games smaller without deleting any
 
-Meltem tries a small sample first and says how much it would give. You can go on playing the game, and make it big again at
-any time.
+Meltem tries a small sample of each and says how much it would give. One button does all of them, and you can pause or stop
+whenever you like. You can go on playing them, and make each one big again at any time. If updates make games grow back,
+Meltem says so and only does the new files.
 
-![The question before a game is made smaller: about 22 GB less, going by a sample](docs/pictures/smaller-game.webp)
+![All games smaller at once: each game as a white house that gets lower, with its name and what it gives](docs/pictures/all-games.webp)
+
+### Move a game to another drive
+
+Meltem copies the game, compares every file, and only then removes the old copy. A link stays in the old place, so the
+launcher and your shortcuts still find it. Steam moves its own games, and Meltem shows how.
+
+![The question before a game is moved: how much is free on both drives now and afterwards, and the three steps](docs/pictures/move-game.webp)
 
 ### See what ate your space
 
@@ -99,8 +107,22 @@ unpacks it whenever the game reads it.
   names of the files, so it can miss a protection it doesn't know.
 - Games that load with DirectStorage stay as they are: that needs files at full size.
 - Programs, saves and small files inside a game aren't touched, and links are never followed.
-- It doesn't start while the game is running, and stops if you open it. Files a program is writing to are skipped.
+- It doesn't start while the game is running, and stops if you open it. When it does all of them, it waits instead until you
+  close the game. Files a program is writing to are skipped.
 - It keeps 1 GB free, and never asks for administrator rights. A game in a folder that needs them stays as it is.
+
+## How moving games stays safe
+
+Nobody has tried this with real launchers yet, only with made-up games. See [platform support](docs/platform-support.md).
+
+- Only for games from Epic, EA, GOG, Ubisoft Connect and Rockstar. Games with protection against cheating stay where they are.
+- Every byte of the copy is read back from the drive and compared before anything else happens. You can stop until then.
+- The old copy goes file by file, and only what was copied. Anything that turned up since stays.
+- At every moment there's one whole copy. If the PC goes off halfway, Meltem puts the game back in its place the next time it
+  opens, and asks before it removes a leftover copy.
+- It doesn't start while the game is running or a program has one of its files open. It keeps 10 GB free on the other drive, and
+  both drives need Windows' own format, NTFS.
+- From then on the game needs that drive. On a slower one it takes longer to load.
 
 ## What leaves your PC
 

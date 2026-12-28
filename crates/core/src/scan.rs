@@ -63,9 +63,24 @@ pub struct Progress {
     /// How many bytes there will be in the end, if that's known.
     pub total: AtomicU64,
     cancel: AtomicBool,
+    paused: AtomicBool,
+    /// Set while work waits for somebody to close a game.
+    pub waiting: AtomicBool,
 }
 
 impl Progress {
+    /// Lets work that can wait do so between two files, or go on.
+    pub fn pause(&self, on: bool) {
+        self.paused.store(on, Relaxed);
+    }
+
+    /// Returns once it's not paused, or cancelled.
+    pub fn wait_while_paused(&self) {
+        while self.paused.load(Relaxed) && !self.cancelled() {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+
     pub fn cancel(&self) {
         self.cancel.store(true, Relaxed);
     }
@@ -457,5 +472,20 @@ mod tests {
         let progress = Progress::default();
         progress.cancel();
         assert_eq!(scan(t.path(), &progress).size, 0);
+    }
+
+    #[test]
+    fn a_pause_lasts_until_it_goes_on_or_stops() {
+        for end in [|p: &Progress| p.pause(false), |p: &Progress| p.cancel()] {
+            let progress = Progress::default();
+            progress.wait_while_paused();
+            progress.pause(true);
+            std::thread::scope(|s| {
+                let waiting = s.spawn(|| progress.wait_while_paused());
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                assert!(!waiting.is_finished());
+                end(&progress);
+            });
+        }
     }
 }

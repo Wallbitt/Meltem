@@ -7,7 +7,10 @@ import { act, appDetails, details, gameDetails, whatIs, whatItemIs } from "./det
 import { button, h, icon } from "./dom.js";
 import { compare, pair, size, t, when } from "./i18n.js";
 import { mayHaveOne, picture } from "./icons.js";
+import { gives, isGrown } from "./estimates.js";
+import { libraryCard } from "./library.js";
 import { problemLine } from "./problems.js";
+import { moveButton } from "./moving.js";
 import * as settings from "./settings.js";
 import { resizeButton, savedNote } from "./shrinking.js";
 import { app, lists, state, total } from "./store.js";
@@ -28,6 +31,7 @@ export function list(page) {
   return h("div", { className: "sheet" },
     head(items.length > 0 && h("p", { className: "page-size" }, size(total(items))), h("p", { className: "lead" }, t(`tabs.${page}.${items.length ? "text" : "empty"}`))),
     ["games", "apps"].includes(page) && goneNote(),
+    page === "games" && libraryCard("games"),
     items.length > 0 && ({ games, apps }[page] ?? groups)(items),
     page === "apps" && h("p", { className: "with-button" }, act(t("list.openApps"), () => api.open("apps")), h("span", { className: "muted" }, t("apps.store"))),
     page === "check" && keptList());
@@ -108,9 +112,9 @@ function games(items) {
       picture: picture({ game: g }),
       name: g.name,
       amount: g.size,
-      notes: [t(`launchers.${g.launcher}`), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown"), savedNote(g)].filter(Boolean),
+      notes: [t(`launchers.${g.launcher}`), g.lastPlayed ? t("games.played", { when: when(g.lastPlayed, now) }) : t("games.notKnown"), savedNote(g), isGrown(g, state.report) && t("library.grew", { size: size(gives(g, state.report)) })].filter(Boolean),
       tags: [],
-      action: [resizeButton(g), explain(uninstallButton(g), () => whereItOpens(g))],
+      action: [resizeButton(g), moveButton(g), explain(uninstallButton(g), () => whereItOpens(g))],
       details: gameDetails(g, steam),
     });
   };

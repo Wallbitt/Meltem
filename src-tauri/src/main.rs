@@ -10,6 +10,7 @@ use cleanup_core::games::{Game, Launcher};
 use cleanup_core::icons::find_icons;
 use cleanup_core::known::browser_program;
 use cleanup_core::map::{Map, Place, Search};
+use cleanup_core::moving::{self, Leftover, Moved};
 use cleanup_core::pc::{Drive, Pc};
 use cleanup_core::places::program;
 use cleanup_core::rules::Kind;
@@ -42,6 +43,8 @@ struct Counts {
     bytes: u64,
     /// 0 when nobody knows how much there will be.
     total: u64,
+    /// Whether it waits for somebody to close a game.
+    waiting: bool,
 }
 
 #[derive(Serialize)]
@@ -61,6 +64,19 @@ struct Again {
 struct ResizeOutcome {
     result: Resized,
     report: Report,
+}
+
+#[derive(Serialize)]
+struct MoveOutcome {
+    result: Moved,
+    report: Report,
+}
+
+/// What tidying up after a move did. There's no report before the first check.
+#[derive(Serialize)]
+struct Tidied {
+    left: u64,
+    report: Option<Report>,
 }
 
 /// Icons as text, by the number of their game, finding or app.
@@ -97,6 +113,7 @@ enum Page {
     Cleanup,
     Apps,
     RecycleBin,
+    Steam,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -289,17 +306,71 @@ async fn look_at_game(game: usize, finished_at: i64, app: State<'_, App>) -> Res
     run(&app, "looking at a game", move |progress| Ok(shrink::look(&this_pc()?, &game, progress))).await
 }
 
-/// Makes a game smaller without deleting anything, or big again.
+/// Makes a game smaller without deleting anything, or big again. With `others` it waits while this game or
+/// one of those is open. Without, it stops.
 #[tauri::command]
-async fn resize_game(game: usize, smaller: bool, finished_at: i64, app: State<'_, App>) -> Result<ResizeOutcome, Problem> {
+async fn resize_game(game: usize, smaller: bool, others: Option<Vec<usize>>, finished_at: i64, app: State<'_, App>) -> Result<ResizeOutcome, Problem> {
     let what = if smaller { "making a game smaller" } else { "making a game big again" };
     let (result, report) = change(&app, what, finished_at, move |progress, report| {
-        let result = report.resize(&this_pc()?, game, smaller, progress).ok_or(Problem::NotListed)?;
+        let result = report.resize(&this_pc()?, game, smaller, others.as_deref(), progress).ok_or(Problem::NotListed)?;
         write_troubles("Games", &result.troubles);
         Ok(result)
     })
     .await?;
     Ok(ResizeOutcome { result, report })
+}
+
+/// Where a move that's going on is written down, in case it's cut off.
+fn moving_note() -> Result<PathBuf, Problem> {
+    Ok(own_folder().ok_or(Problem::Failed)?.join("moving.json"))
+}
+
+/// Moves a game to another drive, by their numbers in the report. Its old copy goes once the new one is the same.
+#[tauri::command]
+async fn move_game(game: usize, drive: usize, finished_at: i64, app: State<'_, App>) -> Result<MoveOutcome, Problem> {
+    let map = app.map.clone();
+    let (result, report) = change(&app, "moving a game", finished_at, move |progress, report| {
+        let from = report.games.iter().find(|g| g.id == game).ok_or(Problem::NotListed)?.path.clone();
+        let result = report.move_game(&this_pc()?, game, drive, &moving_note()?, progress).ok_or(Problem::NotListed)?;
+        write_troubles("Moving", &result.troubles);
+        if result.to.is_some() {
+            look_again_at(&map, &[from]);
+        }
+        Ok(result)
+    })
+    .await?;
+    Ok(MoveOutcome { result, report })
+}
+
+/// What a move left behind, if anything. Also puts the game back if that wasn't possible before.
+#[tauri::command]
+async fn left_by_move(app: State<'_, App>) -> Result<Option<Leftover>, Problem> {
+    run(&app, "looking after a move", |_| mend_move()).await
+}
+
+/// Fails while another window is moving a game, too.
+fn mend_move() -> Result<Option<Leftover>, Problem> {
+    let note = moving_note()?;
+    if note.exists() { moving::mend(&this_pc()?, &note).map_err(|_| Problem::Busy) } else { Ok(None) }
+}
+
+/// Removes what a move left behind. The game itself stays.
+#[tauri::command]
+async fn tidy_move(app: State<'_, App>) -> Result<Tidied, Problem> {
+    let job = start(&app, "tidying up after a move")?;
+    let mut report = lock(&app.report).clone();
+    let done = job
+        .run(move |_| {
+            let pc = this_pc()?;
+            let left = moving::tidy_up(&pc, &moving_note()?).map_err(failed)?;
+            if let Some(report) = &mut report {
+                report.refresh_drives(&pc);
+            }
+            Ok(Tidied { left, report })
+        })
+        .await?;
+    lock(&app.report).clone_from(&done.report);
+    Ok(done)
 }
 
 /// What the files, folders, games and drives in a report are called.
@@ -318,6 +389,7 @@ fn progress(app: State<'_, App>) -> Option<Counts> {
         files: p.files.load(Relaxed),
         bytes: p.bytes.load(Relaxed),
         total: p.total.load(Relaxed),
+        waiting: p.waiting.load(Relaxed),
     })
 }
 
@@ -325,6 +397,14 @@ fn progress(app: State<'_, App>) -> Option<Counts> {
 fn cancel(app: State<'_, App>) {
     if let Some(progress) = lock(&app.job).as_ref() {
         progress.cancel();
+    }
+}
+
+/// Pauses making a game smaller between two files, or goes on with it.
+#[tauri::command]
+fn pause(on: bool, app: State<'_, App>) {
+    if let Some(progress) = lock(&app.job).as_ref() {
+        progress.pause(on);
     }
 }
 
@@ -452,6 +532,7 @@ fn open(page: Page) -> Result<(), Problem> {
         Page::Cleanup => cleanup_page(cleanup_core::running::windows_build()),
         Page::Apps => "ms-settings:appsfeatures",
         Page::RecycleBin => "shell:RecycleBinFolder",
+        Page::Steam => "steam://open/settings",
     })
 }
 
@@ -593,6 +674,8 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 place::restore(&window, &own_folder().unwrap_or_default().join("window.json"));
             }
+            // A game that was being moved when the PC went off is back in its place before anything looks for it.
+            let _ = mend_move();
             errors::doing("nothing");
             Ok(())
         })
@@ -610,6 +693,7 @@ fn main() {
             icons,
             progress,
             cancel,
+            pause,
             show,
             look_inside,
             show_on_map,
@@ -622,6 +706,9 @@ fn main() {
             look_again_at_game,
             look_again_at_app,
             resize_game,
+            move_game,
+            left_by_move,
+            tidy_move,
             uninstall,
             minimise,
             toggle_maximise,

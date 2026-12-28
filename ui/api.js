@@ -16,6 +16,11 @@ Crash: could not open [path] (os error 5)
 at scan.rs:120`
   : "";
 
+/** What a sample of each game in the saved report gives, as a part of its size, or why it stays as it is. */
+const SAMPLE_LOOKS = [0.24, 0.01, "antiCheat", "noLauncher", 0.2, 0.24, 0.25, "directStorage"];
+/** Add ?grown to see games that got big again: every check then finds a third of what was saved gone. */
+const isGrownShown = new URLSearchParams(location.search).has("grown");
+
 const preview = {
   report: null,
   job: null,
@@ -26,7 +31,12 @@ const preview = {
   },
   async work(length, files, bytes) {
     const job = (this.job = { started: Date.now(), length, files, bytes, stopped: false });
-    while (Date.now() - job.started < length && !job.stopped) await wait(40);
+    while (Date.now() - job.started < length && !job.stopped) {
+      const before = Date.now();
+      await wait(40);
+      // A pause pushes the start along.
+      if (job.paused) job.started += Date.now() - before;
+    }
     this.job = null;
     return !job.stopped;
   },
@@ -39,6 +49,14 @@ const preview = {
     Object.assign(report, { tempDays, skipped: quick ? [] : skip, finishedAt: report.finishedAt + 1 });
     const finished = await this.work(quick ? 500 : 1500, report.scannedFiles, report.scannedBytes);
     if (!finished) return null;
+    if (isGrownShown && !quick) {
+      for (const g of report.games.filter((g) => g.saved > 0)) {
+        const back = Math.round(g.saved / 3);
+        g.saved -= back;
+        g.size += back;
+        report.drives.find((d) => g.path.startsWith(d.path)).free -= back;
+      }
+    }
     if (!quick) return structuredClone(report);
     const own = (f) => f.verdict === "safe" && f.how && f.how !== "windows";
     return { ...structuredClone(report), findings: report.findings.filter(own), games: [], apps: [] };
@@ -93,10 +111,13 @@ const preview = {
   async progress() {
     if (!this.job) return null;
     const part = Math.min(1, (Date.now() - this.job.started) / this.job.length);
-    return { files: Math.round(this.job.files * part), bytes: this.job.bytes * part, total: this.job.total ?? 0 };
+    return { files: Math.round(this.job.files * part), bytes: this.job.bytes * part, total: this.job.total ?? 0, waiting: false };
   },
   async cancel() {
     if (this.job) this.job.stopped = true;
+  },
+  async pause({ on }) {
+    if (this.job) this.job.paused = on;
   },
   async show(what) {
     console.info("show", what);
@@ -129,10 +150,12 @@ const preview = {
     return { freed, report: structuredClone(report) };
   },
   async look_at_game({ game }) {
-    const { size, saved, launcher } = (await this.load()).games.find((g) => g.id === game);
-    if (!(await this.work(900, 0, 0))) return { size, saved, could: 0, refused: null };
-    const refused = launcher === "epic" ? "antiCheat" : null;
-    return { size, saved, could: refused || saved ? 0 : Math.round(size * (game === 1 ? 0.01 : 0.24)), refused };
+    const { size, saved } = (await this.load()).games.find((g) => g.id === game);
+    const sample = SAMPLE_LOOKS[game];
+    const refused = typeof sample === "string" ? sample : null;
+    if (!(await this.work(300, 0, 0)) || refused) return { size, saved, could: 0, seconds: 0, refused };
+    const could = Math.max(0, Math.round((size + saved) * sample) - saved);
+    return { size, saved, could, seconds: Math.round(could / 4e7), refused };
   },
   async resize_game({ game: number, smaller }) {
     const report = structuredClone(await this.load());
@@ -140,14 +163,46 @@ const preview = {
     const before = game.saved;
     const all = game.size + before;
     const working = this.work(2500, 100, all);
-    this.job.total = all;
-    await working;
-    game.saved = smaller ? Math.round(all * 0.23) : 0;
+    const { job } = this;
+    job.total = all;
+    const part = (await working) ? 1 : Math.min(1, (Date.now() - job.started) / job.length);
+    // The real amount is never quite the one from the sample.
+    const goal = smaller ? Math.round(all * SAMPLE_LOOKS[number] * 0.97) : 0;
+    game.saved = Math.round(before + (goal - before) * part);
     game.size = all - game.saved;
     report.drives.find((d) => game.path.startsWith(d.path)).free += game.saved - before;
     this.report = report;
     const result = { before, saved: game.saved, inUse: 0, denied: 0, noRoom: 0, failed: smaller ? 3e6 : 0, refused: null };
     return { result, report: structuredClone(report) };
+  },
+  async move_game({ game: number, drive }) {
+    const report = structuredClone(await this.load());
+    const game = report.games.find((g) => g.id === number);
+    const full = game.size + game.saved;
+    const working = this.work(6000, 100, full * 2);
+    this.job.total = full * 2;
+    if (!(await working)) return { result: { refused: null, isStopped: true, left: 0 }, report };
+    // Everything is compared, and the last steps take a moment.
+    this.job = { started: 0, length: 1, files: 100, bytes: full * 2, total: full * 2 };
+    await wait(600);
+    this.job = null;
+    const why = new URLSearchParams(location.search).get("stays");
+    if (why) return { result: { refused: why, isStopped: false, left: 0 }, report };
+    report.drives.find((d) => game.path.startsWith(d.path)).free += game.size;
+    report.drives[drive].free -= full;
+    Object.assign(game, { path: `${report.drives[drive].path}Games\\${game.path.split("\\").at(-1)}`, size: full, saved: 0 });
+    this.report = report;
+    return { result: { refused: null, isStopped: false, left: 0 }, report: structuredClone(report) };
+  },
+  /** Add ?left=unfinished, old or astray. */
+  async left_by_move() {
+    const what = this.isTidied ? null : new URLSearchParams(location.search).get("left");
+    return what && { name: "Galaxy Drift", size: what === "astray" ? 0 : 31e9, isMoved: what === "old", isAstray: what === "astray" };
+  },
+  async tidy_move() {
+    await this.work(600, 0, 0);
+    this.isTidied = true;
+    return { left: 0, report: this.report && structuredClone(this.report) };
   },
   async uninstall({ path }) {
     console.info("uninstall", path);
@@ -185,7 +240,7 @@ const preview = {
   },
   async look_for_update() {
     await wait(300);
-    return isNewsShown ? { version: "0.4.0", notes: "Checks twice as fast.\nFinds the caches of ten more programs." } : null;
+    return isNewsShown ? { version: "0.5.0", notes: "Checks twice as fast.\nFinds the caches of ten more programs." } : null;
   },
   async install_update() {
     return this.work(2500, 0, 4e6);
@@ -218,7 +273,7 @@ let aside = null;
 /** Looks at things on the side, as long as nobody asks for anything else. `work` gets a function that
  *  says whether to stop. Does nothing if something is running already. */
 export async function onTheSide(work) {
-  if (asked || aside) return;
+  if (asked || aside || row) return;
   const mine = (aside = { stopped: false });
   mine.done = (async () => {
     try {
@@ -231,7 +286,22 @@ export async function onTheSide(work) {
   await mine.done;
 }
 
-async function job(name, args) {
+/** Set while several jobs belong together, so nothing else gets in between. */
+let row = null;
+
+/** Runs `work` with a function that does the same as `resizeGame`. Until it's done, everything else is told to wait. */
+export async function inARow(work) {
+  if (row) throw "busy";
+  const mine = (row = {});
+  try {
+    await work((number, smaller, { finishedAt }, others) => job("resize_game", { game: number, smaller, others, finishedAt }, mine));
+  } finally {
+    row = null;
+  }
+}
+
+async function job(name, args, from = null) {
+  if (row !== from) throw "busy";
   asked += 1;
   try {
     if (aside) {
@@ -256,6 +326,8 @@ export const clear = (findings, { finishedAt }) =>
 export const icons = ({ finishedAt }) => call("icons", { finishedAt });
 export const progress = () => call("progress");
 export const cancel = () => call("cancel");
+/** Only making games smaller can be paused. */
+export const pause = (on) => call("pause", { on });
 export const show = (path) => call("show", { path });
 /** What's in a drive or folder. `steps` are the drive's place in the report and then each folder's own step. */
 export const lookInside = (steps, { finishedAt }) => call("look_inside", { steps, finishedAt });
@@ -276,7 +348,13 @@ export const sampleGame = (number, { finishedAt }) => call("look_at_game", { gam
 export const lookAgainAtGame = (number, { finishedAt }) => call("look_again_at_game", { game: number, finishedAt });
 export const lookAgainAtApp = (number, { finishedAt }) => call("look_again_at_app", { id: number, finishedAt });
 /** Makes a game smaller or big again. Resolves to { result, report }. */
-export const resizeGame = (number, smaller, { finishedAt }) => job("resize_game", { game: number, smaller, finishedAt });
+export const resizeGame = (number, smaller, { finishedAt }) => job("resize_game", { game: number, smaller, others: null, finishedAt });
+/** Moves a game to the drive at this place in the report's list. */
+export const moveGame = (number, drive, { finishedAt }) => job("move_game", { game: number, drive, finishedAt });
+/** What a move that was cut off left behind: `{ name, size, isMoved, isAstray }`, or null. */
+export const leftByMove = () => call("left_by_move");
+/** Removes that. The report is null before the first check. */
+export const tidyMove = () => job("tidy_move");
 export const uninstall = (path) => call("uninstall", { path });
 /** Everything in the error report, as text. Empty if nothing went wrong. */
 export const errorReport = () => call("error_report");

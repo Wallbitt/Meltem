@@ -10,6 +10,16 @@ use std::path::{Component, Path, PathBuf};
 
 /// The games launchers say are installed. A record can outlive its game.
 pub fn records(pc: &Pc) -> Vec<Game> {
+    let mut games = written(pc);
+    for game in &mut games {
+        // Somebody may have moved the game to another drive and left a link behind.
+        game.path = as_on_drive(std::mem::take(&mut game.path));
+    }
+    games
+}
+
+/// The same with the folders just as the launchers wrote them down.
+pub(crate) fn written(pc: &Pc) -> Vec<Game> {
     let Places { program_data, local, roaming, program_files, .. } = &pc.places;
     let mut games: Vec<Game> = pc.steam.iter().flat_map(|root| steam(root)).collect();
     games.extend(epic(program_data));
@@ -21,10 +31,6 @@ pub fn records(pc: &Pc) -> Vec<Game> {
     let own = program_files.iter().map(|p| p.join("ModifiableWindowsApps"));
     games.extend(pc.drives.iter().flat_map(|d| xbox_folders(&d.path)).chain(own).flat_map(|folder| xbox(&folder)));
     games.extend(itch(&roaming.join("itch/apps")));
-    for game in &mut games {
-        // Somebody may have moved the game to another drive and left a link behind.
-        game.path = as_on_drive(std::mem::take(&mut game.path));
-    }
     games
 }
 

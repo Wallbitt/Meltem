@@ -67,7 +67,7 @@ impl MadeUp {
     }
 
     fn resize(&self, smaller: bool) -> Resized {
-        resize(&self.pc(), &self.game(), smaller, &Progress::default())
+        resize(&self.pc(), &self.game(), smaller, None, &Progress::default())
     }
 
     /// What's in every file on the PC, and when it was changed.
@@ -242,7 +242,7 @@ fn a_game_no_launcher_knows_is_left_alone() {
     drop(file);
     let mut report = pc.check();
     let game = report.games.iter().find(|g| g.name == "Castle Quest").unwrap().id;
-    let resized = report.resize(&pc.pc(), game, true, &Progress::default()).unwrap();
+    let resized = report.resize(&pc.pc(), game, true, None, &Progress::default()).unwrap();
     assert_eq!(resized.refused, Some(Unfit::NoLauncher));
 }
 
@@ -260,7 +260,7 @@ fn games_of_launchers_that_may_mind_are_left_alone() {
     let mut report = pc.check();
     for (name, why) in [("short hike", Unfit::NotSure), ("World of Warcraft", Unfit::AntiCheat)] {
         let game = report.games.iter().find(|g| g.name == name).unwrap_or_else(|| panic!("no {name}")).id;
-        let resized = report.resize(&pc.pc(), game, true, &Progress::default()).unwrap();
+        let resized = report.resize(&pc.pc(), game, true, None, &Progress::default()).unwrap();
         assert_eq!((resized.refused, resized.saved), (Some(why), 0), "{name}");
     }
 }
@@ -270,7 +270,7 @@ fn a_game_uninstalled_since_the_check_is_left_alone() {
     let pc = MadeUp::new();
     let game = pc.game();
     fs::remove_file(pc.folder.path().join(format!("{STEAM}/appmanifest_42.acf"))).unwrap();
-    assert_eq!(resize(&pc.pc(), &game, true, &Progress::default()).refused, Some(Unfit::Changed));
+    assert_eq!(resize(&pc.pc(), &game, true, None, &Progress::default()).refused, Some(Unfit::Changed));
 }
 
 #[test]
@@ -292,7 +292,7 @@ fn links_are_never_followed() {
     // The whole game is swapped for a link after the check.
     fs::rename(&game.path, game.path.with_file_name("Moved")).unwrap();
     link(&game.path, mine.parent().unwrap());
-    assert_eq!(resize(&pc.pc(), &game, true, &Progress::default()).refused, Some(Unfit::Changed));
+    assert_eq!(resize(&pc.pc(), &game, true, None, &Progress::default()).refused, Some(Unfit::Changed));
     assert!(!is_smaller(&mine), "a link in place of the game");
 }
 
@@ -307,6 +307,47 @@ fn a_running_game_is_left_alone() {
     game.kill().unwrap();
     game.wait().unwrap();
     refused.unwrap();
+}
+
+/// Making many games smaller takes a while, so it waits until somebody is done playing.
+#[test]
+fn with_patience_it_waits_until_games_are_closed() {
+    let pc = MadeUp::new();
+    let system = std::env::var_os("SystemRoot").unwrap();
+    let ping = Path::new(&system).join("System32/ping.exe");
+    let here = pc.game();
+    fs::copy(&ping, here.path.join("Trucks.exe")).unwrap();
+    // Another one that's on the list.
+    let other = pc.write("D/Other/Other.exe", b"").parent().unwrap().to_path_buf();
+    fs::copy(&ping, other.join("Other.exe")).unwrap();
+    for program in [here.path.join("Trucks.exe"), other.join("Other.exe")] {
+        let mut playing = Command::new(&program).args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+        let progress = Progress::default();
+        let (waited, resized) = std::thread::scope(|s| {
+            let job = s.spawn(|| resize(&pc.pc(), &here, true, Some(std::slice::from_ref(&other)), &progress));
+            std::thread::sleep(Duration::from_secs(3));
+            let waited = progress.waiting.load(Relaxed) && progress.files.load(Relaxed) == 0 && !job.is_finished();
+            playing.kill().unwrap();
+            playing.wait().unwrap();
+            (waited, job.join().unwrap())
+        });
+        assert!(waited, "{program:?}");
+        assert_ne!(resized.refused, Some(Unfit::Open));
+        assert!(!progress.waiting.load(Relaxed));
+        if can_shrink() {
+            assert!(resized.saved > 0 && resized.refused.is_none(), "{resized:?}");
+        }
+
+        // Stopping doesn't wait for the game.
+        let mut playing = Command::new(&program).args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+        let progress = Progress::default();
+        progress.cancel();
+        let before = pc.game().saved;
+        let resized = resize(&pc.pc(), &here, true, Some(std::slice::from_ref(&other)), &progress);
+        playing.kill().unwrap();
+        playing.wait().unwrap();
+        assert_eq!((resized.refused, resized.before, resized.saved), (None, before, before));
+    }
 }
 
 #[test]
@@ -397,11 +438,63 @@ fn stopping_leaves_every_file_whole() {
             }
             progress.cancel();
         });
-        resize(&pc.pc(), &game, true, &progress)
+        resize(&pc.pc(), &game, true, None, &progress)
     });
     assert!(resized.saved > 0, "what was done stays done");
     assert!(progress.files.load(Relaxed) < 62, "it stopped");
     assert!(pc.everything() == before);
+}
+
+#[test]
+fn a_pause_waits_between_two_files() {
+    if !can_shrink() {
+        return;
+    }
+    let pc = MadeUp::new();
+    for i in 0..60 {
+        pc.write_game(&format!("data/part{i}.pak"), &soft(MB, 20 + i));
+    }
+    let before = pc.everything();
+    let game = pc.game();
+    let progress = Progress::default();
+    let resized = std::thread::scope(|s| {
+        s.spawn(|| {
+            while progress.files.load(Relaxed) == 0 {
+                std::hint::spin_loop();
+            }
+            progress.pause(true);
+            // What was being worked on gets finished.
+            std::thread::sleep(Duration::from_secs(1));
+            let done = progress.files.load(Relaxed);
+            std::thread::sleep(Duration::from_secs(1));
+            let still = progress.files.load(Relaxed);
+            // Goes on before it can fail, or the other side would wait for ever.
+            progress.pause(false);
+            assert_eq!(done, still, "nothing happens meanwhile");
+            assert!(done < 62, "it paused");
+        });
+        resize(&pc.pc(), &game, true, None, &progress)
+    });
+    assert_eq!((resized.refused, resized.failed, progress.files.load(Relaxed)), (None, 0, 62), "it finished: {resized:?}");
+    assert!(pc.everything() == before);
+}
+
+/// An update brings its files at full size.
+#[test]
+fn only_what_an_update_brought_is_counted_and_done_again() {
+    if !can_shrink() {
+        return;
+    }
+    let pc = MadeUp::new();
+    let first = pc.resize(true).saved;
+    let new = pc.write_game("data/update.pak", &soft(20 * MB, 30));
+    let look = pc.look();
+    assert_eq!(look.saved, first);
+    assert!(look.could > 4 * MB as u64 && look.could < 20 * MB as u64, "{look:?}");
+    let again = pc.resize(true);
+    assert_eq!(again.before, first);
+    assert!(again.saved > first && is_smaller(&new), "{again:?}");
+    assert!(pc.look().could < look.could / 10);
 }
 
 /// Not a test of its own: the next one runs it as a program that's ended halfway.
@@ -412,7 +505,7 @@ fn shrinks_until_it_is_ended() {
     let pc = Pc::pretend(Path::new(&folder));
     let game = check(&pc, &Progress::default()).unwrap().games.remove(0);
     println!("started");
-    resize(&pc, &game, true, &Progress::default());
+    resize(&pc, &game, true, None, &Progress::default());
 }
 
 #[test]

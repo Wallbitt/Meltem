@@ -8,6 +8,8 @@ import { fullSoon } from "./free-space.js";
 import { freedShort } from "./freed.js";
 import { count, rich, seconds, size, t } from "./i18n.js";
 import { grewShort } from "./grew.js";
+import { libraryCard } from "./library.js";
+import { leftNote } from "./moving.js";
 import { problemLine, showReport } from "./problems.js";
 import { askForRoom } from "./room.js";
 import { scene } from "./scene.js";
@@ -81,7 +83,9 @@ export function overview() {
     hero(all),
     h("div", { className: `sheet ${state.fresh ? "fresh" : ""}` },
       crashNote(),
+      leftNote(),
       updateNote(),
+      libraryCard("home"),
       problemLine(state.problem),
       state.drives.length === 0 ? state.problem === null && h("p", { className: "problem", role: "alert" }, t("problems.noDrives"))
         : state.full ? splitDrives(r) : plainDrives(state.drives),

@@ -218,7 +218,10 @@ impl Map {
     /// Sizes up folders again, after something in them was cleared.
     pub fn look_again(&mut self, paths: &[PathBuf]) {
         for path in paths {
+            // A game that moved left a link behind. What that leads to is on another drive.
+            let is_link = std::fs::symlink_metadata(path).is_ok_and(|meta| scan::is_link(&meta));
             let now = match std::fs::read_dir(path) {
+                Ok(_) if is_link => Dir::default(),
                 Ok(_) => scan::deep(|| scan::measure(path)),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Dir::default(),
                 // Nobody knows, so what was seen last stands.

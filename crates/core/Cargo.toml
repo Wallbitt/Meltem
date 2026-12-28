@@ -40,6 +40,10 @@ name = "real_programs"
 required-features = ["pretend"]
 
 [[test]]
+name = "moving"
+required-features = ["pretend"]
+
+[[test]]
 name = "shrinking"
 required-features = ["pretend"]
 

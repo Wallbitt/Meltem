@@ -205,6 +205,36 @@ fieldset {
   font-size: 0.875rem;
 }
 
+.window ol {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0 0 0 1.4rem;
+}
+
+/* How full two drives are now and after a move. */
+.after {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto auto auto;
+  gap: 0.5rem 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 0.8rem;
+  background: var(--card);
+  list-style: none;
+}
+
+.after li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+@media (width < 32rem) {
+  .after li > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 .gain {
   font-size: 1.25rem;
   font-weight: 700;
@@ -1966,7 +1996,7 @@ details > .answers {
 
 .rows > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(11rem, 1fr) auto auto;
   align-items: start;
   gap: 0.25rem 1.25rem;
   padding: 0.75rem 0;
@@ -2397,6 +2427,18 @@ details h3 {
   }
 }
 
+/* Next to three long buttons, a name would have no room. */
+@container (max-width: 74em) {
+  .rows > li:has(> .row-action > :nth-child(3)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > .row-action {
+      grid-column: 1 / -1;
+      justify-content: start;
+    }
+  }
+}
+
 @container (max-width: 46em) {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2548,6 +2590,174 @@ details h3 {
 
   .opener .chevron {
     margin-left: auto;
+  }
+}
+
+/* All games smaller at once */
+
+.library > .tiny {
+  flex: none;
+  width: 6rem;
+}
+
+.tiny-ghost {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.3;
+  stroke-dasharray: 3 2.5;
+}
+
+.tiny-wall {
+  fill: light-dark(#ffffff, #c9d6ee);
+  stroke: light-dark(#a9bfdb, #c9d6ee);
+}
+
+.tiny-roof {
+  fill: var(--roof);
+}
+
+.library-spot:empty {
+  display: none;
+}
+
+.library > div:not(.buttons) {
+  flex: 1 1 16rem;
+}
+
+.library-page h1 .count {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.street {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: clamp(0.4rem, 1.6cqw, 1.4rem);
+  height: 19rem;
+  padding: 2.4rem clamp(0.75rem, 3cqw, 2.25rem) 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: linear-gradient(light-dark(#9dcdf1, #16315f), light-dark(#dceefb, #28508c) calc(100% - 2.75rem), var(--sea-2) calc(100% - 2.75rem));
+  color: light-dark(#0b2142, #ffffff);
+}
+
+.lot {
+  display: grid;
+  flex: 0 1 9rem;
+  grid-template-rows: minmax(0, 1fr) 2.75rem;
+  height: 100%;
+}
+
+.lot-room {
+  position: relative;
+}
+
+.ghost,
+.low {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.ghost {
+  border: 2px dashed light-dark(#1757b4, #a9c8f5);
+  border-bottom: 0;
+  text-align: center;
+}
+
+.ghost b {
+  position: absolute;
+  inset: -1.75rem -1rem auto;
+  white-space: nowrap;
+}
+
+.low {
+  background: var(--wall);
+  box-shadow: inset -0.6rem 0 var(--shade);
+  transition: height 0.5s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.low i {
+  position: absolute;
+  inset: 0 -0.3rem auto;
+  height: 0.65rem;
+  border-radius: 2px;
+  background: light-dark(#1757b4, #7db4ff);
+}
+
+.lot-door {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(1.7rem, 34%);
+  fill: var(--door);
+  translate: -65% 0;
+}
+
+.lot-name {
+  color: #ffffff;
+  padding-top: 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.lot.leave :is(.ghost, .ghost b) {
+  border-color: transparent;
+  color: transparent;
+}
+
+.lot.leave .low {
+  opacity: 0.55;
+}
+
+.busy .low {
+  transition: none;
+}
+
+.busy .low i {
+  background: var(--lava);
+}
+
+.waits .low {
+  opacity: 0.8;
+}
+
+.under-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.under-bar .now {
+  font-weight: 600;
+}
+
+[data-theme="contrast"] .street {
+  border: 1px solid #ffffff;
+  background: #000000;
+}
+
+@container (max-width: 46em) {
+  .street {
+    padding-inline: 0.6rem;
+  }
+
+  .ghost b {
+    font-size: 0.8125rem;
+  }
+
+  .lot-name {
+    font-size: 0.75rem;
+  }
+
+  /* More than five don't fit. */
+  .lot:nth-child(1):nth-last-child(n + 6) ~ .lot:nth-child(n + 6) {
+    display: none;
   }
 }
 
@@ -2832,7 +3042,9 @@ details[open]::details-content {
   .small-window,
   .logo,
   .hero,
-  .coast {
+  .coast,
+  .street,
+  .tiny {
     forced-color-adjust: none;
   }
 

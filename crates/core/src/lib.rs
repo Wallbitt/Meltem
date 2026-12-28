@@ -1,8 +1,8 @@
 //! Finds what is using disk space, works out what it is, clears the parts that come back
-//! by themselves, and makes games smaller.
+//! by themselves, makes games smaller and moves them to other drives.
 //!
-//! Only `clear` deletes anything, and only `shrink` changes how files are stored. Everything
-//! else just reads.
+//! Only `clear` deletes anything, and `moving` a copy it compared with another. Only `shrink`
+//! changes how files are stored. Everything else just reads.
 
 pub mod apps;
 pub mod clear;
@@ -13,6 +13,7 @@ pub mod launchers;
 pub mod map;
 #[cfg(any(windows, test))]
 mod msi;
+pub mod moving;
 pub mod names;
 pub mod pc;
 pub mod places;
@@ -28,6 +29,7 @@ use clear::{Cleared, Refused};
 use games::Game;
 use known::How;
 use map::Map;
+use moving::Moved;
 use pc::{Drive, Pc};
 use rules::{Finding, Verdict};
 use scan::{Dir, Progress};
@@ -106,14 +108,32 @@ impl Report {
     }
 
     /// Makes a game smaller, or big again, and brings the report up to date.
-    /// `None` if there's no game with this number.
-    pub fn resize(&mut self, pc: &Pc, game: usize, smaller: bool, progress: &Progress) -> Option<Resized> {
+    /// `None` if there's no game with this number. With `others`, it waits while this game or one with
+    /// these numbers is being played, instead of stopping.
+    pub fn resize(&mut self, pc: &Pc, game: usize, smaller: bool, others: Option<&[usize]>, progress: &Progress) -> Option<Resized> {
+        let folders: Option<Vec<PathBuf>> =
+            others.map(|ids| self.games.iter().filter(|g| ids.contains(&g.id)).map(|g| g.path.clone()).collect());
         let game = self.games.iter_mut().find(|g| g.id == game)?;
-        let resized = shrink::resize(pc, game, smaller, progress);
+        let resized = shrink::resize(pc, game, smaller, folders.as_deref(), progress);
         game.size = (game.size + game.saved).saturating_sub(resized.saved);
         game.saved = resized.saved;
         self.refresh_drives(pc);
         Some(resized)
+    }
+
+    /// Moves a game to the drive with this number and brings the report up to date. `note` is a file of the app's own.
+    /// `None` if there's no such game or drive.
+    pub fn move_game(&mut self, pc: &Pc, game: usize, drive: usize, note: &Path, progress: &Progress) -> Option<Moved> {
+        let drive = self.drives.get(drive)?.path.clone();
+        let game = self.games.iter_mut().find(|g| g.id == game)?;
+        let moved = moving::move_to(pc, game, &drive, note, progress);
+        if let Some(to) = &moved.to {
+            game.path = to.clone();
+            // The copy is at its full size.
+            (game.size, game.saved) = (game.size + game.saved, 0);
+        }
+        self.refresh_drives(pc);
+        Some(moved)
     }
 
     /// Sizes up one finding again, after somebody cleared it in the program itself. Only looks.
@@ -164,7 +184,7 @@ impl Report {
 
     /// Looks how much is free now. Every drive keeps its place in the list, because the map counts by it. One that
     /// was plugged in since comes last, and nobody has looked at it yet.
-    fn refresh_drives(&mut self, pc: &Pc) {
+    pub fn refresh_drives(&mut self, pc: &Pc) {
         for now in pc.drives_now() {
             if let Some(drive) = self.drives.iter_mut().find(|d| d.path == now.path) {
                 *drive = now;

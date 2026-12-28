@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,8 @@ import { startUpdates } from "./update-server.mjs";
 
 const exe = fileURLToPath(new URL("../target/debug/spare-room.exe", import.meta.url));
 const shots = process.argv[2];
-const temp = mkdtempSync(join(tmpdir(), "spare-room-test-"));
+// Without short names in it, as the app itself writes paths.
+const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "spare-room-test-")));
 const pc = join(temp, "pc");
 const PORT = 9337;
 const MB = 2 ** 20;
@@ -331,6 +332,28 @@ try {
   assert.equal((await invoke("look_at_game", { game: 0, finishedAt: checkedAt - 1 })).error, "notListed");
   step(`makes a game smaller and big again, and its files stay the same (120 MB in ${took} ms)`);
 
+  // All games at once, from the card to the last page.
+  await checkGames();
+  await until("document.querySelector('#library-games')", "what all games could give");
+  await js("document.querySelector('#library-games').click()");
+  await until("document.querySelector('#start:not(:disabled)')", "the list of games");
+  await shot("4-library");
+  await js("document.querySelector('#start').click()");
+  await until("document.querySelector('#done')", "all games to be smaller");
+  await shot("4-library-done");
+  assert(readFileSync(world).equals(pattern), "the same inside");
+  await js("document.querySelector('#to-games').click()");
+  assert.match(await js(`return ${truckers}.innerText`), /smaller than normal/);
+  await checkGames();
+  await wait(1500);
+  assert.equal(await js("return document.querySelectorAll('.library').length"), 0, "nothing more to do");
+  // An update brings files at full size.
+  writeFileSync(world, pattern);
+  await checkGames();
+  await until("/grew/i.test(document.querySelector('.library')?.innerText)", "the game that grew back");
+  await js("localStorage.removeItem('smaller')");
+  step("makes all games smaller at once, and offers one that grew back again");
+
   // The plan tries a sample by itself, and a game that's uninstalled leaves without a new check.
   await checkGames();
   await js("document.querySelector('#nav-room').click(); const need = document.querySelector('#need'); need.value = 99999; need.dispatchEvent(new Event('input'))");
@@ -367,6 +390,24 @@ try {
   const image = "[...document.querySelectorAll('.rows > li')].find(e => /SkyIslands/.test(e.innerText)).querySelector('.picture img')";
   await until(`${image}?.naturalWidth >= 32`, "the game's own icon");
   await shot("4-icons");
+
+  // To the other drive and back. The made-up drives are too small for the button, so this goes the way it does after it.
+  const inside = readFileSync(join(islands, "SkyIslands.exe"));
+  const moveTo = (letter) => js(`const api = await import('/api.js');
+    const report = await api.check(false, [], 7);
+    const game = report.games.find((g) => g.name === 'SkyIslands');
+    const drive = report.drives.findIndex((d) => d.path.endsWith('${letter}'));
+    return (await api.moveGame(game.id, drive, report)).result`);
+  assert.deepEqual(await moveTo("C"), { refused: null, isStopped: false, left: 0 });
+  assert(lstatSync(islands).isSymbolicLink(), "a link stays");
+  assert(!lstatSync(join(pc, "C/Games/SkyIslands")).isSymbolicLink());
+  assert(readFileSync(join(islands, "SkyIslands.exe")).equals(inside), "found through the link");
+  assert.deepEqual(await moveTo("D"), { refused: null, isStopped: false, left: 0 });
+  assert(!lstatSync(islands).isSymbolicLink() && readFileSync(join(islands, "SkyIslands.exe")).equals(inside), "back without a link");
+  assert.deepEqual(readdirSync(join(pc, "C/Games")), []);
+  assert.equal((await invoke("move_game", { game: 0, drive: 99, finishedAt: 1 })).error, "notListed");
+  step("moves a game to another drive and back");
+  await checkGames();
   output = "";
   await js("[...document.querySelectorAll('.row-action button')].find(e => e.getAttribute('aria-label') === 'Uninstall SkyIslands').click()");
   await wait(300);
@@ -609,8 +650,17 @@ try {
   const { scale } = savedPlace();
   const own = { x: 40, y: 30, width: Math.round(900 * scale), height: Math.round(640 * scale), scale, maximised: false };
   writeFileSync(join(data, "crashed"), "");
+  // As if the PC had gone off while a game was being copied.
+  const game = put("D/Epic/Half/game.pak", 5);
+  const copy = put("C/Games/Half.meltem-new/game.pak", 2);
+  const from = dirname(game);
+  writeFileSync(join(data, "moving.json"), JSON.stringify({ name: "Half", from, old: `${from}.meltem-old`, new: dirname(copy), to: join(pc, "C/Games/Half"), place: from }));
   await startAt(own);
-  assert.match(await js("return document.querySelector('.news').innerText"), /stopped by itself/);
+  assert.match(await js("return document.querySelector('#page').innerText"), /Moving Half was cut off/);
+  await js("document.querySelector('#move-left').click()");
+  await until("!document.querySelector('#move-left')", "the unfinished copy to go");
+  assert(existsSync(game) && !existsSync(dirname(copy)) && !existsSync(join(data, "moving.json")));
+  assert.match(await js("return document.querySelector('#page').innerText"), /stopped by itself/);
   assert(!existsSync(join(data, "crashed")), "it says so only once");
   await js("document.querySelector('#window-maximise').click()");
   await until("innerWidth > 910", "the window to grow");

@@ -61,6 +61,8 @@ pub struct Look {
     pub saved: u64,
     /// About how much smaller it could still get, going by a sample.
     pub could: u64,
+    /// About how many seconds that takes, going by the same sample.
+    pub seconds: u64,
     /// Why it can't get smaller, if so. It can still be made big again.
     pub refused: Option<Unfit>,
 }
@@ -147,7 +149,7 @@ impl Contents {
     }
 
     fn is_running(&self, folder: &Path) -> bool {
-        is_program_in(folder, &self.programs)
+        is_program_in(&[folder], &self.programs)
     }
 }
 
@@ -157,7 +159,7 @@ fn stays(kind: &str) -> bool {
 }
 
 /// Names that protection against cheating uses. Games have no other reason to bring a driver.
-fn is_anti_cheat(name: &str) -> bool {
+pub(crate) fn is_anti_cheat(name: &str) -> bool {
     ["anticheat", "anti-cheat", "battleye", "gameguard", "nprotect", "xigncode", "punkbuster", "mhyprot", "faceit"]
         .iter()
         .any(|known| name.contains(known))
@@ -182,27 +184,39 @@ pub fn saved_in(game: &Path, dir: &Dir) -> u64 {
 pub fn look(pc: &Pc, game: &Game, progress: &Progress) -> Look {
     let (_held, contents) = match open_up(pc, game) {
         Ok(opened) => opened,
-        Err(why) => return Look { size: game.size, saved: game.saved, refused: Some(why), could: 0 },
+        Err(why) => return Look { size: game.size, saved: game.saved, refused: Some(why), ..Look::default() },
     };
     let saved = contents.saved();
     let refused = why_not(game, &contents, true);
+    let (could, seconds) = if refused.is_none() { estimate(&contents, progress) } else { (0, 0) };
     Look {
         size: (game.size + game.saved).saturating_sub(saved),
         saved,
-        could: if refused.is_none() { estimate(&contents, progress) } else { 0 },
+        could,
+        seconds,
         refused,
     }
 }
 
-/// Makes a game smaller, or big again. `progress` counts what's done so far and can stop it
+/// Makes a game smaller, or big again. `progress` counts what's done so far and can stop or pause it
 /// between two files. Everything it did until then stays done.
-pub fn resize(pc: &Pc, game: &Game, smaller: bool, progress: &Progress) -> Resized {
+///
+/// It stops when the game is started. With `patience` for some folders with games it waits instead,
+/// for as long as this game or one of those is open.
+pub fn resize(pc: &Pc, game: &Game, smaller: bool, patience: Option<&[PathBuf]>, progress: &Progress) -> Resized {
     let refuse = |saved, why| Resized { before: saved, saved, refused: Some(why), ..Resized::default() };
+    let folders: Vec<&Path> = std::iter::once(&game.path).chain(patience.unwrap_or_default()).map(PathBuf::as_path).collect();
+    if patience.is_some() {
+        wait_for(&folders, &HashSet::new(), progress);
+    }
     let (_held, contents) = match open_up(pc, game) {
         Ok(opened) => opened,
         Err(why) => return refuse(game.saved, why),
     };
     let before = contents.saved();
+    if progress.cancelled() {
+        return Resized { before, saved: before, ..Resized::default() };
+    }
     if let Some(why) = why_not(game, &contents, smaller) {
         return refuse(before, why);
     }
@@ -215,6 +229,8 @@ pub fn resize(pc: &Pc, game: &Game, smaller: bool, progress: &Progress) -> Resiz
         smaller,
         progress,
         folder: &game.path,
+        folders,
+        waits: patience.is_some(),
         contents: &contents,
         todo,
         next: AtomicUsize::new(0),
@@ -222,13 +238,25 @@ pub fn resize(pc: &Pc, game: &Game, smaller: bool, progress: &Progress) -> Resiz
         looked: Mutex::new(Instant::now()),
         result: Mutex::default(),
     };
-    // Few at a time, so the PC stays usable.
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4);
-    std::thread::scope(|s| (0..workers).for_each(|_| drop(s.spawn(|| job.work()))));
+    std::thread::scope(|s| (0..workers()).for_each(|_| drop(s.spawn(|| job.work()))));
 
     let result = job.result.into_inner().unwrap_or_else(PoisonError::into_inner);
     // Measured, not assumed.
     Resized { before, saved: Contents::of(&game.path).saved(), ..result }
+}
+
+/// Returns once no program from these folders is running, or when it's cancelled.
+fn wait_for(folders: &[&Path], programs: &HashSet<String>, progress: &Progress) {
+    while !progress.cancelled() && is_program_in(folders, programs) {
+        progress.waiting.store(true, Relaxed);
+        std::thread::sleep(LOOK_EVERY);
+    }
+    progress.waiting.store(false, Relaxed);
+}
+
+/// Few at a time, so the PC stays usable.
+fn workers() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4)
 }
 
 /// Looks the game up again and holds on to its folder, so nobody can put a link in its place.
@@ -280,6 +308,9 @@ struct Job<'a> {
     smaller: bool,
     progress: &'a Progress,
     folder: &'a Path,
+    /// Folders whose programs mustn't run meanwhile, and whether it waits or stops if they do.
+    folders: Vec<&'a Path>,
+    waits: bool,
     contents: &'a Contents,
     todo: Vec<&'a Entry>,
     next: AtomicUsize,
@@ -292,7 +323,11 @@ struct Job<'a> {
 
 impl Job<'_> {
     fn work(&self) {
-        while !self.progress.cancelled() && !self.was_started() {
+        loop {
+            self.progress.wait_while_paused();
+            if self.progress.cancelled() || self.was_started() {
+                return;
+            }
             let Some(file) = self.todo.get(self.next.fetch_add(1, Relaxed)) else { return };
             self.one(file);
             self.progress.files.fetch_add(1, Relaxed);
@@ -320,7 +355,10 @@ impl Job<'_> {
     fn was_started(&self) -> bool {
         let mut looked = self.looked.lock().unwrap_or_else(PoisonError::into_inner);
         if looked.elapsed() >= LOOK_EVERY {
-            if self.contents.is_running(self.folder) {
+            if self.waits {
+                // The others wait for this one to be done looking.
+                wait_for(&self.folders, &self.contents.programs, self.progress);
+            } else if self.contents.is_running(self.folder) {
                 self.note(|r| r.refused = Some(Unfit::Open));
             }
             *looked = Instant::now();
@@ -348,21 +386,25 @@ impl Job<'_> {
     }
 }
 
-/// Packs small samples from all over the game in memory, the same way Windows would.
-fn estimate(contents: &Contents, progress: &Progress) -> u64 {
+/// Packs small samples from all over the game in memory, the same way Windows would. Returns how many
+/// bytes that would give for the whole game, and about how many seconds it would take.
+fn estimate(contents: &Contents, progress: &Progress) -> (u64, u64) {
     const SAMPLES: u64 = 400;
     const SAMPLE: u64 = 64 * 1024;
+    /// Bytes a second that any drive reads from one big file. Jumping around for samples is slower.
+    const SLOWEST: f64 = 80e6;
     let files: Vec<&Entry> = contents.files.iter().filter(|f| f.saved() == 0).collect();
     let total: u64 = files.iter().map(|f| f.size).sum();
-    let Some(packer) = windows::Packer::new() else { return 0 };
+    let Some(packer) = windows::Packer::new() else { return (0, 0) };
     let samples = SAMPLES.min(total / SAMPLE);
     let (mut read, mut packed) = (0, 0);
+    let (mut reading, mut packing) = (Duration::ZERO, Duration::ZERO);
     let mut buffer = vec![0; SAMPLE as usize];
     // The files as one long row, with the samples evenly spread over it.
     let (mut at, mut start) = (0, 0);
     for i in 0..samples {
         if progress.cancelled() {
-            return 0;
+            return (0, 0);
         }
         let wanted = total / samples * i;
         while wanted >= start + files[at].size {
@@ -370,12 +412,22 @@ fn estimate(contents: &Contents, progress: &Progress) -> u64 {
             at += 1;
         }
         let from = (wanted - start).min(files[at].size - SAMPLE) / SAMPLE * SAMPLE;
+        let started = Instant::now();
         if windows::read(&files[at].path, from, &mut buffer).is_ok() {
             read += SAMPLE;
+            reading += started.elapsed();
+            let started = Instant::now();
             packed += packer.size_of(&buffer);
+            packing += started.elapsed();
         }
     }
-    if read == 0 { 0 } else { (total as f64 * (1.0 - packed as f64 / read as f64)) as u64 }
+    if read == 0 {
+        return (0, 0);
+    }
+    let (total, read) = (total as f64, read as f64);
+    // What was read is written again, only less of it.
+    let each = (reading.as_secs_f64() / read).min(1.0 / SLOWEST) * (1.0 + packed as f64 / read) + packing.as_secs_f64() / read / workers() as f64;
+    ((total * (1.0 - packed as f64 / read)) as u64, (total * each) as u64)
 }
 
 #[cfg(windows)]
