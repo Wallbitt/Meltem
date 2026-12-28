@@ -383,6 +383,13 @@ export default {
     shared: "{name}: {size} belegen weiter Platz, weil ein anderer Ordner dieselben Dateien benutzt.",
   },
 
+  eruption: {
+    smoke: "Bumm! {size} sind in Rauch aufgegangen.",
+    ash: "{size} sind jetzt Asche.",
+    pressure: "Der Druck ist raus: {size} weniger.",
+    score: "Lava 1, Müll 0. {size} weg.",
+  },
+
   report: {
     button: "Bericht kopieren",
     title: "Fehlerbericht",

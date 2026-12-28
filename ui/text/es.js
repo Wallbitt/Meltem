@@ -383,6 +383,13 @@ export default {
     shared: "{name}: {size} siguen ocupando espacio, porque otra carpeta usa los mismos archivos.",
   },
 
+  eruption: {
+    smoke: "¡Bum! {size} se han hecho humo.",
+    ash: "{size} reducidos a cenizas.",
+    pressure: "Adiós a la presión: {size} menos.",
+    score: "Lava 1, basura 0. {size} menos.",
+  },
+
   report: {
     button: "Copiar informe",
     title: "Informe de errores",

@@ -212,6 +212,8 @@ try {
   await until("document.querySelector('dialog .stayed') && /You got back 221 MB/.test(document.querySelector('dialog h2').textContent)", "the result");
   const result = await js("return document.querySelector('dialog').innerText");
   assert.match(result, /Google Chrome.*close it first/);
+  // The volcano plays over the result, if this Windows lets things move, and leaves by itself.
+  await until("!document.querySelector('.eruption')", "the lava to be gone");
   await shot("4-result");
   assert.deepEqual(goes.filter(existsSync), []);
   assert([...chromeCache, ...stays].every(existsSync));

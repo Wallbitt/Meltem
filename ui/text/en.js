@@ -386,6 +386,13 @@ export default {
     shared: "{name}: {size} still takes up space, because another folder uses the same files.",
   },
 
+  eruption: {
+    smoke: "Boom! {size} went up in smoke.",
+    ash: "{size} turned to ash.",
+    pressure: "The pressure is off: {size} gone.",
+    score: "Lava 1, junk 0. {size} gone.",
+  },
+
   report: {
     button: "Copy report",
     title: "Error report",

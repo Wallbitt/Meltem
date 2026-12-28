@@ -14,6 +14,10 @@ import { scene } from "./scene.js";
 import { app, lists, state, total } from "./store.js";
 import { updateNote } from "./updates.js";
 
+const GB = 2 ** 30;
+/** The more there is to clear, the livelier the volcano. */
+const pressure = (safe) => [GB / 2, 3 * GB, 10 * GB].filter((least) => safe >= least).length;
+
 function hero(all) {
   const ready = state.drives.length > 0;
   const buttons = h("div", { className: "hero-buttons" },
@@ -34,7 +38,7 @@ function hero(all) {
     }
     return [h("h1", { tabIndex: -1 }, t("home.ask")), h("p", {}, t("app.promise")), askForRoom({ isMain: true }), h("p", {}, t("home.or")), buttons];
   };
-  return h("section", { className: `hero ${state.job ? "working" : ""}` }, scene(), h("div", { className: "hero-words" }, words()));
+  return h("section", { className: `hero ${state.job ? "working" : ""} ${state.fresh ? "fresh" : ""}` }, scene(pressure(safe)), h("div", { className: "hero-words" }, words()));
 }
 
 function ways() {

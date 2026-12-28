@@ -384,6 +384,13 @@ export default {
     shared: "{name} : {size} occupent encore de la place, car un autre dossier utilise les mêmes fichiers.",
   },
 
+  eruption: {
+    smoke: "Boum ! {size} partis en fumée.",
+    ash: "{size} réduits en cendres.",
+    pressure: "La pression est retombée : {size} de moins.",
+    score: "Lave 1, déchets 0. {size} de moins.",
+  },
+
   report: {
     button: "Copier le rapport",
     title: "Rapport d'erreurs",

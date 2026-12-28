@@ -7,6 +7,7 @@ import * as freedSoFar from "./freed.js";
 import * as history from "./history.js";
 import { has, size, t } from "./i18n.js";
 import { driveName } from "./drives.js";
+import { erupt } from "./eruption.js";
 import { shareOn } from "./plan.js";
 import { problemText, reportFor } from "./problems.js";
 import { logo } from "./scene.js";
@@ -130,6 +131,7 @@ function askAndClear(report, findings) {
         button(t("app.close"), close, { className: "primary" })),
     );
     heading.focus();
+    if (freed >= REPORT_FROM) erupt(freed);
   }
 
   function failed(problem) {

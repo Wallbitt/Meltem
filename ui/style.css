@@ -41,6 +41,14 @@
   --door: light-dark(#1757b4, #ffd27a);
   --spoke: light-dark(#0b3570, #0c1d40);
   --sun: light-dark(#fff3c4, #f4f1dc);
+  --cone: light-dark(#34629c, #223a6b);
+  --cone-light: light-dark(#4474b0, #2c477c);
+  --cone-shade: light-dark(#294f84, #1a2d56);
+  --cone-dark: light-dark(#1f406f, #132245);
+  --smoke: light-dark(#c3d4ea, #4a5d86);
+  --smoke-light: light-dark(#eef4fb, #667aa5);
+  --lava: #ff6a1f;
+  --glow: #ffd166;
 }
 
 [data-theme="light"] {
@@ -2274,6 +2282,119 @@ details h3 {
   height: 4rem;
 }
 
+/* The volcano, and the lava over the whole window once something was cleared */
+
+.cone {
+  fill: var(--cone);
+}
+
+.cone-shade {
+  fill: var(--cone-shade);
+}
+
+.cone-light {
+  fill: var(--cone-light);
+}
+
+.cone-dark {
+  fill: var(--cone-dark);
+}
+
+.smoke {
+  fill: var(--smoke);
+}
+
+.smoke-light {
+  fill: var(--smoke-light);
+}
+
+.heat-1 {
+  stop-color: #ff9a3d;
+  stop-opacity: 0.75;
+}
+
+.heat-2 {
+  stop-color: #ff9a3d;
+  stop-opacity: 0;
+}
+
+:is(.level-0, .level-1) .heat {
+  display: none;
+}
+
+.glow {
+  fill: var(--cone-shade);
+}
+
+.level-0 .smoke,
+:is(.level-0, .level-1) .lava,
+.level-2 .more {
+  display: none;
+}
+
+.level-1 .glow {
+  fill: var(--lava);
+}
+
+:is(.level-2, .level-3) .glow {
+  fill: var(--glow);
+}
+
+.melt {
+  fill: var(--lava);
+}
+
+.crust {
+  fill: #9c2410;
+}
+
+.plate {
+  fill: #7a1a0d;
+}
+
+.core {
+  fill: none;
+  stroke: var(--glow);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.eruption {
+  position: fixed;
+  z-index: 25;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  cursor: pointer;
+
+  & canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  & p {
+    position: relative;
+    max-width: 24ch;
+    margin: auto;
+    padding: 1.5rem;
+    color: #ffffff;
+    font-size: min(3rem, 11vmin);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    text-shadow: 0 0 0.5em rgb(30 4 2 / 0.9), 0 0.06em 0.12em rgb(30 4 2 / 0.8);
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+}
+
+[data-colors="none"] .eruption {
+  filter: grayscale(1);
+}
+
 @container (max-width: 74em) {
   .wind {
     display: none;
@@ -2492,6 +2613,36 @@ details h3 {
   }
 }
 
+@keyframes puff {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.3);
+  }
+}
+
+@keyframes run-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@keyframes shake {
+  25% {
+    translate: -4px 2px;
+  }
+
+  75% {
+    translate: 4px -2px;
+  }
+}
+
+@keyframes burst {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
 @keyframes grow {
   from {
     clip-path: inset(0 100% 0 0);
@@ -2558,6 +2709,36 @@ input[type="checkbox"]::after {
 .working .wind path {
   stroke-dasharray: 80 20;
   animation: blow 1.8s linear infinite;
+}
+
+.fresh .smoke g {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: puff 900ms ease-out backwards;
+
+  &:nth-child(2) {
+    animation-delay: 200ms;
+  }
+
+  &:nth-child(3) {
+    animation-delay: 400ms;
+  }
+
+  &:nth-child(4) {
+    animation-delay: 600ms;
+  }
+}
+
+.fresh .lava {
+  animation: run-down 1.6s ease-in backwards;
+}
+
+body:has(.eruption) #app {
+  animation: shake 180ms linear 3 200ms;
+}
+
+.eruption p {
+  animation: burst 350ms cubic-bezier(0.2, 1.4, 0.4, 1) 1.6s backwards, fade 300ms ease-in 3.2s reverse forwards;
 }
 
 .well-done .logo-wheel {
