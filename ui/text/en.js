@@ -450,6 +450,8 @@ export default {
     notYet: "{size} of it couldn't be removed. A program may be using it. Try again later.",
     tidy: "Remove the copy",
     again: "Try again",
+    tight: "It takes {size}, and {keep} should stay free on the other drive, or that one is full next.",
+    missing: "{drive} – {free} free, {missing} too little",
     why: {
       notThis: "Its launcher may not cope with a game in another place, so Meltem leaves it alone.",
       antiCheat: "It comes with protection against cheating, which may not like a signpost. Meltem leaves such games where they are.",

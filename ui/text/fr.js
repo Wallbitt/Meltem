@@ -448,6 +448,8 @@ export default {
     notYet: "{size} n'ont pas pu être supprimés. Un programme les utilise peut-être. Réessayez plus tard.",
     tidy: "Supprimer la copie",
     again: "Réessayer",
+    tight: "Il prend {size}, et {keep} doivent rester libres sur l'autre disque, sinon c'est lui qui sera plein.",
+    missing: "{drive} – {free} libres, il manque {missing}",
     why: {
       notThis: "Son lanceur risque de ne pas le trouver ailleurs, alors Meltem n'y touche pas.",
       antiCheat: "Il contient une protection contre la triche, qui pourrait ne pas aimer un panneau. Meltem laisse ces jeux où ils sont.",

@@ -447,6 +447,8 @@ export default {
     notYet: "{size} no se pudieron quitar. Puede que los use algún programa. Vuelve a intentarlo más tarde.",
     tidy: "Quitar la copia",
     again: "Volver a intentarlo",
+    tight: "Ocupa {size}, y en la otra unidad deben quedar {keep} libres, o será la próxima en llenarse.",
+    missing: "{drive} – {free} libres, faltan {missing}",
     why: {
       notThis: "Puede que su programa no lo encuentre en otro sitio, así que Meltem no lo toca.",
       antiCheat: "Trae una protección contra trampas a la que puede no gustarle una señal. Meltem deja esos juegos donde están.",

@@ -25,15 +25,41 @@ const driveOf = (game) => state.report.drives.find((d) => isOn(d, game.path));
 const fullSize = (game) => game.size + game.saved;
 const drivesFor = (game) => state.report.drives.filter((d) => !isOn(d, game.path) && d.free - fullSize(game) >= KEEP_FREE);
 
-/** The button for a game, or null if it has to stay or there's nowhere to go. */
+/** The button for a game, or null if there's no other drive. If the game has to stay, the window says why. */
 export function moveButton(game) {
-  // The launchers whose games may get smaller are the ones that don't mind this either.
-  if (!mayShrink(game) || state.leftByMove || whyNot(game, state.report) === "antiCheat" || !driveOf(game) || !drivesFor(game).length) return null;
+  if (state.report.drives.every((d) => isOn(d, game.path)) || !driveOf(game)) return null;
   const id = `move-${game.id}`;
   return button(t("moving.button"), async () => {
-    await askAndMove(game);
+    await (staysFor(game) ? sayWhy(game) : askAndMove(game));
     app.redraw(id);
   }, { id, "aria-label": t("moving.named", { name: game.name }) });
+}
+
+/** Why it can't even start, or null. The engine looks again more closely. */
+function staysFor(game) {
+  // Steam moves its own games, so only the room matters.
+  if (game.launcher !== "steam") {
+    if (state.leftByMove) return "unfinished";
+    // The launchers whose games may get smaller are the ones that don't mind this either.
+    const why = whyNot(game, state.report);
+    if (["noLauncher", "antiCheat"].includes(why)) return why;
+    if (!mayShrink(game)) return "notThis";
+  }
+  return drivesFor(game).length ? null : "noRoom";
+}
+
+function sayWhy(game) {
+  const { fill, title, close, closed } = openWindow();
+  const why = staysFor(game);
+  const missing = (d) => t("moving.missing", { drive: label(d), free: size(d.free), missing: size(fullSize(game) + KEEP_FREE - d.free) });
+  const heading = title(t("moving.stays", { name: game.name }));
+  fill(heading,
+    why === "noRoom"
+      ? [h("p", {}, t("moving.tight", { size: size(fullSize(game)), keep: size(KEEP_FREE) })), h("ul", { className: "stayed" }, state.report.drives.filter((d) => !isOn(d, game.path)).map((d) => h("li", {}, missing(d))))]
+      : h("p", {}, t(why === "noLauncher" ? "smaller.why.noLauncher" : `moving.why.${why}`)),
+    h("div", { className: "buttons" }, button(t("app.close"), () => close(), { className: "primary" })));
+  heading.focus();
+  return closed;
 }
 
 function askAndMove(game) {

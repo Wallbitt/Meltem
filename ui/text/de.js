@@ -447,6 +447,8 @@ export default {
     notYet: "{size} ließen sich nicht entfernen. Vielleicht benutzt sie ein Programm. Versuchen Sie es später noch einmal.",
     tidy: "Kopie entfernen",
     again: "Noch einmal versuchen",
+    tight: "Es braucht {size}, und auf dem anderen Laufwerk sollten {keep} frei bleiben, sonst ist das als Nächstes voll.",
+    missing: "{drive} – {free} frei, {missing} zu wenig",
     why: {
       notThis: "Der Launcher findet es an einem anderen Platz vielleicht nicht, also lässt Meltem es in Ruhe.",
       antiCheat: "Es bringt einen Schutz gegen Schummeln mit, der einen Wegweiser vielleicht nicht mag. Solche Spiele lässt Meltem, wo sie sind.",
