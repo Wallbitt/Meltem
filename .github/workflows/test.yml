@@ -51,6 +51,12 @@ jobs:
       - name: Engine and safety tests
         if: ${{ !cancelled() }}
         run: cargo test --locked -p cleanup-core --features pretend --no-fail-fast
+      - name: Real browsers on a made-up PC
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        env:
+          REAL_PROGRAMS: 1
+        run: cargo test --locked -p cleanup-core --features pretend --test real_programs --no-fail-fast -- --nocapture --test-threads=1
       - name: Drives in exFAT, FAT32 and ReFS, a full one, and one that gets unplugged
         if: ${{ !cancelled() }}
         run: |
