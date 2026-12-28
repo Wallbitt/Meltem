@@ -14,6 +14,7 @@ The app is then at `target\release\spare-room.exe`.
 
 The installer is made with [Tauri's command-line tool](https://v2.tauri.app/distribute/windows-installer/), run in the main
 folder: `tauri build`. It ends up in `target\release\bundle\nsis`. It isn't signed, so Windows warns about it.
+[Making a release](releasing.md) has the rest.
 
 Version 0.1 was called "Spare Room". The installer removes it and keeps its settings (`src-tauri/installer/hooks.nsh`).
 

@@ -13,6 +13,8 @@ There's no finished version to download yet. When there is, it will be on the [r
 
 - **Windows 11, 64-bit.** Windows 10 should work too, but nobody has tried it yet.
 - It's small, needs no administrator rights, and never runs in the background.
+- **Windows will warn about it**, because it isn't signed yet. The [code signing policy](docs/code-signing.md) says how to
+  check your download.
 - It speaks English, Greek, Spanish, Italian, German and French.
 
 ## What makes it different
