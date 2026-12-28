@@ -137,9 +137,9 @@ Nobody has tried this with real launchers yet, only with made-up games. See [pla
   remove Meltem together with its data.
 - **Error report:** if something goes wrong, Meltem writes it down in a small file on your PC, without file names, folders or
   account names. You can read, copy or delete it under Settings, About. It never goes anywhere by itself.
-- **Updates:** this isn't switched on yet. Once it is, Meltem asks its download page for the newest version number when it
-  opens. Like any website, that page sees your internet address. You can switch it off in Settings, and nothing is
-  installed until you press Update.
+- **Updates:** when it opens, Meltem asks its [releases page](../../releases) on GitHub for the newest version number. Like any
+  website, GitHub sees your internet address. You can switch it off in Settings. Nothing is installed until you press Update,
+  and only if it's signed with Meltem's own key.
 
 ## For developers
 

@@ -8,10 +8,13 @@ use std::time::Duration;
 use tauri::{AppHandle, State, Url};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
-/// Where to look, and the public half of the key updates are signed with. `None` until
-/// there's a public page with downloads. The other half never goes in here.
+/// Where to look, and the public half of the key updates are signed with. The other half never goes in here.
+/// `None` switches updates off. Changing the key cuts off everybody who has the app already.
 #[cfg(not(feature = "pretend"))]
-const SOURCE: Option<(&str, &str)> = None;
+const SOURCE: Option<(&str, &str)> = Some((
+    "https://github.com/Wallbitt/Meltem/releases/latest/download/latest.json",
+    "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRCMTUzNjc2RDk3RkE5OUIKUldTYnFYL1pkallWUzBiWjZ2SXEyb2FHcDhBenptTDRPS0U2OWpFN0RaM0tGK1JvbXh5WDEwbDEK",
+));
 
 /// Far more than an installer needs.
 const MOST_BYTES: u64 = 200 << 20;

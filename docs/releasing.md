@@ -15,10 +15,9 @@ if it's lost, installed apps can't be updated any more. It has nothing to do wit
 
 2. Keep `meltem-update.key` and its password safe, with a copy somewhere else, such as a USB stick. They never go in the
    repository, on GitHub, in a chat or in an email.
-3. `meltem-update.key.pub` is the public half. It goes into `SOURCE` in `src-tauri/src/update.rs`, with the address
-   `https://github.com/Wallbitt/Meltem/releases/latest/download/latest.json`.
+3. `meltem-update.key.pub` is the public half. It's in `SOURCE` in `src-tauri/src/update.rs`.
 
-Do this before the first release. An app that was installed without the key can never update itself.
+This is done. Never change the key: apps that are installed already only know the old one.
 
 ## Each time
 
@@ -36,7 +35,7 @@ Do this before the first release. An app that was installed without the key can 
 6. Check it and write `latest.json`:
 
    ```powershell
-   node dev/release.mjs Meltem_0.4.0_x64-setup.exe "$HOME\meltem-update.key.pub"
+   node dev/release.mjs Meltem_0.4.0_x64-setup.exe
    ```
 
 7. Make a release on GitHub from the tested commit, with the tag `v0.4.0`. Add the installer and `latest.json`, and put the
