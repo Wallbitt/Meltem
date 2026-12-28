@@ -57,6 +57,10 @@ jobs:
         env:
           REAL_PROGRAMS: 1
         run: cargo test --locked -p cleanup-core --features pretend --test real_programs --no-fail-fast -- --nocapture --test-threads=1
+      - name: A check of this PC as it is, with real programs on it. It only reads.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: cargo run --locked --release -p cleanup-core --example report
       - name: Drives in exFAT, FAT32 and ReFS, a full one, and one that gets unplugged
         if: ${{ !cancelled() }}
         run: |
@@ -261,6 +265,14 @@ jobs:
           Lock-BitLocker -MountPoint L: -ForceDismount
           $env:LOCKED_DRIVE = "L"
           & (Get-Item target/passed/tests/real_drives-*.exe).FullName locked --nocapture
+          if ($LASTEXITCODE) { throw "failed" }
+      - name: Real browsers on a made-up PC
+        if: ${{ !cancelled() }}
+        timeout-minutes: 12
+        env:
+          REAL_PROGRAMS: 1
+        run: |
+          & (Get-Item target/passed/tests/real_programs-*.exe).FullName --nocapture --test-threads=1
           if ($LASTEXITCODE) { throw "failed" }
       - name: Drive the real window on a made-up PC
         if: ${{ !cancelled() }}

@@ -32,6 +32,10 @@ fn main() {
     for g in &report.games {
         println!("{:7.1} GB  {:<7} {}  {}", gb(g.size), format!("{:?}", g.launcher), g.name, g.path.display());
     }
+    println!("\nApps");
+    for a in &report.apps {
+        println!("{:7.1} GB  {}  {}", gb(a.size), a.name, a.path.display());
+    }
 
     if let Some(file) = std::env::args_os().nth(1) {
         std::fs::write(file, serde_json::to_vec(&report).expect("report is plain data")).expect("could not save the report");

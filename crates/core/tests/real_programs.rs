@@ -291,13 +291,14 @@ fn clearing_keeps_everything_else(name: &'static str, folder: &str) {
 
     let mut report = made.check();
     let found = find(&report).unwrap();
-    let before = everything(made.folder.path(), &found.paths);
+    let before = everything(&made.at("C"), &found.paths);
     let cleared = clear(&mut report, found.id);
     println!("cleared: {cleared:?}");
     assert_eq!((cleared.refused, cleared.left), (None, 0));
     assert!(cleared.freed > 100 * MB);
-    let after = everything(made.folder.path(), &found.paths);
-    assert!(before == after, "something else changed");
+    let after = everything(&made.at("C"), &found.paths);
+    let changed: Vec<_> = before.keys().chain(after.keys()).filter(|p| before.get(*p) != after.get(*p)).collect();
+    assert!(changed.is_empty() && before.len() > 20, "something else changed: {changed:#?}");
 
     let third = browser.visit(&site);
     println!("visit after clearing: {third:?}");
